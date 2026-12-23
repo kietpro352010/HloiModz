@@ -43,14 +43,24 @@ export function RecentDeliveredFeed({
       data-testid="home-recent-sales-section"
       className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-7"
     >
-      <div className="vault-card rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6">
+      <div className="vault-card relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6">
+        <span
+          aria-hidden="true"
+          className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 h-[2.5px]"
+        />
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-emerald-700 sm:text-xs">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full bg-emerald-500"
-              />
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span
+                  aria-hidden="true"
+                  className="home-beacon-ring absolute inset-0 rounded-full bg-emerald-400"
+                />
+                <span
+                  aria-hidden="true"
+                  className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"
+                />
+              </span>
               <span>Hoạt động thực tế</span>
             </p>
             <h2
@@ -73,7 +83,7 @@ export function RecentDeliveredFeed({
             <li key={sale.order_id}>
               <Link
                 href={`/store/${encodeURIComponent(sale.product_slug.trim())}`}
-                className="group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 transition-colors hover:border-[var(--accent-primary)]/40 hover:bg-blue-50/40 dark:border-[#272D3D] dark:bg-[#111622] dark:hover:border-[#3B82F6]/50"
+                className="home-card-lift group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 transition-colors hover:border-[var(--accent-primary)]/40 hover:bg-blue-50/40 dark:border-[#272D3D] dark:bg-[#111622] dark:hover:border-[#3B82F6]/50"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">

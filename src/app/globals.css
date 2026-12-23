@@ -2,6 +2,12 @@
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
+@property --home-orbit-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 :root {
   --bg-primary: #F8FAFC;
   --bg-secondary: #FFFFFF;
@@ -843,7 +849,13 @@ html.dark dialog:modal[open]::backdrop {
     will-change: transform;
   }
 
-  .home-marquee-track[data-paused="true"] {
+  .home-marquee-track-reverse {
+    animation: homeMarqueeLoopReverse 44s linear infinite;
+    will-change: transform;
+  }
+
+  .home-marquee-track[data-paused="true"],
+  .home-marquee-track-reverse[data-paused="true"] {
     animation-play-state: paused;
   }
 
@@ -856,9 +868,34 @@ html.dark dialog:modal[open]::backdrop {
     }
   }
 
+  @keyframes homeMarqueeLoopReverse {
+    from {
+      transform: translate3d(-50%, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
   .home-scroll-entry {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+
+  .home-scroll-entry[data-reveal="pending"] {
+    opacity: 0.78;
+    transform: translate3d(0, 20px, 0) scale(0.99);
+    transition:
+      opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  }
+
+  .home-scroll-entry[data-reveal="visible"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
   }
 
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
@@ -870,13 +907,371 @@ html.dark dialog:modal[open]::backdrop {
 
     @keyframes homeScrollEntryReveal {
       from {
-        opacity: 0.84;
-        transform: translate3d(0, 18px, 0) scale(0.992);
+        opacity: 0.72;
+        transform: translate3d(0, 22px, 0) scale(0.986);
       }
       to {
         opacity: 1;
         transform: translate3d(0, 0, 0) scale(1);
       }
+    }
+  }
+
+  /* === v18.3 Flagship Homepage Motion, Ambient Loops & Kinetic Polish (Compositor-Only) === */
+  .home-hero-orb-a {
+    animation: homeOrbDriftA 16s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .home-hero-orb-b {
+    animation: homeOrbDriftB 21s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .home-hero-beam-loop {
+    animation: homeHeroBeamSlide 6.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    will-change: transform, opacity;
+  }
+
+  @keyframes homeOrbDriftA {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(-26px, 16px, 0) scale(1.07);
+    }
+  }
+
+  @keyframes homeOrbDriftB {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(28px, -14px, 0) scale(1.06);
+    }
+  }
+
+  @keyframes homeHeroBeamSlide {
+    0% {
+      transform: translate3d(-110%, 0, 0);
+      opacity: 0;
+    }
+    18% {
+      opacity: 0.95;
+    }
+    82% {
+      opacity: 0.95;
+    }
+    100% {
+      transform: translate3d(220%, 0, 0);
+      opacity: 0;
+    }
+  }
+
+  .home-stagger-1 {
+    animation: homeHeroStagger 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+  }
+  .home-stagger-2 {
+    animation: homeHeroStagger 0.52s cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+  }
+  .home-stagger-3 {
+    animation: homeHeroStagger 0.52s cubic-bezier(0.22, 1, 0.36, 1) 130ms both;
+  }
+  .home-stagger-4 {
+    animation: homeHeroStagger 0.54s cubic-bezier(0.22, 1, 0.36, 1) 195ms both;
+  }
+  .home-stagger-5 {
+    animation: homeHeroStagger 0.58s cubic-bezier(0.22, 1, 0.36, 1) 250ms both;
+  }
+
+  @keyframes homeHeroStagger {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  /* Soft sonar radar ring on live operational status dots (0.38Hz, WCAG 2.3.1 safe) */
+  .home-beacon-ring {
+    animation: homeBeaconPing 2.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes homeBeaconPing {
+    0% {
+      transform: scale(0.95);
+      opacity: 0.78;
+    }
+    70%,
+    100% {
+      transform: scale(2.35);
+      opacity: 0;
+    }
+  }
+
+  /* Infinite diagonal sheen sweep on flagship Primary CTA */
+  .home-cta-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .home-cta-sheen::after {
+    content: "";
+    position: absolute;
+    inset: -35% auto -35% -45%;
+    width: 38%;
+    pointer-events: none;
+    background: linear-gradient(
+      110deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.36) 50%,
+      transparent 100%
+    );
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+    animation: homeCtaSheenSweep 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  @keyframes homeCtaSheenSweep {
+    0%,
+    55% {
+      transform: translate3d(-140%, 0, 0) skewX(-18deg);
+      opacity: 0;
+    }
+    65% {
+      opacity: 1;
+    }
+    92%,
+    100% {
+      transform: translate3d(440%, 0, 0) skewX(-18deg);
+      opacity: 0;
+    }
+  }
+
+  /* Infinite rotating specular border frame around Hero Carousel */
+  .home-orbit-frame {
+    position: relative;
+    padding: 1.5px;
+    border-radius: 1.1rem;
+    background: conic-gradient(
+      from var(--home-orbit-angle, 0deg),
+      rgba(20, 71, 230, 0.65) 0deg,
+      rgba(56, 189, 248, 0.72) 72deg,
+      rgba(16, 185, 129, 0.55) 144deg,
+      rgba(15, 23, 42, 0.25) 216deg,
+      rgba(20, 71, 230, 0.65) 360deg
+    );
+    animation: homeOrbitBorder 9s linear infinite;
+  }
+
+  html.dark .home-orbit-frame {
+    background: conic-gradient(
+      from var(--home-orbit-angle, 0deg),
+      rgba(59, 130, 246, 0.78) 0deg,
+      rgba(56, 189, 248, 0.72) 75deg,
+      rgba(16, 185, 129, 0.52) 150deg,
+      rgba(36, 48, 71, 0.65) 235deg,
+      rgba(59, 130, 246, 0.78) 360deg
+    );
+  }
+
+  @keyframes homeOrbitBorder {
+    to {
+      --home-orbit-angle: 360deg;
+    }
+  }
+
+  /* Hero Carousel live auto-advance bar, floating cards, QR scanner & ticket gloss */
+  .home-slide-progress-fill {
+    transform-origin: left center;
+    animation: homeSlideProgress 4.5s linear forwards;
+  }
+
+  .home-slide-progress-fill[data-paused="true"] {
+    animation-play-state: paused;
+  }
+
+  @keyframes homeSlideProgress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .home-float-slow {
+    animation: homeFloatSlow 5.2s ease-in-out infinite;
+  }
+
+  .home-float-delayed {
+    animation: homeFloatSlow 5.8s ease-in-out 1.4s infinite;
+  }
+
+  @keyframes homeFloatSlow {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -4px, 0);
+    }
+  }
+
+  .home-qr-scan-beam {
+    animation: homeQrScanLoop 2.8s ease-in-out infinite;
+  }
+
+  @keyframes homeQrScanLoop {
+    0%,
+    100% {
+      transform: translate3d(0, 4px, 0);
+      opacity: 0.45;
+    }
+    50% {
+      transform: translate3d(0, 50px, 0);
+      opacity: 0.95;
+    }
+  }
+
+  .home-verified-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .home-verified-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      transparent 35%,
+      rgba(16, 185, 129, 0.14) 50%,
+      transparent 65%
+    );
+    transform: translate3d(-100%, 0, 0);
+    animation: homeTicketSheen 5.4s ease-in-out infinite;
+  }
+
+  @keyframes homeTicketSheen {
+    0%,
+    55% {
+      transform: translate3d(-110%, 0, 0);
+    }
+    90%,
+    100% {
+      transform: translate3d(110%, 0, 0);
+    }
+  }
+
+  /* Flowing accent ribbons & animated connector dash for Game Hub, Trending & Safety Handbook */
+  .home-shimmer-line {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(20, 71, 230, 0.2) 18%,
+      rgba(56, 189, 248, 0.85) 50%,
+      rgba(16, 185, 129, 0.55) 75%,
+      transparent 100%
+    );
+    background-size: 220% 100%;
+    animation: homeRibbonFlow 5.6s linear infinite;
+  }
+
+  html.dark .home-shimmer-line {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(59, 130, 246, 0.3) 18%,
+      rgba(56, 189, 248, 0.92) 50%,
+      rgba(52, 211, 153, 0.65) 75%,
+      transparent 100%
+    );
+    background-size: 220% 100%;
+  }
+
+  @keyframes homeRibbonFlow {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -20% 0;
+    }
+  }
+
+  .home-rank-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .home-rank-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.45) 50%,
+      transparent 80%
+    );
+    transform: translate3d(-120%, 0, 0);
+    animation: homeRankGloss 3.8s ease-in-out infinite;
+  }
+
+  @keyframes homeRankGloss {
+    0%,
+    55% {
+      transform: translate3d(-120%, 0, 0);
+    }
+    95%,
+    100% {
+      transform: translate3d(140%, 0, 0);
+    }
+  }
+
+  .home-flow-dash {
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(20, 71, 230, 0.5) 0 8px,
+      transparent 8px 16px
+    );
+    background-size: 32px 2px;
+    animation: homeDashFlow 1.4s linear infinite;
+  }
+
+  html.dark .home-flow-dash {
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(96, 165, 250, 0.65) 0 8px,
+      transparent 8px 16px
+    );
+  }
+
+  @keyframes homeDashFlow {
+    from {
+      background-position: 0 0;
+    }
+    to {
+      background-position: 32px 0;
+    }
+  }
+
+  .home-card-lift {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .home-card-lift:hover {
+      transform: translate3d(0, -4px, 0);
     }
   }
 

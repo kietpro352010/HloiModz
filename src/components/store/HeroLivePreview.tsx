@@ -138,7 +138,7 @@ function CleanOceanSlideGraphic({
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50/75 p-2.5 shadow-2xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15 sm:p-3">
+          <div className="home-float-slow rounded-xl border-2 border-[#1447E6] bg-blue-50/75 p-2.5 shadow-2xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15 sm:p-3">
             <div className="flex items-center justify-between gap-1">
               <span className="truncate font-mono text-[10px] font-bold text-[#1447E6] dark:text-[#60A5FA] sm:text-[10.5px]">
                 COMBO 70K
@@ -158,7 +158,7 @@ function CleanOceanSlideGraphic({
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-900/20 bg-white p-2.5 dark:border-[#272D3D] dark:bg-[#161B26] sm:p-3">
+          <div className="home-float-delayed rounded-xl border border-slate-900/20 bg-white p-2.5 dark:border-[#272D3D] dark:bg-[#161B26] sm:p-3">
             <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-slate-700 dark:bg-[#242C40] dark:text-slate-200">
               DRACO · V4
             </span>
@@ -200,8 +200,12 @@ function CleanOceanSlideGraphic({
         </div>
 
         <div className="flex items-center gap-3.5 rounded-xl border border-slate-900/25 bg-white p-3.5 shadow-xs dark:border-[#272D3D] dark:bg-[#161B26]">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-blue-600/30 bg-blue-50 text-[#1447E6] dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
+          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-blue-600/30 bg-blue-50 text-[#1447E6] dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
             <QrCode className="h-9 w-9" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="home-qr-scan-beam pointer-events-none absolute inset-x-1 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#1447E6] to-transparent dark:via-sky-400"
+            />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-xs font-bold text-slate-900 dark:text-white">
@@ -241,7 +245,7 @@ function CleanOceanSlideGraphic({
         </span>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-emerald-600/35 bg-white p-3.5 shadow-xs dark:border-emerald-500/35 dark:bg-[#161B26]">
+      <div className="home-verified-sheen space-y-2 rounded-xl border border-emerald-600/35 bg-white p-3.5 shadow-xs dark:border-emerald-500/35 dark:bg-[#161B26]">
         <div className="flex items-center justify-between text-xs">
           <span className="font-mono font-bold text-slate-900 dark:text-white">
             Acc #BF-1042
@@ -355,6 +359,7 @@ function HeroUnifiedCarousel({
   }
 
   return (
+    <div className="home-orbit-frame shadow-[0_18px_42px_-16px_rgba(20,71,230,0.28)] dark:shadow-[0_20px_48px_-16px_rgba(37,99,235,0.34)]">
     <section
       ref={rootRef}
       data-testid="hero-showcase-carousel"
@@ -372,15 +377,21 @@ function HeroUnifiedCarousel({
           goToSlide(safeIndex + 1);
         }
       }}
-      className="vault-card relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_32px_-12px_rgba(20,71,230,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+      className="vault-card relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
     >
       {/* Compact Header */}
       <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/80 px-3 py-1.5 sm:px-4 sm:py-2.5">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
-          />
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span
+              aria-hidden="true"
+              className="home-beacon-ring absolute inset-0 rounded-full bg-emerald-400"
+            />
+            <span
+              aria-hidden="true"
+              className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"
+            />
+          </span>
           <Sparkles
             className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
             aria-hidden="true"
@@ -393,6 +404,19 @@ function HeroUnifiedCarousel({
         <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
           0{safeIndex + 1} / 0{resolvedSlides.length}
         </span>
+      </div>
+
+      {/* Live 4.5s Auto-Advance Progress Rail */}
+      <div
+        aria-hidden="true"
+        data-testid="hero-slide-progress"
+        className="h-[2.5px] w-full overflow-hidden bg-slate-200/70 dark:bg-[#1E293B]"
+      >
+        <div
+          key={`prog-${safeIndex}-${manualResetNonce}`}
+          data-paused={!canAutoScroll ? "true" : "false"}
+          className="home-slide-progress-fill h-full w-full bg-gradient-to-r from-[#1447E6] via-sky-500 to-emerald-500 dark:from-blue-500 dark:via-cyan-400 dark:to-emerald-400"
+        />
       </div>
 
       {/* 3-Slide Auto-Scrolling Track with Swipe + Prev/Next */}
@@ -468,7 +492,7 @@ function HeroUnifiedCarousel({
 
       {/* Caption & 3 Slide Indicator Controls */}
       <div className="flex items-center justify-between gap-1.5 border-t border-slate-200/80 bg-white px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-3">
-        <div className="min-w-0 flex-1 space-y-0.5">
+        <div key={`cap-${safeIndex}`} className="ket-fade-up min-w-0 flex-1 space-y-0.5">
           <div className="flex items-center gap-1.5">
             <span className="inline-flex shrink-0 items-center rounded-full border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--accent-primary)] sm:px-2 sm:text-[10px]">
               {activeSlide.stepBadge}
@@ -516,6 +540,7 @@ function HeroUnifiedCarousel({
         </div>
       </div>
     </section>
+    </div>
   );
 }
 

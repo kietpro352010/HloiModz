@@ -17,6 +17,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { SpotlightSurface } from "@/components/motion/MotionPrimitives";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
@@ -24,6 +25,7 @@ import { GameSafetyHandbook } from "@/components/store/GameSafetyHandbook";
 import { HeroLivePreview } from "@/components/store/HeroLivePreview";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
 import {
+  HomeLoopMarquee,
   HomeScrollProgressBar,
   HomeScrollReveal,
 } from "@/components/store/HomeMotionEffects";
@@ -220,6 +222,10 @@ async function HomeCatalogSections({
               className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-9"
             >
               <div className="vault-card relative overflow-hidden rounded-2xl bg-white p-3 sm:rounded-3xl sm:p-6">
+                <span
+                  aria-hidden="true"
+                  className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                />
                 <div className="relative z-10 space-y-4 sm:space-y-5">
                   <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 pb-3 sm:pb-4">
                     <div className="min-w-0 space-y-1">
@@ -300,14 +306,16 @@ async function HomeCatalogSections({
                                 };
 
                       return (
-                        <div key={`trending-${product.id}`} className="flex flex-col gap-1.5">
+                        <div key={`trending-${product.id}`} className="home-card-lift flex flex-col gap-1.5">
                           <div
                             data-testid={idx < 3 ? `hot-rank-badge-${idx + 1}` : undefined}
                             className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-[11px] ${rankMeta.barCls}`}
                           >
                             <span className="inline-flex min-w-0 items-center gap-1.5">
                               <span
-                                className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold sm:text-[10px] ${rankMeta.pillCls}`}
+                                className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold sm:text-[10px] ${
+                                  idx === 0 ? "home-rank-sheen " : ""
+                                }${rankMeta.pillCls}`}
                               >
                                 {rankMeta.label}
                               </span>
@@ -416,11 +424,13 @@ async function HomeCatalogSections({
                 return (
                   <article
                     key={`${entry.rank_position}-${entry.username}`}
-                    className={`flex items-center justify-between gap-3 rounded-xl border p-4 transition-colors hover:border-[#1447E6]/35 ${rankCardSurfaceClass}`}
+                    className={`home-card-lift flex items-center justify-between gap-3 rounded-xl border p-4 transition-colors hover:border-[#1447E6]/35 ${rankCardSurfaceClass}`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-mono text-sm font-bold tabular-nums ${rankBadgeClass}`}
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-mono text-sm font-bold tabular-nums ${
+                          entry.rank_position === 1 ? "home-rank-sheen " : ""
+                        }${rankBadgeClass}`}
                       >
                         {entry.rank_position === 1 ? (
                           <Crown className="h-4 w-4 text-amber-500" aria-hidden="true" />
@@ -635,6 +645,14 @@ export default async function HomePage() {
     ],
   };
 
+  const marqueeTrendingProducts =
+    homeSnapshot.configured && !homeSnapshot.error
+      ? (homeSnapshot.trendingProducts.length > 0
+          ? homeSnapshot.trendingProducts
+          : homeSnapshot.featuredProducts
+        ).slice(0, 6)
+      : [];
+
   return (
     <div className="pb-6 sm:pb-12">
       <HomeScrollProgressBar />
@@ -647,11 +665,26 @@ export default async function HomePage() {
 
       {/* 1. Ocean-White (Bold Dark Border) & DonAI Navy Dark Hero Stage */}
       {sections.show_hero && (
-        <section className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/55 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55">
-          {/* Lightweight static gradient wash (zero blur-3xl GPU layer / zero 45fps canvas RAF) */}
+        <section
+          data-testid="home-hero-stage"
+          className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/55 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55"
+        >
+          {/* Ambient static + GPU-drifting atmosphere (transform-only, 0 JS RAF) */}
           <div
             aria-hidden="true"
             className="hero-neon-wash pointer-events-none absolute inset-0"
+          />
+          <div
+            aria-hidden="true"
+            className="home-hero-orb-a pointer-events-none absolute -top-24 -right-20 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(20,71,230,0.18)_0%,rgba(56,189,248,0.06)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(59,130,246,0.28)_0%,rgba(56,189,248,0.08)_48%,transparent_72%)] sm:h-96 sm:w-96"
+          />
+          <div
+            aria-hidden="true"
+            className="home-hero-orb-b pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.16)_0%,rgba(56,189,248,0.05)_50%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(16,185,129,0.18)_0%,rgba(59,130,246,0.08)_50%,transparent_72%)] sm:h-80 sm:w-80"
+          />
+          <span
+            aria-hidden="true"
+            className="home-hero-beam-loop pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/3 bg-gradient-to-r from-transparent via-[#1447E6] to-transparent dark:via-sky-400"
           />
 
           <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-3.5 px-3 py-3.5 sm:gap-10 sm:px-6 sm:py-13 lg:grid-cols-12 lg:py-16">
@@ -660,15 +693,21 @@ export default async function HomePage() {
                 showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
               }`}
             >
-              <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--accent-primary)] shadow-xs sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    isCatalogEmpty
-                      ? "bg-amber-500"
-                      : "bg-emerald-500"
-                  }`}
-                />
+              <div className="home-stagger-1 inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--accent-primary)] shadow-xs sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className={`home-beacon-ring absolute inset-0 rounded-full ${
+                      isCatalogEmpty ? "bg-amber-400" : "bg-emerald-400"
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-2 w-2 rounded-full ${
+                      isCatalogEmpty ? "bg-amber-500" : "bg-emerald-500"
+                    }`}
+                  />
+                </span>
                 <span className="truncate sm:whitespace-normal">
                   {isCatalogEmpty
                     ? "Cửa hàng đang cập nhật thêm sản phẩm mới"
@@ -676,32 +715,32 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <h1 className="text-balance text-[1.42rem] font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.08] lg:text-[3.25rem]">
+              <h1 className="home-stagger-2 text-balance text-[1.42rem] font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.08] lg:text-[3.25rem]">
                 {settings.hero.title}
               </h1>
 
-              <p className="max-w-2xl text-pretty text-[11.5px] leading-snug text-slate-600 sm:text-base sm:leading-relaxed">
+              <p className="home-stagger-3 max-w-2xl text-pretty text-[11.5px] leading-snug text-slate-600 sm:text-base sm:leading-relaxed">
                 {settings.hero.subtitle}
               </p>
 
-              <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:gap-3">
+              <div className="home-stagger-4 flex flex-wrap items-center gap-2 pt-0.5 sm:gap-3">
                 <Link
                   href={settings.hero.primary_cta_href || "/store"}
-                  className="group/cta inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(20,71,230,0.45)] transition hover:opacity-95 sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
+                  className="home-cta-sheen group/cta inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(20,71,230,0.45)] transition hover:opacity-95 sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
                 >
                   <span>{settings.hero.primary_cta_label || "Xem cửa hàng"}</span>
                   <ArrowRight
-                    className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5 sm:h-4 sm:w-4"
+                    className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-1 sm:h-4 sm:w-4"
                     aria-hidden="true"
                   />
                 </Link>
 
                 <Link
                   href={settings.hero.secondary_cta_href || "/deposit"}
-                  className="vault-card inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 transition-colors hover:border-[var(--accent-primary)]/40 hover:text-[var(--accent-primary)] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
+                  className="vault-card group/sec inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 transition-colors hover:border-[var(--accent-primary)]/40 hover:text-[var(--accent-primary)] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
                 >
                   <Wallet
-                    className="h-3.5 w-3.5 text-[var(--accent-primary)] sm:h-4 sm:w-4"
+                    className="h-3.5 w-3.5 text-[var(--accent-primary)] transition-transform duration-200 group-hover/sec:scale-110 sm:h-4 sm:w-4"
                     aria-hidden="true"
                   />
                   <span>{settings.hero.secondary_cta_label || "Nạp ví"}</span>
@@ -709,10 +748,10 @@ export default async function HomePage() {
               </div>
 
               {/* Compact 3-metric factual strip */}
-              <div className="grid max-w-xl grid-cols-3 divide-x divide-slate-900/20 rounded-xl border-[1.5px] border-slate-900/75 bg-white shadow-xs dark:divide-[#272D3D] dark:border dark:border-[#272D3D] dark:bg-[#161B26] sm:rounded-2xl">
-                <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
+              <div className="home-stagger-5 grid max-w-xl grid-cols-3 divide-x divide-slate-900/20 rounded-xl border-[1.5px] border-slate-900/75 bg-white shadow-xs dark:divide-[#272D3D] dark:border dark:border-[#272D3D] dark:bg-[#161B26] sm:rounded-2xl">
+                <div className="group/m min-w-0 px-2 py-2 transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] sm:px-3.5 sm:py-3">
                   <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
-                    <Swords className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <Swords className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] transition-transform duration-200 group-hover/m:scale-110 group-hover/m:-rotate-6" aria-hidden="true" />
                     <span>Từ 2K</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
@@ -721,9 +760,9 @@ export default async function HomePage() {
                   </p>
                 </div>
 
-                <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
+                <div className="group/m min-w-0 px-2 py-2 transition-colors hover:bg-emerald-50/40 dark:hover:bg-white/[0.03] sm:px-3.5 sm:py-3">
                   <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-emerald-700 tabular-nums sm:text-sm">
-                    <QrCode className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <QrCode className="h-3.5 w-3.5 shrink-0 text-emerald-600 transition-transform duration-200 group-hover/m:scale-110" aria-hidden="true" />
                     <span>VietQR</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
@@ -732,9 +771,9 @@ export default async function HomePage() {
                   </p>
                 </div>
 
-                <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
+                <div className="group/m min-w-0 px-2 py-2 transition-colors hover:bg-sky-50/40 dark:hover:bg-white/[0.03] sm:px-3.5 sm:py-3">
                   <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-slate-900 tabular-nums sm:text-sm">
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-emerald-600 transition-transform duration-200 group-hover/m:scale-110" aria-hidden="true" />
                     <span className="sm:hidden">
                       {settings.support.working_hours_start.replace(/^0(\d):00$/, "$1h").replace(/:00$/, "h")}
                       –
@@ -753,7 +792,7 @@ export default async function HomePage() {
             </div>
 
             {showRightPanel && (
-              <div className="relative min-w-0 lg:col-span-5">
+              <div className="home-stagger-3 relative min-w-0 lg:col-span-5">
                 {rightPanelMode === "custom_banner" && safeBannerUrl ? (
                   wrapWithOptionalLink(
                     settings.hero.banner_href,
@@ -791,7 +830,18 @@ export default async function HomePage() {
         </section>
       )}
 
+      {/* 1.25 Dual-Direction Infinite Live Ticker Ribbon */}
+      {sections.show_hero && (
+        <HomeLoopMarquee
+          showServiceTrack
+          trendingProducts={marqueeTrendingProducts}
+          workingHoursStart={settings.support.working_hours_start}
+          workingHoursEnd={settings.support.working_hours_end}
+        />
+      )}
+
       {/* 1.5 Game Hub (3 Game Service Pillars + Live Game Categories) */}
+      <HomeScrollReveal>
       <section
         aria-labelledby="home-product-guide-heading"
         data-testid="home-product-guide-strip"
@@ -828,14 +878,14 @@ export default async function HomePage() {
           {/* Row 1: 3 Game Service Pillars — Cày thuê spotlighted first */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
             <Link href="/store?service=boosting" className="group block focus:outline-none">
-              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 ring-1 ring-[#1447E6]/25 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
+              <SpotlightSurface className="vault-card commercial-card-glow home-card-lift relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 ring-1 ring-[#1447E6]/25 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[#1447E6] dark:bg-[#3B82F6]"
+                  className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 h-[3px]"
                 />
                 <div className="space-y-1.5 sm:space-y-2.5">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-[var(--accent-primary)] sm:h-10 sm:w-10 sm:rounded-xl">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-[var(--accent-primary)] transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 sm:h-10 sm:w-10 sm:rounded-xl">
                       <Swords className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
                     </span>
                     <span className="hidden rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-primary)] sm:inline-flex">
@@ -858,20 +908,20 @@ export default async function HomePage() {
                 </div>
                 <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-[var(--accent-primary)] sm:flex">
                   <span>Xem bảng giá cày</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </div>
-              </article>
+              </SpotlightSurface>
             </Link>
 
             <Link href="/store?service=acc" className="group block focus:outline-none">
-              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
+              <SpotlightSurface className="vault-card commercial-card-glow home-card-lift relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-emerald-500"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400"
                 />
                 <div className="space-y-1.5 sm:space-y-2.5">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 sm:h-10 sm:w-10 sm:rounded-xl">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 transition-transform duration-200 group-hover:scale-110 group-hover:rotate-3 sm:h-10 sm:w-10 sm:rounded-xl">
                       <KeyRound className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
                     </span>
                     <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 sm:inline-flex">
@@ -894,20 +944,20 @@ export default async function HomePage() {
                 </div>
                 <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-emerald-700 sm:flex">
                   <span>Xem kho Acc</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </div>
-              </article>
+              </SpotlightSurface>
             </Link>
 
             <Link href="/store?service=item" className="group block focus:outline-none">
-              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
+              <SpotlightSurface className="vault-card commercial-card-glow home-card-lift relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-sky-500"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-400 via-blue-500 to-cyan-400"
                 />
                 <div className="space-y-1.5 sm:space-y-2.5">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 sm:h-10 sm:w-10 sm:rounded-xl">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 sm:h-10 sm:w-10 sm:rounded-xl">
                       <Gift className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
                     </span>
                     <span className="hidden rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700 sm:inline-flex">
@@ -930,9 +980,9 @@ export default async function HomePage() {
                 </div>
                 <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-sky-700 sm:flex">
                   <span>Xem vật phẩm</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </div>
-              </article>
+              </SpotlightSurface>
             </Link>
           </div>
 
@@ -1015,6 +1065,7 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+      </HomeScrollReveal>
 
       {sections.show_character_showcase &&
         countActiveCharacterSlots(settings.character_slots) > 0 && (

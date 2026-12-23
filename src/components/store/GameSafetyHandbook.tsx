@@ -65,13 +65,18 @@ export function GameSafetyHandbook() {
           </span>
         </div>
 
-        <ol className="grid gap-2 sm:grid-cols-3 sm:gap-4">
+        <div className="relative">
+          <span
+            aria-hidden="true"
+            className="home-flow-dash pointer-events-none absolute top-[2.35rem] right-16 left-16 hidden h-[2px] sm:block"
+          />
+          <ol className="relative z-10 grid gap-2 sm:grid-cols-3 sm:gap-4">
           {SAFETY_STEPS.map((item) => {
             const Icon = item.icon;
             return (
               <li
                 key={item.step}
-                className="relative flex items-start gap-2.5 overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/70 p-2.5 pt-3 dark:border-[#272D3D] dark:bg-[#111622] sm:flex-col sm:gap-3 sm:p-4 sm:pt-4.5"
+                className="home-card-lift group relative flex items-start gap-2.5 overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50 p-2.5 pt-3 dark:border-[#272D3D] dark:bg-[#111622] sm:flex-col sm:gap-3 sm:p-4 sm:pt-4.5"
               >
                 <span
                   aria-hidden="true"
@@ -79,7 +84,7 @@ export function GameSafetyHandbook() {
                 />
                 <div className="flex shrink-0 items-center justify-between gap-2 sm:w-full">
                   <span
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border sm:h-9 sm:w-9 ${item.accentClass}`}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 sm:h-9 sm:w-9 ${item.accentClass}`}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
@@ -107,7 +112,8 @@ export function GameSafetyHandbook() {
               </li>
             );
           })}
-        </ol>
+          </ol>
+        </div>
       </div>
     </section>
   );
