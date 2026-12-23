@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Star,
+  Swords,
   Tag,
   Wrench,
   Zap,
@@ -21,6 +22,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
+import {
+  extractExplicitGameServiceType,
+  GAME_SERVICE_TYPE_META,
+} from "@/lib/game/presets";
 import type { ProductPublic } from "@/lib/supabase/types";
 import {
   parseServiceFields,
@@ -28,10 +33,12 @@ import {
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 import {
+  getProductCardHighlightSpecs,
   getRemainingStockLimit,
   isFixedAutoProduct,
   isSafeProductImageUrl,
   parseProductGalleryUrls,
+  parseProductSpecs,
 } from "@/lib/utils/product-media";
 
 export { isSafeProductImageUrl };
@@ -88,6 +95,19 @@ export function ProductCard({
   const isFreeMode = isFreeLink || isFreeDirect;
   const isManualMode = mode === "paid_manual";
   const isServiceMode = mode === "service";
+  const parsedSpecs = parseProductSpecs(product.product_specs);
+  const explicitGameServiceType = extractExplicitGameServiceType(
+    product.product_specs
+  );
+  const gameServiceType = explicitGameServiceType ?? "other";
+  const gameServiceMeta = GAME_SERVICE_TYPE_META[gameServiceType];
+  const accountCode = parsedSpecs.account_code?.trim() || null;
+  const highlightSpecs = getProductCardHighlightSpecs(product, 4);
+  const isSelectedAcc = gameServiceType === "account";
+  const isRandomAcc = gameServiceType === "account_random";
+  const isAccProduct = isSelectedAcc || isRandomAcc;
+  const isItemProduct = gameServiceType === "item";
+  const isBoostingProduct = gameServiceType === "boosting";
   const isFixedAuto = isFixedAutoProduct(product);
   const finiteStock = getRemainingStockLimit(product);
   const effectiveStock =
@@ -145,14 +165,18 @@ export function ProductCard({
   const hasSales = !isFreeMode && product.sold_count > 0;
 
   const shortDescriptionFallback = isFreeLink
-    ? "Nhận sản phẩm miễn phí qua liên kết vượt link, không cần đăng nhập."
+    ? "Nhận miễn phí qua liên kết, không cần đăng nhập."
     : isFreeDirect
-      ? "Nhận sản phẩm miễn phí trực tiếp ngay lập tức, không cần đăng nhập."
-      : isServiceMode
-        ? "Xử lý thủ công theo yêu cầu, cam kết hoàn thành đúng hẹn."
-        : isManualMode
-          ? "Xử lý thủ công và giao trực tiếp sau khi thanh toán."
-          : "Thanh toán bằng ví và nhận sản phẩm ngay lập tức.";
+      ? "Nhận mã miễn phí trực tiếp, không cần đăng nhập."
+      : isBoostingProduct
+        ? "Cày thuê an toàn, theo dõi tiến độ & nhận ảnh bàn giao."
+        : isItemProduct
+          ? "Gift vật phẩm qua Username / UID — không cần mật khẩu."
+          : isAccProduct
+            ? "Giao TK | MK tự động ngay sau khi thanh toán."
+            : isServiceMode || isManualMode
+              ? "Shop kiểm tra và xử lý thủ công sau khi đặt."
+              : "Thanh toán bằng số dư ví và nhận hàng ngay.";
 
   const hasVariantGroup = Boolean(product.variant_group?.trim());
 
@@ -165,14 +189,22 @@ export function ProductCard({
       : isFreeDirect
         ? "Nhận mã"
         : isOutOfStock
-          ? "Xem chi tiết"
+          ? isSelectedAcc
+            ? "Đã bán"
+            : "Xem chi tiết"
           : hasVariantGroup
             ? "Chọn gói"
-            : isServiceMode
-              ? "Đặt dịch vụ"
-              : isPreorderReady
-                ? "Đặt trước"
-                : "Chi tiết";
+            : isItemProduct
+              ? "Mua ngay"
+              : isBoostingProduct
+                ? "Đặt cày"
+                : isServiceMode
+                  ? "Đặt dịch vụ"
+                  : isPreorderReady
+                    ? "Đặt trước"
+                    : isAccProduct
+                      ? "Xem Acc"
+                      : "Chi tiết";
 
   const canQuickAddToCart =
     !isFreeMode && !isMaintenance && isAvailable && !hasVariantGroup;
@@ -205,7 +237,11 @@ export function ProductCard({
       key: "out_of_stock",
       node: (
         <span className="rounded-md border border-rose-200 bg-rose-50/95 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase text-rose-700 shadow-xs sm:px-2 sm:text-[10px]">
-          {isServiceMode || isManualMode ? "Hết suất" : "Tạm hết hàng"}
+          {isSelectedAcc
+            ? "Đã bán"
+            : isServiceMode || isManualMode
+              ? "Hết suất"
+              : "Tạm hết hàng"}
         </span>
       ),
     });
@@ -300,7 +336,7 @@ export function ProductCard({
                 {isFreeMode
                   ? "MIỄN PHÍ"
                   : isServiceMode || isManualMode
-                    ? "THỦ CÔNG 1-1"
+                    ? "THỦ CÔNG"
                     : "TỰ ĐỘNG 24/7"}
               </span>
             </div>
@@ -317,8 +353,17 @@ export function ProductCard({
             ))}
           </div>
 
+          {accountCode && (
+            <span
+              data-testid="product-card-account-code"
+              className="pointer-events-none absolute bottom-2 left-2 z-[2] inline-flex max-w-[calc(100%-1rem)] items-center truncate rounded-md border border-slate-900/20 bg-[#0F172A]/90 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wide text-white shadow-xs dark:border-white/20 dark:bg-[#0F172A]/95 sm:bottom-2.5 sm:left-3 sm:px-2 sm:text-[10.5px]"
+            >
+              MS: {accountCode}
+            </span>
+          )}
+
           {galleryUrls.length > 1 && (
-            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[2] hidden items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700 shadow-xs tabular-nums sm:inline-flex">
+            <span className="pointer-events-none absolute right-2 bottom-2 z-[2] hidden items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700 shadow-xs tabular-nums sm:inline-flex sm:right-3 sm:bottom-2.5">
               <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>{galleryUrls.length} ảnh</span>
             </span>
@@ -416,12 +461,22 @@ export function ProductCard({
                 <KeyRound className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
                 <span className="truncate">
                   {isAvailable
-                    ? isFixedAuto
-                      ? finiteStock !== null
-                        ? `Giao tự động · Còn ${finiteStock}`
-                        : "Giao tự động"
-                      : `Còn ${product.available_keys} sản phẩm`
-                    : "Hết hàng"}
+                    ? isAccProduct
+                      ? isFixedAuto
+                        ? finiteStock !== null
+                          ? `Còn ${finiteStock} acc`
+                          : "Sẵn acc · 24/7"
+                        : product.available_keys === 1 && isSelectedAcc
+                          ? "Sẵn 1 acc · 24/7"
+                          : `Còn ${product.available_keys} acc`
+                      : isFixedAuto
+                        ? finiteStock !== null
+                          ? `Giao tự động · Còn ${finiteStock}`
+                          : "Giao tự động"
+                        : `Còn ${product.available_keys} sản phẩm`
+                    : isSelectedAcc
+                      ? "Đã bán"
+                      : "Hết hàng"}
                 </span>
               </span>
             )}
@@ -436,10 +491,33 @@ export function ProductCard({
             </Link>
           </h3>
 
-          {/* Concise 1-line summary on desktop; hidden on compact 2-col mobile cards */}
-          <p className="hidden text-xs leading-relaxed text-slate-500 sm:line-clamp-1">
-            {product.short_description || shortDescriptionFallback}
-          </p>
+          {/* Highlight game specs (2 on mobile, up to 4 on desktop — only shown when configured) */}
+          {highlightSpecs.length > 0 && (
+            <ul
+              data-testid="product-card-game-specs"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {highlightSpecs.map((spec, idx) => (
+                <li
+                  key={`${spec.label}-${spec.value}-${idx}`}
+                  className={`max-w-full truncate rounded-md border border-slate-200/90 bg-slate-50 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-700 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200 sm:text-[10.5px] ${
+                    idx >= 2 ? "hidden sm:inline-flex" : "inline-flex"
+                  }`}
+                >
+                  <span className="truncate">
+                    {spec.label ? `${spec.label}: ${spec.value}` : spec.value}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Concise 1-line summary on desktop when no game highlight specs are configured */}
+          {highlightSpecs.length === 0 && (
+            <p className="hidden text-xs leading-relaxed text-slate-500 sm:line-clamp-1">
+              {product.short_description || shortDescriptionFallback}
+            </p>
+          )}
 
           {/* Compact clarity tag — keeps cards airy & scannable on 2-col mobile & 3-col PC */}
           <div
@@ -450,30 +528,44 @@ export function ProductCard({
               className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-medium sm:px-2 ${
                 isFreeMode
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : isServiceMode || isManualMode
-                    ? "border-blue-200 bg-blue-50 text-[var(--accent-primary)]"
-                    : isPreorderReady
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : isBoostingProduct
+                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    : isItemProduct
+                      ? "border-blue-200 bg-blue-50 text-[var(--accent-primary)]"
+                      : isPreorderReady
+                        ? "border-amber-200 bg-amber-50 text-amber-800"
+                        : isAccProduct
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : isServiceMode || isManualMode
+                            ? "border-blue-200 bg-blue-50 text-[var(--accent-primary)]"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
               }`}
             >
               {isFreeMode ? (
                 <Gift className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
-              ) : isServiceMode || isManualMode ? (
-                <ClipboardCheck className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
+              ) : isBoostingProduct ? (
+                <Swords className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
+              ) : isItemProduct ? (
+                <Gift className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
               ) : isPreorderReady ? (
                 <Clock className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
+              ) : isAccProduct ? (
+                <Zap className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
+              ) : isServiceMode || isManualMode ? (
+                <ClipboardCheck className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
               ) : (
                 <Zap className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
               )}
               <span>
                 {isFreeMode
-                  ? "Nhận miễn phí"
-                  : isServiceMode || isManualMode
-                    ? "Xử lý thủ công 1-1"
-                    : isPreorderReady
-                      ? "Đặt trước giữ suất"
-                      : "Giao ngay < 1s"}
+                  ? "Miễn phí"
+                  : isPreorderReady
+                    ? "Đặt trước"
+                    : gameServiceType !== "other"
+                      ? gameServiceMeta.shortLabel
+                      : isServiceMode || isManualMode
+                        ? "Xử lý thủ công"
+                        : "Giao tự động"}
               </span>
             </span>
 
@@ -486,10 +578,10 @@ export function ProductCard({
               <span className="hidden items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-600 sm:inline-flex">
                 <span>Điền {serviceFields.length} thông tin</span>
               </span>
-            ) : !isFreeMode ? (
+            ) : !isFreeMode && product.warranty_label?.trim() ? (
               <span className="hidden items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-600 sm:inline-flex">
                 <ShieldCheck className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                <span>Bảo hành hóa đơn</span>
+                <span className="max-w-[11rem] truncate">{product.warranty_label.trim()}</span>
               </span>
             ) : null}
           </div>

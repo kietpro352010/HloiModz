@@ -375,7 +375,7 @@ export function AdminNav({
         ref={mobileHeaderRef}
         className="sticky top-0 z-30 border-b border-slate-200 bg-slate-50 lg:hidden"
       >
-        <div className="flex h-14 items-center justify-between gap-3 px-4">
+        <div className="flex h-12 items-center justify-between gap-2.5 px-3 sm:h-14 sm:px-4">
           <div className="flex items-center gap-2.5">
             <button
               type="button"

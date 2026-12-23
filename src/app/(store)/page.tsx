@@ -1,14 +1,15 @@
 import {
   ArrowRight,
-  CheckCircle2,
-  ClipboardCheck,
+  Clock,
   Crown,
   Flame,
-  Layers,
+  Gamepad2,
+  Gift,
+  KeyRound,
   QrCode,
-  ShieldCheck,
   Star,
   Store,
+  Swords,
   Trophy,
   Wallet,
   Zap,
@@ -20,6 +21,7 @@ import { Suspense, type ReactNode } from "react";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
+import { GameSafetyHandbook } from "@/components/store/GameSafetyHandbook";
 import { HeroLivePreview } from "@/components/store/HeroLivePreview";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
 import {
@@ -27,6 +29,7 @@ import {
   HomeScrollReveal,
 } from "@/components/store/HomeMotionEffects";
 import { ProductCard } from "@/components/store/ProductCard";
+import { RecentDeliveredFeed } from "@/components/store/RecentDeliveredFeed";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import {
   buildAbsoluteUrlForBase,
@@ -113,6 +116,7 @@ async function HomeCatalogSections({
     data.categories.map((cat) => [cat.id, cat.name])
   );
   const topUsers = data.configured && !data.error ? data.topUsers : [];
+  const recentSales = data.configured && !data.error ? data.recentSales : [];
   const recentReviews = data.configured && !data.error ? data.recentReviews : [];
 
   let catalogSection: ReactNode = null;
@@ -121,9 +125,9 @@ async function HomeCatalogSections({
       catalogSection = (
         <section
           aria-labelledby="catalog-empty-heading"
-          className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
+          className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-10"
         >
-          <div className="vault-card flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200/90 bg-[var(--bg-secondary)] p-6 sm:flex-row sm:items-center sm:p-8">
+          <div className="vault-card flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[var(--bg-secondary)] p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-8">
             <div className="flex items-start gap-3.5">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50">
                 <Store className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -136,7 +140,7 @@ async function HomeCatalogSections({
                   Danh mục sản phẩm đang được cập nhật
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
-                  Các sản phẩm và gói dịch vụ mới đang được đồng bộ lên hệ thống. Vui lòng xem lại sau hoặc liên hệ bộ phận hỗ trợ.
+                  Shop đang cập nhật thêm sản phẩm mới. Bạn quay lại sau hoặc nhắn hỗ trợ nếu cần hỏi thêm nhé.
                 </p>
               </div>
             </div>
@@ -182,10 +186,10 @@ async function HomeCatalogSections({
                   id="featured-products-heading"
                   className="text-sm font-semibold text-slate-900 sm:text-base"
                 >
-                  Cửa hàng đang chuẩn bị danh mục mở bán mới
+                  Cửa hàng đang cập nhật thêm sản phẩm
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Liên hệ đội ngũ trực hỗ trợ nếu bạn cần tư vấn hoặc đặt gói riêng.
+                  Nhắn hỗ trợ nếu bạn cần hỏi thêm hoặc đặt gói riêng.
                 </p>
               </div>
               <Link
@@ -216,7 +220,7 @@ async function HomeCatalogSections({
               data-testid="home-trending-section"
               className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-9"
             >
-              <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl bg-white p-3.5 sm:rounded-3xl sm:p-6">
+              <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl bg-white p-2.5 sm:rounded-3xl sm:p-6">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0"
@@ -258,7 +262,7 @@ async function HomeCatalogSections({
                         Sản phẩm thịnh hành
                       </h2>
                       <p className="text-[11px] text-slate-600 sm:text-xs">
-                        Những gói được khách hàng tin chọn nhiều nhất — giá minh bạch, bảo hành hóa đơn 1-1.
+                        Các sản phẩm được nhiều khách chọn mua gần đây.
                       </p>
                     </div>
 
@@ -373,6 +377,15 @@ async function HomeCatalogSections({
       })()}
 
       {catalogSection && <HomeScrollReveal>{catalogSection}</HomeScrollReveal>}
+
+      {recentSales.length > 0 && (
+        <HomeScrollReveal delay={0.03}>
+          <RecentDeliveredFeed
+            sales={recentSales}
+            referenceNowMs={data.snapshotAtMs}
+          />
+        </HomeScrollReveal>
+      )}
 
       {topUsers.length > 0 && (
         <HomeScrollReveal delay={0.05}>
@@ -495,7 +508,7 @@ async function HomeCatalogSections({
                           className={`h-3.5 w-3.5 ${
                             idx < review.rating
                               ? "fill-amber-400 text-amber-400"
-                              : "text-slate-200"
+                              : "text-slate-300 dark:text-slate-600"
                           }`}
                           aria-hidden="true"
                         />
@@ -641,7 +654,7 @@ export default async function HomePage() {
   };
 
   return (
-    <div className="pb-12">
+    <div className="pb-6 sm:pb-12">
       <HomeScrollProgressBar />
       <script
         type="application/ld+json"
@@ -659,13 +672,13 @@ export default async function HomePage() {
             className="hero-neon-wash pointer-events-none absolute inset-0"
           />
 
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-6 px-3.5 py-6 sm:gap-10 sm:px-6 sm:py-13 lg:grid-cols-12 lg:py-16">
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-3.5 px-3 py-3.5 sm:gap-10 sm:px-6 sm:py-13 lg:grid-cols-12 lg:py-16">
             <div
-              className={`min-w-0 space-y-3.5 sm:space-y-6 ${
+              className={`min-w-0 space-y-2.5 sm:space-y-6 ${
                 showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
               }`}
             >
-              <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] shadow-xs sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
+              <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--accent-primary)] shadow-xs sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
                 <span
                   aria-hidden="true"
                   className={`h-2 w-2 shrink-0 rounded-full ${
@@ -676,23 +689,23 @@ export default async function HomePage() {
                 />
                 <span className="truncate sm:whitespace-normal">
                   {isCatalogEmpty
-                    ? "Cổng Sản Phẩm Số Chính Thức · Đang Cập Nhật Mở Bán"
+                    ? "Cửa hàng đang cập nhật thêm sản phẩm mới"
                     : settings.hero.badge}
                 </span>
               </div>
 
-              <h1 className="text-balance text-[1.6rem] font-bold leading-[1.16] tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.08] lg:text-[3.25rem]">
+              <h1 className="text-balance text-[1.42rem] font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.08] lg:text-[3.25rem]">
                 {settings.hero.title}
               </h1>
 
-              <p className="max-w-2xl text-pretty text-xs leading-relaxed text-slate-600 sm:text-base">
+              <p className="max-w-2xl text-pretty text-[11.5px] leading-snug text-slate-600 sm:text-base sm:leading-relaxed">
                 {settings.hero.subtitle}
               </p>
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-0.5 sm:gap-3">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:gap-3">
                 <Link
                   href={settings.hero.primary_cta_href || "/store"}
-                  className="group/cta inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(20,71,230,0.45)] transition hover:opacity-95 sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
+                  className="group/cta inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(20,71,230,0.45)] transition hover:opacity-95 sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
                 >
                   <span>{settings.hero.primary_cta_label || "Xem cửa hàng"}</span>
                   <ArrowRight
@@ -703,89 +716,57 @@ export default async function HomePage() {
 
                 <Link
                   href={settings.hero.secondary_cta_href || "/deposit"}
-                  className="vault-card inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-[var(--accent-primary)]/40 hover:text-[var(--accent-primary)] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
+                  className="vault-card inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 transition-colors hover:border-[var(--accent-primary)]/40 hover:text-[var(--accent-primary)] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
                 >
                   <Wallet
-                    className="h-4 w-4 text-[var(--accent-primary)]"
+                    className="h-3.5 w-3.5 text-[var(--accent-primary)] sm:h-4 sm:w-4"
                     aria-hidden="true"
                   />
                   <span>{settings.hero.secondary_cta_label || "Nạp ví"}</span>
                 </Link>
               </div>
 
-              {/* Compact 3-metric architectural strip */}
-              <div className="grid max-w-xl grid-cols-3 divide-x divide-slate-900/20 rounded-2xl border-[1.5px] border-slate-900/75 bg-white shadow-xs dark:divide-[#272D3D] dark:border dark:border-[#272D3D] dark:bg-[#161B26]">
-                {isCatalogEmpty ? (
-                  <>
-                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
-                        <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                        <span>VietQR</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                        <span className="sm:hidden">Đối soát QR</span>
-                        <span className="hidden sm:inline">Đối soát mã đơn</span>
-                      </p>
-                    </div>
+              {/* Compact 3-metric factual strip */}
+              <div className="grid max-w-xl grid-cols-3 divide-x divide-slate-900/20 rounded-xl border-[1.5px] border-slate-900/75 bg-white shadow-xs dark:divide-[#272D3D] dark:border dark:border-[#272D3D] dark:bg-[#161B26] sm:rounded-2xl">
+                <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
+                  <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-emerald-700 tabular-nums sm:text-sm">
+                    <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <span>24/7</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
+                    <span className="sm:hidden">Giao tự động</span>
+                    <span className="hidden sm:inline">Nhận hàng tự động</span>
+                  </p>
+                </div>
 
-                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-700 tabular-nums sm:text-sm">
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                        <span>1-1</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                        <span className="sm:hidden">Hỗ trợ nhanh</span>
-                        <span className="hidden sm:inline">Hỗ trợ trực tiếp</span>
-                      </p>
-                    </div>
+                <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
+                  <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
+                    <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>VietQR</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
+                    <span className="sm:hidden">Nạp ví nhanh</span>
+                    <span className="hidden sm:inline">Nạp ví tự động</span>
+                  </p>
+                </div>
 
-                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-slate-900 tabular-nums sm:text-sm">
-                        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                        <span>100%</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                        <span className="sm:hidden">Bảo hành rõ</span>
-                        <span className="hidden sm:inline">Bảo hành hóa đơn</span>
-                      </p>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-700 tabular-nums sm:text-sm">
-                        <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                        <span>&lt; 1s</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                        <span className="sm:hidden">Giao tự động</span>
-                        <span className="hidden sm:inline">Giao Tự Động</span>
-                      </p>
-                    </div>
-
-                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
-                        <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                        <span>VietQR</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                        <span className="sm:hidden">Đối soát QR</span>
-                        <span className="hidden sm:inline">Đối Soát Chính Xác</span>
-                      </p>
-                    </div>
-
-                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-slate-900 tabular-nums sm:text-sm">
-                        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                        <span>1-1</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                        <span className="sm:hidden">Bảo hành rõ</span>
-                        <span className="hidden sm:inline">Bảo Hành Hóa Đơn</span>
-                      </p>
-                    </div>
-                  </>
-                )}
+                <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
+                  <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-slate-900 tabular-nums sm:text-sm">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <span className="sm:hidden">
+                      {settings.support.working_hours_start.replace(/^0(\d):00$/, "$1h").replace(/:00$/, "h")}
+                      –
+                      {settings.support.working_hours_end.replace(/^0(\d):00$/, "$1h").replace(/:00$/, "h")}
+                    </span>
+                    <span className="hidden truncate sm:inline">
+                      {settings.support.working_hours_start}–{settings.support.working_hours_end}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
+                    <span className="sm:hidden">Giờ hỗ trợ</span>
+                    <span className="hidden sm:inline">Giờ hỗ trợ mỗi ngày</span>
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -828,149 +809,190 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 1.5 Quick 5-Second Shop Guide (2 Product Modes + Instant Categories) */}
+      {/* 1.5 Game Hub (3 Game Service Pillars + Live Game Categories) */}
       <section
         aria-labelledby="home-product-guide-heading"
         data-testid="home-product-guide-strip"
-        className="mx-auto max-w-7xl px-3.5 pt-6 pb-2 sm:px-6 sm:pt-9 sm:pb-3"
+        className="mx-auto max-w-7xl px-3 pt-4 pb-1 sm:px-6 sm:pt-8 sm:pb-3"
       >
-        <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2 sm:mb-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:text-xs">
-              Hiểu rõ trong 5 giây
-            </p>
-            <h2
-              id="home-product-guide-heading"
-              className="mt-0.5 text-base font-bold tracking-tight text-slate-900 sm:text-xl"
-            >
-              2 hình thức sản phẩm rõ ràng tại {settings.store_name}
-            </h2>
+        <div
+          data-testid="home-game-hub"
+          className="space-y-3 sm:space-y-4"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:text-xs">
+                <Gamepad2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Dịch vụ Game chuyên biệt</span>
+              </p>
+              <h2
+                id="home-product-guide-heading"
+                className="mt-0.5 text-sm font-bold tracking-tight text-slate-900 sm:text-xl"
+              >
+                Chọn dịch vụ &amp; tựa game tại {settings.store_name}
+              </h2>
+            </div>
+            {!isCatalogEmpty && (
+              <Link
+                href="/store"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline sm:text-xs"
+              >
+                <span>Tất cả ({homeSnapshot.totalProductsCount})</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
           </div>
-          {!isCatalogEmpty && (
-            <Link
-              href="/store"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline sm:text-xs"
-            >
-              <span>Xem toàn bộ {homeSnapshot.totalProductsCount} sản phẩm</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+
+          {/* Row 1: 3 Game Service Pillars (compact 3-col row on mobile 375px & desktop) */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <Link href="/store?service=acc" className="group block focus:outline-none">
+              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-emerald-500"
+                />
+                <div className="space-y-1.5 sm:space-y-2.5">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 sm:h-10 sm:w-10 sm:rounded-xl">
+                      <KeyRound className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
+                    </span>
+                    <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 sm:inline-flex">
+                      {homeSnapshot.serviceTypeCounts.acc > 0
+                        ? `${homeSnapshot.serviceTypeCounts.acc} SP · 24/7`
+                        : "TỰ ĐỘNG 24/7"}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-[11.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
+                      Bán Acc
+                    </h3>
+                    <p className="mt-0.5 text-[10px] leading-tight text-slate-600 sm:hidden">
+                      Trả TK|MK 24/7
+                    </p>
+                    <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
+                      Acc tự chọn theo mã #MS ảnh thật &amp; Acc Random trả TK | MK tức thì trong 1 giây.
+                    </p>
+                  </div>
+                </div>
+                <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-emerald-700 sm:flex">
+                  <span>Xem kho Acc</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </div>
+              </article>
             </Link>
+
+            <Link href="/store?service=item" className="group block focus:outline-none">
+              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[#1447E6] dark:bg-[#3B82F6]"
+                />
+                <div className="space-y-1.5 sm:space-y-2.5">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-[var(--accent-primary)] sm:h-10 sm:w-10 sm:rounded-xl">
+                      <Gift className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
+                    </span>
+                    <span className="hidden rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-primary)] sm:inline-flex">
+                      {homeSnapshot.serviceTypeCounts.item > 0
+                        ? `${homeSnapshot.serviceTypeCounts.item} SP · CHỈ CẦN UID`
+                        : "CHỈ CẦN UID"}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-[11.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
+                      Vật phẩm
+                    </h3>
+                    <p className="mt-0.5 text-[10px] leading-tight text-slate-600 sm:hidden">
+                      Gift qua UID
+                    </p>
+                    <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
+                      Gamepass, trái ác quỷ, vật phẩm ingame tặng trực tiếp qua Username / UID — không hỏi mật khẩu.
+                    </p>
+                  </div>
+                </div>
+                <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-[var(--accent-primary)] sm:flex">
+                  <span>Xem vật phẩm</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </div>
+              </article>
+            </Link>
+
+            <Link href="/store?service=boosting" className="group block focus:outline-none">
+              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-sky-500"
+                />
+                <div className="space-y-1.5 sm:space-y-2.5">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 sm:h-10 sm:w-10 sm:rounded-xl">
+                      <Swords className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
+                    </span>
+                    <span className="hidden rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700 sm:inline-flex">
+                      {homeSnapshot.serviceTypeCounts.boosting > 0
+                        ? `${homeSnapshot.serviceTypeCounts.boosting} GÓI`
+                        : "THEO DÕI TIẾN ĐỘ"}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-[11.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
+                      Cày thuê
+                    </h3>
+                    <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
+                      Cày tay 100%
+                    </p>
+                    <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
+                      Cày level, tộc V4, leo rank với khung nhập bảo mật và cập nhật tiến độ + ảnh chụp bàn giao.
+                    </p>
+                  </div>
+                </div>
+                <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-sky-700 sm:flex">
+                  <span>Xem gói cày thuê</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </div>
+              </article>
+            </Link>
+          </div>
+
+          {/* Row 2: Live Game Categories Hub */}
+          {homeSnapshot.categories.length > 0 && (
+            <nav
+              aria-label="Chọn nhanh tựa game"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
+            >
+              <span className="hidden shrink-0 items-center gap-1.5 text-xs font-semibold text-slate-600 sm:inline-flex">
+                <Gamepad2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                <span>Tựa game:</span>
+              </span>
+              <Link
+                href="/store"
+                className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/75 bg-[var(--accent-solid)] px-3 text-[11px] font-semibold text-white transition hover:brightness-110 dark:border-blue-500/40 sm:h-9 sm:px-3.5 sm:text-xs"
+              >
+                <span>Tất cả game</span>
+                <span className="rounded-full bg-white/20 px-1.5 py-0.2 font-mono text-[10px] tabular-nums">
+                  {homeSnapshot.totalProductsCount}
+                </span>
+              </Link>
+              {homeSnapshot.categories.slice(0, 8).map((cat) => {
+                const count = homeSnapshot.categoryCounts[cat.id] ?? 0;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={`/store?category=${encodeURIComponent(cat.slug)}`}
+                    className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/35 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200 dark:hover:border-[#3B82F6] sm:h-9 sm:px-3.5 sm:text-xs"
+                  >
+                    <span>{cat.name}</span>
+                    {count > 0 && (
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] text-slate-600 tabular-nums dark:bg-[#242C40] dark:text-slate-300">
+                        {count}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
           )}
         </div>
-
-        <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
-          <Link href="/store?mode=auto" className="group block focus:outline-none">
-            <article className="vault-card commercial-card-glow flex h-full flex-col justify-between gap-3 rounded-2xl border-t-[3px] border-t-emerald-500 bg-white p-4 sm:gap-4 sm:p-6">
-              <div className="space-y-2.5 sm:space-y-3">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 sm:h-11 sm:w-11">
-                    <Zap className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <h3 className="text-sm font-bold text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
-                        Sản phẩm giao tự động 24/7
-                      </h3>
-                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-700 sm:px-2.5 sm:text-[10px]">
-                        NHẬN &lt; 1 GIÂY
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600 sm:text-xs">
-                      Thanh toán bằng số dư Ví → Hệ thống tự xuất sản phẩm ngay vào mục Hóa đơn, không cần chờ duyệt.
-                    </p>
-                  </div>
-                </div>
-
-                <ul className="grid gap-1 border-t border-slate-100 pt-2.5 text-[11px] text-slate-700 sm:grid-cols-2 sm:gap-1.5 sm:pt-3 sm:text-xs">
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                    <span>Giao tự động 24/7 kể cả nửa đêm</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                    <span>Lưu vĩnh viễn trong Hóa đơn</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] font-semibold text-emerald-700 sm:pt-3 sm:text-xs">
-                <span>Xem hàng giao ngay</span>
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 transition-transform duration-200 group-hover:translate-x-0.5 sm:h-7 sm:w-7">
-                  <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                </span>
-              </div>
-            </article>
-          </Link>
-
-          <Link href="/store?mode=manual" className="group block focus:outline-none">
-            <article className="vault-card commercial-card-glow flex h-full flex-col justify-between gap-3 rounded-2xl border-t-[3px] border-t-[#1447E6] bg-white p-4 dark:border-t-[#3B82F6] sm:gap-4 sm:p-6">
-              <div className="space-y-2.5 sm:space-y-3">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-[var(--accent-primary)] sm:h-11 sm:w-11">
-                    <ClipboardCheck className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <h3 className="text-sm font-bold text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
-                        Sản phẩm thủ công &amp; Theo yêu cầu
-                      </h3>
-                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--accent-primary)] sm:px-2.5 sm:text-[10px]">
-                        HỖ TRỢ 1-1
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600 sm:text-xs">
-                      Điền thông tin cần thiết khi đặt đơn → Shop hoặc Đối tác kiểm tra, xử lý trực tiếp và bàn giao rõ ràng.
-                    </p>
-                  </div>
-                </div>
-
-                <ul className="grid gap-1 border-t border-slate-100 pt-2.5 text-[11px] text-slate-700 sm:grid-cols-2 sm:gap-1.5 sm:pt-3 sm:text-xs">
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                    <span>Trực xử lý {settings.support.working_hours_start}–{settings.support.working_hours_end}</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                    <span>Hoàn ví 100% nếu quá hạn</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] font-semibold text-[var(--accent-primary)] sm:pt-3 sm:text-xs">
-                <span>Xem hàng xử lý thủ công</span>
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-blue-200 bg-blue-50 transition-transform duration-200 group-hover:translate-x-0.5 sm:h-7 sm:w-7">
-                  <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                </span>
-              </div>
-            </article>
-          </Link>
-        </div>
-
-        {homeSnapshot.categories.length > 0 && (
-          <nav
-            aria-label="Danh mục sản phẩm nhanh"
-            className="mt-4 flex flex-wrap items-center gap-2"
-          >
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-              <Layers className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span>Danh mục:</span>
-            </span>
-            <Link
-              href="/store"
-              className="inline-flex min-h-9 items-center rounded-full border border-slate-900/75 bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:brightness-110 dark:border-blue-500/40"
-            >
-              Tất cả ({homeSnapshot.totalProductsCount})
-            </Link>
-            {homeSnapshot.categories.slice(0, 8).map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/store?category=${encodeURIComponent(cat.slug)}`}
-                className="inline-flex min-h-9 items-center rounded-full border border-slate-900/35 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200 dark:hover:border-[#3B82F6]"
-              >
-                {cat.name}
-              </Link>
-            ))}
-          </nav>
-        )}
       </section>
 
       {sections.show_character_showcase &&
@@ -1010,6 +1032,11 @@ export default async function HomePage() {
           />
         </Suspense>
       )}
+
+      {/* 2.5 Compact 3-Step Game Safety Handbook */}
+      <HomeScrollReveal>
+        <GameSafetyHandbook />
+      </HomeScrollReveal>
 
       {/* 3. Commercial FAQ */}
       {sections.show_faq && (

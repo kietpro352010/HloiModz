@@ -283,16 +283,16 @@ export function MemberTicketsClient({
     isWarrantyIntent;
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      <div className="vault-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--bg-secondary)] p-4 sm:p-5">
+    <div className="space-y-3 sm:space-y-5">
+      <div className="vault-card flex items-center justify-between gap-2.5 rounded-2xl bg-[var(--bg-secondary)] p-3 sm:flex-wrap sm:gap-3 sm:p-5">
         <div className="min-w-0 space-y-0.5">
-          <h1 className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)] sm:text-xl">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[var(--accent-primary)]">
+          <h1 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)] sm:text-xl">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[var(--accent-primary)] sm:h-8 sm:w-8 sm:rounded-xl">
               <LifeBuoy className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
             </span>
-            <span>Chat hỗ trợ trực tiếp</span>
+            <span className="truncate">Chat hỗ trợ trực tiếp</span>
           </h1>
-          <p className="text-[11px] text-slate-500 sm:text-xs">
+          <p className="hidden text-xs text-slate-500 sm:block">
             Nhắn trực tiếp với Admin để được hỗ trợ đơn hàng, bảo hành và nạp ví.
           </p>
         </div>
@@ -300,9 +300,9 @@ export function MemberTicketsClient({
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 py-2 text-xs font-semibold text-white transition hover:brightness-110 sm:px-4"
+          className="inline-flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 sm:min-h-10 sm:px-4 sm:py-2"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
+          <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
           <span>{showCreateForm ? "Đóng" : "Nhắn hỗ trợ"}</span>
         </button>
       </div>
@@ -310,7 +310,7 @@ export function MemberTicketsClient({
       {showCreateForm && (
         <form
           onSubmit={handleSubmit}
-          className="vault-card ket-fade-up space-y-3.5 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] p-4 sm:p-5"
+          className="vault-card ket-fade-up space-y-2.5 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] p-3 sm:space-y-3.5 sm:p-5"
         >
           <div className="space-y-1.5">
             <label
@@ -522,7 +522,7 @@ export function MemberTicketsClient({
                 <Link
                   key={ticket.id}
                   href={`/tickets/${ticket.id}`}
-                  className={`group flex items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-blue-50/50 sm:px-4 sm:py-3.5 ${
+                  className={`group flex items-center justify-between gap-2.5 px-3 py-2.5 transition-colors hover:bg-blue-50/50 sm:gap-3 sm:px-4 sm:py-3.5 ${
                     hasStaffReply ? "bg-blue-50/40" : ""
                   }`}
                 >

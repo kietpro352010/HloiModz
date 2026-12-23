@@ -454,7 +454,11 @@ export function FloatingSocialDock({
           role="dialog"
           data-testid="floating-support-dialog"
           aria-label="Hỗ trợ khách hàng & Cộng đồng"
-          className="ket-pop-in vault-card scroll-panel max-h-[calc(100dvh-6.5rem)] w-[min(19.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-xs shadow-xl sm:p-4"
+          className={`ket-pop-in vault-card scroll-panel ${
+            isProductDetailRoute
+              ? "max-h-[calc(100dvh-10.5rem)]"
+              : "max-h-[calc(100dvh-6.5rem)]"
+          } w-[min(19.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-xs shadow-xl sm:max-h-[calc(100dvh-6.5rem)] sm:p-4`}
         >
           <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
             <div>
@@ -511,7 +515,7 @@ export function FloatingSocialDock({
                     Hỗ trợ &amp; Gửi Ticket
                   </span>
                   <span className="block truncate text-[10.5px] text-white/85">
-                    Bảo hành, đối soát &amp; tra cứu đơn
+                    Hỏi đáp, kiểm tra đơn &amp; liên hệ shop
                   </span>
                 </span>
               </span>

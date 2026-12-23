@@ -59,34 +59,34 @@ export function BreadcrumbNav({
         aria-label="Đường dẫn trang"
         className={`flex min-w-0 flex-wrap items-center gap-1 text-xs text-slate-500 ${className}`.trim()}
       >
-        <ol className="flex min-w-0 flex-wrap items-center gap-1">
+        <ol className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1">
           {items.map((item, index) => {
             const isLast = index === items.length - 1;
             const isFirst = index === 0;
             return (
               <Fragment key={`${item.label}-${index}`}>
                 {index > 0 && (
-                  <li aria-hidden="true" className="text-slate-400 dark:text-slate-500 select-none">
+                  <li aria-hidden="true" className="shrink-0 text-slate-400 dark:text-slate-500 select-none">
                     <ChevronRight className="h-3.5 w-3.5" />
                   </li>
                 )}
-                <li className="min-w-0">
+                <li className={isLast ? "min-w-0" : "shrink-0"}>
                   {item.href && !isLast ? (
                     <Link
                       href={item.href}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 py-1 font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 sm:min-h-9 sm:gap-1.5 sm:px-2"
                     >
                       {isFirst && (
                         <Home className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
                       )}
-                      <span className="truncate max-w-[180px] sm:max-w-xs">{item.label}</span>
+                      <span className="max-w-[140px] truncate sm:max-w-xs">{item.label}</span>
                     </Link>
                   ) : (
                     <span
                       aria-current={isLast ? "page" : undefined}
-                      className="inline-flex min-h-9 items-center px-2 py-1 font-medium text-slate-900"
+                      className="inline-flex min-h-8 max-w-full items-center px-1.5 py-1 font-medium text-slate-900 sm:min-h-9 sm:px-2"
                     >
-                      <span className="truncate max-w-[200px] sm:max-w-sm">{item.label}</span>
+                      <span className="max-w-[180px] truncate sm:max-w-sm">{item.label}</span>
                     </span>
                   )}
                 </li>

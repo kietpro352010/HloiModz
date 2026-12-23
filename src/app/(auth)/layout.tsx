@@ -1,4 +1,4 @@
-import { ArrowLeft, QrCode, ShieldCheck, Zap } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="commercial-grid-bg relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-transparent px-3.5 pt-16 pb-8 text-[var(--text-primary)] sm:px-4 sm:py-11">
+    <div className="commercial-grid-bg relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-transparent px-3 pt-13 pb-4 text-[var(--text-primary)] sm:px-4 sm:py-11">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -37,8 +37,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <ThemeToggleButton />
       </div>
 
-      <div className="relative z-10 w-full max-w-[440px] space-y-4 sm:space-y-5">
-        <div className="flex flex-col items-center gap-2 text-center">
+      <div className="relative z-10 w-full max-w-[440px] space-y-2.5 sm:space-y-5">
+        <div className="flex flex-col items-center gap-1.5 text-center sm:gap-2">
           <Link
             href="/"
             className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-slate-900/75 bg-[var(--bg-secondary)] px-4 py-1.5 text-xs font-bold tracking-wide text-[var(--text-primary)] shadow-xs transition hover:border-[var(--accent-primary)] dark:border dark:border-[#243047] sm:text-sm"
@@ -48,26 +48,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </span>
             <span>KetStore</span>
           </Link>
-          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-medium text-slate-600 sm:gap-2 sm:text-[11px]">
-            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-[var(--bg-secondary)]/90 px-2 py-0.5">
-              <Zap className="h-3 w-3 text-emerald-600" aria-hidden="true" />
-              <span>Giao tự động &lt; 1s</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-[var(--bg-secondary)]/90 px-2 py-0.5">
-              <QrCode className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span>Nạp VietQR 24/7</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-[var(--bg-secondary)]/90 px-2 py-0.5">
-              <ShieldCheck className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span>Bảo hành 1-1</span>
-            </span>
-          </div>
         </div>
 
         <main
           id="main-content"
           tabIndex={-1}
-          className="vault-card ket-fade-up relative overflow-hidden rounded-2xl p-4 outline-none sm:p-7"
+          className="vault-card ket-fade-up relative overflow-hidden rounded-2xl p-3.5 outline-none sm:p-7"
         >
           <div
             aria-hidden="true"
@@ -77,7 +63,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </main>
 
         <p className="text-center text-[11px] text-slate-500 sm:text-xs">
-          Phiên đăng nhập HttpOnly bảo mật · Mã hóa thông tin tài khoản ·{" "}
+          Đăng nhập an toàn · Lưu phiên tiện lợi ·{" "}
           <Link href="/" className="font-semibold text-slate-800 underline-offset-4 transition-colors hover:text-[var(--accent-primary)] hover:underline">
             Về trang chủ
           </Link>

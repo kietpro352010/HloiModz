@@ -18,7 +18,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { SellerProductApprovalStatus } from "@/lib/auth/roles";
+import { GAME_SERVICE_TYPE_META } from "@/lib/game/presets";
 import type {
+  GameServiceType,
   OperationalStatus,
   ProductMode,
   ServiceFieldConfig,
@@ -45,6 +47,9 @@ export interface ProductPreviewData {
   operationalStatus?: OperationalStatus;
   slaLabel?: string | null;
   customSpecs?: Array<{ label: string; value: string }>;
+  gameServiceType?: GameServiceType | null;
+  accountCode?: string | null;
+  servicePrerequisite?: string | null;
   volumeTiers?: VolumeTierConfig[];
   serviceFields?: ServiceFieldConfig[];
   sellerHandle?: string | null;
@@ -119,11 +124,17 @@ export function ProductLivePreview({
   const isFree =
     product.productMode === "free_link" || product.productMode === "free_direct";
   const isAuto = product.productMode === "paid_auto";
-  const modeLabel = isFree
-    ? "Miễn phí"
-    : isAuto
-      ? "Hàng tự động"
-      : "Hàng thủ công";
+  const gameTypeMeta = product.gameServiceType
+    ? GAME_SERVICE_TYPE_META[product.gameServiceType]
+    : null;
+  const cleanAccountCode = product.accountCode?.trim().toUpperCase() || null;
+  const modeLabel = gameTypeMeta
+    ? gameTypeMeta.shortLabel
+    : isFree
+      ? "Miễn phí"
+      : isAuto
+        ? "Hàng tự động"
+        : "Hàng thủ công";
 
   const images = Array.from(
     new Set(
@@ -247,13 +258,18 @@ export function ProductLivePreview({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-500">
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-500">
                   <Package className="h-7 w-7 opacity-60" aria-hidden="true" />
                   <span className="text-[11px]">Chưa có ảnh xem trước</span>
                 </div>
               )}
 
               <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+                {cleanAccountCode && (
+                  <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wide text-white shadow">
+                    #MS: {cleanAccountCode}
+                  </span>
+                )}
                 {product.badgeText?.trim() && (
                   <span className="rounded-md bg-[#193CB8] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
                     {product.badgeText.trim()}
@@ -299,6 +315,18 @@ export function ProductLivePreview({
                     {product.shortDescription.trim()}
                   </p>
                 )}
+                {customSpecs.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {customSpecs.slice(0, 3).map((spec, idx) => (
+                      <span
+                        key={`${spec.label}-${idx}`}
+                        className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-700"
+                      >
+                        {spec.label}: {spec.value}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
@@ -309,14 +337,22 @@ export function ProductLivePreview({
                       : `${effectivePrice.toLocaleString("vi-VN")} ₫`}
                   </p>
                   {strikePrice && !isFree && (
-                    <p className="font-mono text-[11px] text-zinc-500 line-through tabular-nums">
+                    <p className="font-mono text-[11px] text-slate-500 line-through tabular-nums">
                       {strikePrice.toLocaleString("vi-VN")} ₫
                     </p>
                   )}
                 </div>
 
                 <span className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#193CB8] px-3.5 py-2 text-xs font-semibold text-white">
-                  <span>{isFree ? "Nhận ngay" : "Mua ngay"}</span>
+                  <span>
+                    {isFree
+                      ? "Nhận ngay"
+                      : product.gameServiceType === "boosting"
+                        ? "Đặt cày"
+                        : product.gameServiceType === "item"
+                          ? "Mua vật phẩm"
+                          : "Mua ngay"}
+                  </span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </div>
@@ -336,7 +372,7 @@ export function ProductLivePreview({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-500">
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-500">
                   <Package className="h-8 w-8 opacity-60" aria-hidden="true" />
                   <span className="text-xs">Chưa có ảnh sản phẩm</span>
                 </div>
@@ -370,6 +406,11 @@ export function ProductLivePreview({
           {/* Info Column */}
           <div className="space-y-4 text-xs lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2">
+              {cleanAccountCode && (
+                <span className="inline-flex items-center rounded-full bg-[#0F172A] px-2.5 py-1 font-mono text-[11px] font-bold text-white">
+                  #MS: {cleanAccountCode}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600">
                 <Tag className="h-3 w-3 text-[#1447E6]" aria-hidden="true" />
                 <span>{product.categoryName?.trim() || "Sản phẩm số"}</span>
@@ -392,13 +433,19 @@ export function ProductLivePreview({
               <h3 className="text-lg font-bold text-slate-900 sm:text-xl">
                 {product.name.trim() || "Tên sản phẩm mẫu"}
               </h3>
-              <p className="mt-0.5 font-mono text-[11px] text-zinc-500">
+              <p className="mt-0.5 font-mono text-[11px] text-slate-500">
                 /store/{product.slug.trim() || "ten-san-pham"}
               </p>
               {product.shortDescription?.trim() && (
                 <p className="mt-2 leading-relaxed text-slate-600">
                   {product.shortDescription.trim()}
                 </p>
+              )}
+              {product.servicePrerequisite?.trim() && (
+                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900">
+                  <strong className="font-semibold">Điều kiện đặt dịch vụ: </strong>
+                  {product.servicePrerequisite.trim()}
+                </div>
               )}
             </div>
 
@@ -414,7 +461,7 @@ export function ProductLivePreview({
                       : `${effectivePrice.toLocaleString("vi-VN")} ₫`}
                   </span>
                   {strikePrice && !isFree && (
-                    <span className="font-mono text-xs text-zinc-500 line-through tabular-nums">
+                    <span className="font-mono text-xs text-slate-500 line-through tabular-nums">
                       {strikePrice.toLocaleString("vi-VN")} ₫
                     </span>
                   )}

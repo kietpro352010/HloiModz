@@ -103,9 +103,9 @@ export function StoreFooter({
 
   return (
     <footer className="border-t-[1.5px] border-slate-900/80 bg-white text-slate-600 dark:border-t dark:border-[#272D3D] dark:bg-[#111622] dark:text-[#9F9FA9] print:hidden">
-      <div className="mx-auto max-w-7xl px-4 pt-10 pb-20 sm:px-6">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-3">
+      <div className="mx-auto max-w-7xl px-3.5 pt-6 pb-14 sm:px-6 sm:pt-10 sm:pb-20">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4 lg:gap-8">
+          <div className="col-span-2 space-y-2.5 lg:col-span-1 lg:space-y-3">
             <Link
               href="/"
               className="inline-flex min-h-11 items-center gap-2.5 py-1.5 text-sm font-bold text-slate-900 sm:min-h-9 sm:py-1"
@@ -146,55 +146,38 @@ export function StoreFooter({
 
           <div className="space-y-2">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-              {effectiveAuthenticated ? "Cửa hàng & Ví" : "Mua sắm nhanh"}
+              Dịch vụ Game
             </h2>
-            {effectiveAuthenticated ? (
-              <ul className="space-y-0.5 text-xs text-slate-500">
-                <li>
-                  <Link href="/store" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                    Danh mục sản phẩm
-                  </Link>
-                </li>
+            <ul className="space-y-0.5 text-xs text-slate-500">
+              <li>
+                <Link href="/store?service=acc" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
+                  Bán Acc Game (24/7)
+                </Link>
+              </li>
+              <li>
+                <Link href="/store?service=item" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
+                  Vật phẩm Ingame / Gamepass
+                </Link>
+              </li>
+              <li>
+                <Link href="/store?service=boosting" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
+                  Dịch vụ Cày thuê
+                </Link>
+              </li>
+              {effectiveAuthenticated ? (
                 <li>
                   <Link href="/deposit" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
                     Ví &amp; Nạp tiền
                   </Link>
                 </li>
-                <li>
-                  <Link href="/orders" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                    Đơn hàng &amp; Sản phẩm đã mua
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/account" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                    Tài khoản thành viên
-                  </Link>
-                </li>
-              </ul>
-            ) : (
-              <ul className="space-y-0.5 text-xs text-slate-500">
+              ) : (
                 <li>
                   <Link href="/store" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                    Danh mục sản phẩm
+                    Tất cả danh mục Game
                   </Link>
                 </li>
-                <li>
-                  <Link href="/cart" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                    Giỏ hàng &amp; Thanh toán
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/support" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                    Hướng dẫn mua &amp; FAQ
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/login" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                    Đăng nhập thành viên
-                  </Link>
-                </li>
-              </ul>
-            )}
+              )}
+            </ul>
           </div>
 
           <div className="space-y-2">
@@ -362,7 +345,7 @@ export function StoreFooter({
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-slate-300 pt-6 text-xs text-slate-500 dark:border-[#272D3D] dark:text-[#9F9FA9] sm:flex-row sm:items-center">
+        <div className="mt-6 flex flex-col items-start justify-between gap-1.5 border-t border-slate-300 pt-4 text-[11px] text-slate-500 dark:border-[#272D3D] dark:text-[#9F9FA9] sm:mt-8 sm:flex-row sm:items-center sm:gap-2 sm:pt-6 sm:text-xs">
           <p>
             © 2026 {storeName}. {copyrightText}
           </p>

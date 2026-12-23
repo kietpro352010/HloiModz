@@ -192,7 +192,7 @@ export function RegisterForm() {
   };
 
   return (
-    <div className="min-h-[460px] space-y-5">
+    <div className="space-y-3 sm:min-h-[460px] sm:space-y-5">
       <div
         role="navigation"
         aria-label="Chuyển đổi Đăng nhập và Đăng ký"
@@ -213,11 +213,11 @@ export function RegisterForm() {
         </span>
       </div>
 
-      <div className="space-y-1 text-center">
-        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+      <div className="space-y-0.5 text-center sm:space-y-1">
+        <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
           Tạo tài khoản mới
         </h1>
-        <p className="text-xs text-slate-500 sm:text-sm">
+        <p className="text-[11.5px] text-slate-500 sm:text-sm">
           Chỉ 3 ô đơn giản — xong trong 10 giây, tự động giữ phiên 30 ngày
         </p>
       </div>
@@ -242,7 +242,7 @@ export function RegisterForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5 sm:space-y-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-2.5 sm:space-y-4" noValidate>
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <label

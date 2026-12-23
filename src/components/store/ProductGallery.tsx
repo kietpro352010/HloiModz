@@ -81,8 +81,8 @@ export function ProductGallery({
   }, [lightboxOpen, goPrev, goNext]);
 
   return (
-    <div className="space-y-3">
-      <div className="vault-card group relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)]">
+    <div className="space-y-2 sm:space-y-3">
+      <div className="vault-card group relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] sm:aspect-[16/10] sm:rounded-2xl">
         {activeItem ? (
           <>
             {activeItem.kind === "video" ? (
@@ -183,8 +183,8 @@ export function ProductGallery({
       </div>
 
       {totalItems > 1 && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
+        <div className="space-y-1.5 sm:space-y-2.5">
+          <div className="hidden items-center justify-between gap-2 sm:flex">
             <p className="font-mono text-[11px] text-slate-500 tabular-nums">
               {hasVideo ? "Media" : "Ảnh"} {safeIndex + 1} / {totalItems}
             </p>
@@ -200,7 +200,7 @@ export function ProductGallery({
           <div
             role="group"
             aria-label="Chọn ảnh hoặc video xem trước sản phẩm"
-            className="grid grid-cols-4 gap-2.5 sm:grid-cols-5"
+            className="grid grid-cols-5 gap-1.5 sm:gap-2.5"
           >
             {mediaItems.map((item, index) => {
               const isActive = index === safeIndex;

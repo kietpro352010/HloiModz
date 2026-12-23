@@ -81,7 +81,7 @@ async function SellerLayoutShell({ children }: { children: React.ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto max-w-6xl px-3 py-3.5 outline-none sm:px-6 sm:py-6 lg:px-8 lg:py-8"
         >
           {children}
         </main>

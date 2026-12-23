@@ -98,12 +98,22 @@ export interface ProductCustomSpecItem {
   value: string;
 }
 
+export type GameServiceType =
+  | "account"
+  | "account_random"
+  | "item"
+  | "boosting"
+  | "other";
+
 export interface ProductSpecsConfig {
   auto_delivery_kind?: "key_pool" | "fixed";
   stock_limit?: number | null;
   preview_video_url?: string | null;
   hwid_lock?: boolean;
   require_hwid?: boolean;
+  game_service_type?: GameServiceType | null;
+  account_code?: string | null;
+  service_prerequisite?: string | null;
   custom_specs?: ProductCustomSpecItem[];
   seller_id?: string | null;
   seller_handle?: string | null;
@@ -1878,6 +1888,10 @@ export type Database = {
       get_recent_anonymized_sales: {
         Args: { p_limit?: number };
         Returns: RecentAnonymizedSale[];
+      };
+      get_store_hub_counts: {
+        Args: Record<string, never>;
+        Returns: Json;
       };
       admin_get_private_alert_settings: {
         Args: Record<string, never>;

@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
     storeName: settings.store_name,
     ogImageUrl: settings.og_image_url,
     title: "Trung tâm hỗ trợ",
-    description: `Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại ${settings.store_name}.`,
+    description: `Liên hệ hỗ trợ, xem đơn hàng và nạp ví tại ${settings.store_name}.`,
     pathname: "/support",
   });
 }
@@ -129,8 +129,8 @@ export default async function SupportPage() {
     },
     {
       href: "/orders",
-      title: "Đơn hàng & Sản phẩm đã mua",
-      description: "Tra cứu mã đơn, hóa đơn và nhận lại sản phẩm đã mua.",
+      title: "Đơn hàng, Acc & Tiến độ cày",
+      description: "Xem lại TK | MK đã mua, ảnh chụp bàn giao cày thuê và trạng thái đơn.",
       icon: PackageSearch,
       accentClass: "text-[#1447E6] border-blue-200 bg-blue-50",
     },
@@ -144,7 +144,7 @@ export default async function SupportPage() {
     {
       href: "/refund-policy",
       title: "Chính sách hoàn tiền",
-      description: "Quy định bảo hành 1-đổi-1 và hoàn ví minh bạch 100%.",
+      description: "Xem quy định hỗ trợ và xử lý đơn hàng gặp sự cố.",
       icon: FileText,
       accentClass: "text-amber-800 border-amber-200 bg-amber-500/12",
     },
@@ -243,7 +243,7 @@ export default async function SupportPage() {
           {
             key: "youtube",
             label: "YouTube hướng dẫn",
-            subtitle: "Video hướng dẫn cài đặt và kích hoạt sản phẩm.",
+            subtitle: "Video review Acc, hướng dẫn giao dịch và mẹo chơi game.",
             href: youtube_url,
             actionLabel: "Xem kênh",
             icon: <PlaySquare className="h-4 w-4 text-rose-700" aria-hidden="true" />,
@@ -256,7 +256,7 @@ export default async function SupportPage() {
           {
             key: "tiktok",
             label: "TikTok",
-            subtitle: "Showcase mod, mẹo sử dụng và thông báo sự kiện.",
+            subtitle: "Review Acc game, cập nhật vật phẩm & thông báo sự kiện.",
             href: tiktok_url,
             actionLabel: "Xem kênh",
             icon: <TiktokGlyph />,
@@ -269,7 +269,7 @@ export default async function SupportPage() {
   const allChannels = [...coreChannels, ...optionalChannels];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-6xl space-y-3.5 px-3 py-3.5 sm:space-y-6 sm:px-6 sm:py-10">
       <BreadcrumbNav
         items={[
           { label: "Trang chủ", href: "/" },
@@ -280,45 +280,45 @@ export default async function SupportPage() {
       />
 
       {/* Support Hero Header */}
-      <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 sm:p-7">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12">
-                <LifeBuoy className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+      <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-3.5 sm:p-7">
+        <div className="flex flex-col justify-between gap-3.5 sm:gap-6 lg:flex-row lg:items-center">
+          <div className="min-w-0 space-y-2 sm:space-y-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 sm:h-10 sm:w-10 sm:rounded-xl">
+                <LifeBuoy className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-700 tabular-nums">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-700 tabular-nums sm:px-3 sm:py-1 sm:text-[11px]">
+                <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                 <span>
-                  Giờ trực hỗ trợ: {hoursStart} – {hoursEnd} (GMT+7)
+                  Giờ hỗ trợ: {hoursStart} – {hoursEnd} (GMT+7)
                 </span>
               </span>
             </div>
 
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+              <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
                 Trung tâm hỗ trợ
               </h1>
-              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-500 sm:text-sm">
-                Liên hệ đội ngũ {settings.store_name} hoặc sử dụng công cụ tự tra cứu để xử lý nhanh các vấn đề nạp ví, đơn hàng và kích hoạt sản phẩm.
+              <p className="mt-1 max-w-2xl text-[11.5px] leading-snug text-slate-500 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
+                Hỗ trợ đơn Acc Game, Vật phẩm Ingame, Cày thuê và tra cứu lịch sử nạp ví tại {settings.store_name}.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 lg:shrink-0">
             <Link
               href="/tickets"
-              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
+              className="inline-flex h-9.5 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3 text-xs font-semibold text-white transition hover:opacity-95 sm:min-h-11 sm:gap-2 sm:px-4"
             >
-              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+              <LifeBuoy className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               <span>Mở Chat hỗ trợ</span>
             </Link>
             <Link
               href="/orders"
-              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900"
+              className="inline-flex h-9.5 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900 sm:min-h-11 sm:gap-2 sm:px-4"
             >
-              <PackageSearch className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              <span>Xem đơn hàng đã mua</span>
+              <PackageSearch className="h-3.5 w-3.5 text-emerald-400 sm:h-4 sm:w-4" aria-hidden="true" />
+              <span>Xem đơn hàng</span>
             </Link>
           </div>
         </div>
@@ -349,31 +349,31 @@ export default async function SupportPage() {
           </h2>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {quickActions.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] p-4 transition-colors hover:border-[var(--accent-primary)]/45"
+                className="group flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] p-3 transition-colors hover:border-[var(--accent-primary)]/45 sm:gap-3 sm:p-4"
               >
-                <div className="space-y-2.5">
+                <div className="space-y-1.5 sm:space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${item.accentClass}`}
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border sm:h-9 sm:w-9 ${item.accentClass}`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <ArrowRight
-                      className="h-4 w-4 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900"
+                      className="h-3.5 w-3.5 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900 sm:h-4 sm:w-4"
                       aria-hidden="true"
                     />
                   </div>
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  <h3 className="text-xs font-semibold leading-snug text-[var(--text-primary)] sm:text-sm">
                     {item.title}
                   </h3>
-                  <p className="text-xs leading-relaxed text-slate-500">
+                  <p className="line-clamp-2 text-[10.5px] leading-snug text-slate-500 sm:line-clamp-none sm:text-xs sm:leading-relaxed">
                     {item.description}
                   </p>
                 </div>
@@ -464,7 +464,7 @@ export default async function SupportPage() {
                 Kênh liên hệ chính thức
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Chỉ giao dịch và đối soát qua các địa chỉ xác thực dưới đây.
+                Chỉ liên hệ qua các kênh chính thức dưới đây.
               </p>
             </div>
             <ShieldCheck
@@ -531,9 +531,9 @@ export default async function SupportPage() {
           <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)]/70 p-3.5 text-[11px] leading-relaxed text-slate-500">
             <p className="font-semibold text-slate-800">Mẹo nhận phản hồi nhanh</p>
             <p className="mt-1">
-              Khi gửi ticket hoặc nhắn tin hỗ trợ, vui lòng đính kèm{" "}
+              Khi nhắn hỗ trợ, vui lòng đính kèm{" "}
               <span className="font-mono text-slate-800">Mã đơn hàng</span> hoặc{" "}
-              <span className="font-mono text-slate-800">Mã nạp ví</span> để nhân viên đối soát ngay lập tức.
+              <span className="font-mono text-slate-800">Mã Acc (#MS)</span>. Lưu ý: Gift vật phẩm không bao giờ hỏi mật khẩu; đơn Cày thuê chỉ gửi Mã dự phòng trong khung đơn hàng trên web.
             </p>
           </div>
         </aside>

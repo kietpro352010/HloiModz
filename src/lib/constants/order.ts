@@ -1,4 +1,13 @@
-import type { Json, OrderStatus } from "@/lib/supabase/types";
+import {
+  extractExplicitGameServiceType,
+  normalizeAccountCode,
+} from "@/lib/game/presets";
+import type {
+  GameServiceType,
+  Json,
+  OrderStatus,
+  ProductMode,
+} from "@/lib/supabase/types";
 
 /**
  * Zero-Zod order constants & lightweight helpers safe for Client Components.
@@ -14,7 +23,7 @@ export const ORDER_STATUS_VALUES = [
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending_approval: "Đang xử lý (Chờ duyệt)",
   in_progress: "Đang xử lý",
-  completed: "Đã giao key",
+  completed: "Hoàn tất",
   refunded: "Đã hoàn tiền",
 };
 
@@ -22,9 +31,9 @@ export const PRODUCT_MODE_LABELS: Record<
   "paid_manual" | "paid_auto" | "service" | "free_link" | "free_direct",
   string
 > = {
-  paid_manual: "Trả phí · Admin duyệt tay",
-  paid_auto: "Trả phí · Giao key tự động",
-  service: "Dịch vụ theo yêu cầu (SLA)",
+  paid_manual: "Trả phí · Xử lý thủ công",
+  paid_auto: "Trả phí · Giao tự động",
+  service: "Dịch vụ game / Thủ công",
   free_link: "Miễn phí · Vượt link",
   free_direct: "Miễn phí · Nhận mã ngay",
 };
@@ -52,6 +61,9 @@ export interface OrderProductSnapshot {
   subtotal_amount: number | null;
   discount_amount: number | null;
   coupon_code: string | null;
+  product_mode: ProductMode | null;
+  game_service_type: GameServiceType | null;
+  account_code: string | null;
 }
 
 function normalizeSafeSnapshotUrl(raw: Json | undefined): string | null {
@@ -74,7 +86,7 @@ export function parseProductSnapshot(snapshot: Json): OrderProductSnapshot {
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
     return {
       id: null,
-      name: "Sản phẩm License Key",
+      name: "Sản phẩm",
       slug: null,
       price: null,
       base_price: null,
@@ -91,6 +103,9 @@ export function parseProductSnapshot(snapshot: Json): OrderProductSnapshot {
       subtotal_amount: null,
       discount_amount: null,
       coupon_code: null,
+      product_mode: null,
+      game_service_type: null,
+      account_code: null,
     };
   }
 
@@ -98,7 +113,7 @@ export function parseProductSnapshot(snapshot: Json): OrderProductSnapshot {
   const name =
     typeof record.name === "string" && record.name.trim().length > 0
       ? record.name.trim()
-      : "Sản phẩm License Key";
+      : "Sản phẩm";
   const slug =
     typeof record.slug === "string" && record.slug.trim().length > 0
       ? record.slug.trim()
@@ -169,6 +184,32 @@ export function parseProductSnapshot(snapshot: Json): OrderProductSnapshot {
     typeof record.coupon_code === "string" && record.coupon_code.trim().length > 0
       ? record.coupon_code.trim()
       : null;
+  const rawMode = record.product_mode;
+  const product_mode: ProductMode | null =
+    rawMode === "paid_manual" ||
+    rawMode === "paid_auto" ||
+    rawMode === "service" ||
+    rawMode === "free_link" ||
+    rawMode === "free_direct"
+      ? rawMode
+      : null;
+  const nestedSpecs =
+    record.product_specs &&
+    typeof record.product_specs === "object" &&
+    !Array.isArray(record.product_specs)
+      ? (record.product_specs as Record<string, unknown>)
+      : null;
+  const game_service_type =
+    extractExplicitGameServiceType({
+      game_service_type: record.game_service_type,
+    }) ?? extractExplicitGameServiceType(nestedSpecs);
+  const rawAccountCode =
+    typeof record.account_code === "string"
+      ? record.account_code
+      : typeof nestedSpecs?.account_code === "string"
+        ? nestedSpecs.account_code
+        : "";
+  const account_code = normalizeAccountCode(rawAccountCode) || null;
 
   return {
     id,
@@ -189,5 +230,8 @@ export function parseProductSnapshot(snapshot: Json): OrderProductSnapshot {
     subtotal_amount,
     discount_amount,
     coupon_code,
+    product_mode,
+    game_service_type,
+    account_code,
   };
 }

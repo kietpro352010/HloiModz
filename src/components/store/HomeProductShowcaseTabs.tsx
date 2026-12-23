@@ -233,12 +233,12 @@ export function HomeProductShowcaseTabs({
         className="mb-3.5 text-[11px] text-slate-600 sm:mb-4 sm:text-xs"
       >
         {activeTab.kind === "instant"
-          ? "Sản phẩm giao tự động 24/7: thanh toán bằng số dư ví và nhận ngay trong mục Hóa đơn (< 1 giây)."
+          ? "Hàng giao tự động 24/7: thanh toán bằng số dư ví và nhận ngay trong mục Đơn hàng."
           : activeTab.kind === "manual"
-            ? "Sản phẩm xử lý thủ công 1-1: nhập thông tin theo yêu cầu, Shop / Đối tác kiểm tra và bàn giao trực tiếp."
+            ? "Hàng xử lý thủ công: điền thông tin cần thiết khi đặt, shop sẽ kiểm tra và gửi kết quả vào đơn."
             : activeTab.kind === "category"
-              ? `Đang hiển thị các gói thuộc danh mục ${activeTab.label}. Bấm vào bất kỳ thẻ nào để xem đầy đủ chi tiết & ưu đãi.`
-              : "Mọi thẻ đều hiển thị rõ hình thức giao (Tự động < 1s hoặc Thủ công 1-1), tồn kho và ưu đãi giá sỉ."}
+              ? `Các sản phẩm thuộc danh mục ${activeTab.label}. Bấm vào từng thẻ để xem chi tiết.`
+              : "Chọn nhanh hàng giao tự động hoặc xử lý thủ công theo nhu cầu."}
       </p>
 
       <div

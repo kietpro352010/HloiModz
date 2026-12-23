@@ -10,6 +10,7 @@ import {
   EyeOff,
   FileUp,
   FolderTree,
+  Gamepad2,
   ImagePlus,
   KeyRound,
   Layers,
@@ -21,10 +22,12 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Star,
   TicketPercent,
   Trash2,
   Unlink,
+  Wand2,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -46,6 +49,7 @@ import {
   linkProductKeyPoolAction,
   reorderCategoryAction,
   reviewSellerProductApprovalAction,
+  seedDefaultGameCategoriesAction,
   toggleProductQuickFlagAction,
   toggleReviewVisibilityAction,
   upsertCategoryAction,
@@ -75,9 +79,21 @@ import {
   getProductSellerInfo,
   type SellerProductApprovalStatus,
 } from "@/lib/auth/roles";
+import {
+  ADMIN_GAME_PRODUCT_PRESETS,
+  extractAccountCode,
+  GAME_SERVICE_TYPE_META,
+  GAME_SERVICE_TYPE_VALUES,
+  generateRandomAccountCode,
+  normalizeAccountCode,
+  resolveEffectiveGameServiceType,
+  type AdminGameProductPreset,
+} from "@/lib/game/presets";
+import { isSensitiveServiceField } from "@/lib/validation/service-inputs";
 import type {
   Category,
   DownloadVisibility,
+  GameServiceType,
   OperationalStatus,
   ProductCustomSpecItem,
   ProductKey,
@@ -204,6 +220,9 @@ interface ProductFormState {
     preview_video_url: string;
     hwid_lock: boolean;
     require_hwid: boolean;
+    game_service_type: GameServiceType;
+    account_code: string;
+    service_prerequisite: string;
     custom_specs: ProductCustomSpecItem[];
   };
   price: string;
@@ -250,6 +269,42 @@ function toSnakeFieldId(raw: string, fallbackIdx: number): string {
     .replace(/^_+|_+$/g, "")
     .slice(0, 32);
   return cleaned || `field_${fallbackIdx + 1}`;
+}
+
+function deduplicateServiceFields(
+  fields: readonly ServiceFieldConfig[]
+): ServiceFieldConfig[] {
+  const usedIds = new Set<string>();
+  return fields.map((f, idx) => {
+    const rawId = (f.id ?? "").trim();
+    const keepExisting =
+      /^[a-z0-9_]{1,40}$/i.test(rawId) && !/^field_\d+$/i.test(rawId);
+    const baseId = keepExisting
+      ? rawId.toLowerCase()
+      : toSnakeFieldId(f.label || rawId, idx);
+    let candidate = baseId;
+    let suffix = 2;
+    while (usedIds.has(candidate)) {
+      const suffixStr = `_${suffix}`;
+      candidate = `${baseId.slice(0, 40 - suffixStr.length)}${suffixStr}`;
+      suffix += 1;
+    }
+    usedIds.add(candidate);
+    return {
+      id: candidate,
+      label: f.label.trim() || `Thông tin ${idx + 1}`,
+      placeholder: (f.placeholder ?? "").trim(),
+      required: f.required !== false,
+    };
+  });
+}
+
+function resolveAccountPrefixForCategory(categorySlug: string | undefined): string {
+  const slug = (categorySlug ?? "").toLowerCase();
+  if (slug.includes("roblox") || slug.includes("blox")) return "BF";
+  if (slug.includes("lien-quan")) return "LQ";
+  if (slug.includes("free-fire")) return "FF";
+  return "ACC";
 }
 
 function parseGalleryArray(raw: unknown): string[] {
@@ -325,6 +380,9 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
       preview_video_url: "",
       hwid_lock: false,
       require_hwid: false,
+      game_service_type: "account",
+      account_code: "",
+      service_prerequisite: "",
       custom_specs: [],
     },
     price: "",
@@ -463,6 +521,7 @@ export function ProductsAdminClient({
 
   // Add/Edit Product Modal
   const [productModalOpen, setProductModalOpen] = useState(false);
+  const [advancedSpecsOpen, setAdvancedSpecsOpen] = useState(false);
   const [productModalTab, setProductModalTab] = useState<"edit" | "preview">("edit");
   const [previewTarget, setPreviewTarget] = useState<ProductPublic | null>(null);
   const [rejectTarget, setRejectTarget] = useState<ProductPublic | null>(null);
@@ -726,6 +785,9 @@ export function ProductsAdminClient({
         preview_video_url: parsedSpecs.preview_video_url ?? "",
         hwid_lock: isProductHwidLockEnabledClient(product.product_specs),
         require_hwid: Boolean(rawSpecsObj.require_hwid),
+        game_service_type: resolveEffectiveGameServiceType(product),
+        account_code: parsedSpecs.account_code ?? "",
+        service_prerequisite: parsedSpecs.service_prerequisite ?? "",
         custom_specs: resolveConfiguredProductSpecs(product),
       },
       price: String(product.price),
@@ -1024,12 +1086,7 @@ export function ProductsAdminClient({
       : productForm.download_url.trim() || null;
 
     const cleanedServiceFields = isManualOrder
-      ? productForm.service_fields.map((f, idx) => ({
-          id: toSnakeFieldId(f.label || f.id, idx),
-          label: f.label.trim() || `Thông tin ${idx + 1}`,
-          placeholder: (f.placeholder ?? "").trim(),
-          required: f.required !== false,
-        }))
+      ? deduplicateServiceFields(productForm.service_fields)
       : [];
     const effectiveSubmitMode: ProductMode = isFreeLink
       ? "free_link"
@@ -1043,7 +1100,7 @@ export function ProductsAdminClient({
           : "paid_auto";
 
     const resolvedAllowPreorder = isFixedAuto
-      ? parsedStockLimit === null || parsedStockLimit > 0
+      ? false
       : isAutoOrder || isManualOrder
         ? productForm.allow_preorder
         : false;
@@ -1114,6 +1171,17 @@ export function ProductsAdminClient({
           preview_video_url: productForm.product_specs.preview_video_url.trim() || null,
           hwid_lock: productForm.product_specs.hwid_lock,
           require_hwid: productForm.product_specs.require_hwid,
+          game_service_type: productForm.product_specs.game_service_type,
+          account_code:
+            productForm.product_specs.game_service_type === "account" ||
+            productForm.product_specs.game_service_type === "account_random"
+              ? normalizeAccountCode(productForm.product_specs.account_code) || null
+              : null,
+          service_prerequisite:
+            productForm.product_specs.game_service_type === "item" ||
+            productForm.product_specs.game_service_type === "boosting"
+              ? productForm.product_specs.service_prerequisite.trim().slice(0, 240) || null
+              : null,
           custom_specs: cleanedCustomSpecs,
           key_type: "",
           duration_label: "",
@@ -1260,6 +1328,9 @@ export function ProductsAdminClient({
       operationalStatus: p.operational_status,
       slaLabel: p.sla_label,
       customSpecs: resolveConfiguredProductSpecs(p),
+      gameServiceType: resolveEffectiveGameServiceType(p),
+      accountCode: extractAccountCode(p),
+      servicePrerequisite: parseProductSpecs(p.product_specs).service_prerequisite ?? null,
       volumeTiers: parseVolumeTiers(p.volume_tiers),
       serviceFields: parseServiceFields(p.service_fields),
       sellerHandle: sellerInfo.sellerHandle,
@@ -1317,8 +1388,22 @@ export function ProductsAdminClient({
     operationalStatus: productForm.operational_status,
     slaLabel: productForm.sla_label,
     customSpecs: productForm.product_specs.custom_specs,
+    gameServiceType: productForm.product_specs.game_service_type,
+    accountCode:
+      productForm.product_specs.game_service_type === "account"
+        ? normalizeAccountCode(productForm.product_specs.account_code) || null
+        : null,
+    servicePrerequisite:
+      productForm.product_specs.game_service_type === "item" ||
+      productForm.product_specs.game_service_type === "boosting"
+        ? productForm.product_specs.service_prerequisite.trim() || null
+        : null,
     volumeTiers: productForm.volume_tiers,
-    serviceFields: productForm.service_fields,
+    serviceFields:
+      productForm.product_mode === "paid_manual" ||
+      productForm.product_mode === "service"
+        ? productForm.service_fields
+        : [],
     approvalStatus: isSeller ? (productForm.sellerApprovalStatus ?? "pending") : undefined,
     rejectionReason: productForm.sellerRejectionReason ?? null,
   };
@@ -3125,19 +3210,46 @@ export function ProductsAdminClient({
 
         {activeTab === "categories" && (
           <div className="space-y-4 text-xs">
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setFeedback(null);
-                  setCategoryForm(EMPTY_CATEGORY_FORM);
-                  setCategoryModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Thêm danh mục</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-500">
+                Mỗi danh mục tương ứng 1 Tựa Game trên Game Hub &amp; bộ lọc Cửa hàng.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isSeller && (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    data-testid="seed-game-categories-btn"
+                    onClick={() => {
+                      setFeedback(null);
+                      startTransition(async () => {
+                        const res = await seedDefaultGameCategoriesAction();
+                        setFeedback({
+                          type: res.ok ? "success" : "error",
+                          text: res.message,
+                        });
+                        if (res.ok) router.refresh();
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 font-semibold text-[#1447E6] transition hover:bg-blue-100 disabled:opacity-50"
+                  >
+                    <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Tạo nhanh 4 danh mục Game chuẩn</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeedback(null);
+                    setCategoryForm(EMPTY_CATEGORY_FORM);
+                    setCategoryModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Thêm danh mục</span>
+                </button>
+              </div>
             </div>
 
             {categories.length === 0 ? (
@@ -3491,6 +3603,77 @@ export function ProductsAdminClient({
             onSubmit={handleSaveProduct}
             className={productModalTab === "edit" ? "space-y-5" : "hidden"}
           >
+              {/* 0. 1-Click Game Product Presets */}
+              <div
+                data-testid="admin-game-presets-bar"
+                className="space-y-2 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-[#1447E6]">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Mẫu đăng nhanh Dịch vụ Game (1 chạm)</span>
+                  </p>
+                  <span className="text-[11px] text-slate-500">
+                    Tự điền loại dịch vụ, khung chỉ số / trường nhập &amp; mã #MS
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ADMIN_GAME_PRODUCT_PRESETS.map((preset: AdminGameProductPreset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        const matchedCat = preset.suggestedCategorySlug
+                          ? allCategories.find(
+                              (c) => c.slug === preset.suggestedCategorySlug
+                            )
+                          : null;
+                        const generatedCode = preset.accountCodePrefix
+                          ? generateRandomAccountCode(preset.accountCodePrefix)
+                          : "";
+                        const normalizedUiMode: ProductMode =
+                          preset.productMode === "service"
+                            ? "paid_manual"
+                            : preset.productMode;
+                        setAdvancedSpecsOpen(true);
+                        setProductForm((prev) => ({
+                          ...prev,
+                          category_id: matchedCat ? matchedCat.id : prev.category_id,
+                          product_mode: normalizedUiMode,
+                          auto_delivery_kind: preset.autoDeliveryKind,
+                          pre_purchase_note: preset.prePurchaseNote,
+                          sla_hours:
+                            preset.slaHours !== null
+                              ? String(preset.slaHours)
+                              : "",
+                          sla_label: preset.slaLabel || "",
+                          service_fields: preset.serviceFields.map((sf) => ({
+                            ...sf,
+                          })),
+                          product_specs: {
+                            ...prev.product_specs,
+                            game_service_type: preset.gameServiceType,
+                            account_code:
+                              generatedCode ||
+                              (preset.gameServiceType === "account"
+                                ? prev.product_specs.account_code
+                                : ""),
+                            service_prerequisite: preset.servicePrerequisite,
+                            custom_specs: preset.customSpecs.map((cs) => ({
+                              ...cs,
+                            })),
+                          },
+                        }));
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 shadow-2xs transition hover:border-[#1447E6] hover:bg-blue-50 hover:text-[#1447E6]"
+                    >
+                      <Wand2 className="h-3 w-3 text-[#1447E6]" aria-hidden="true" />
+                      <span>{preset.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* 1. Basic Info */}
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <p className="font-semibold text-slate-900">1. Thông tin sản phẩm</p>
@@ -3509,7 +3692,7 @@ export function ProductsAdminClient({
                           slug: !slugTouched && !prev.id ? toKebabSlug(val) : prev.slug,
                         }));
                       }}
-                      placeholder="VD: Menu Mod Pro 30 Ngày"
+                      placeholder="VD: Acc Blox Fruits Max Lv · Tộc V4 Full Gear"
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
                     />
                   </div>
@@ -3529,10 +3712,170 @@ export function ProductsAdminClient({
                           slug: toKebabSlug(e.target.value),
                         }));
                       }}
-                      placeholder="menu-mod-pro-30-ngay"
+                      placeholder="acc-blox-fruits-bf-1042"
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
                     />
                   </div>
+                </div>
+
+                {/* Game Service Classification Row */}
+                <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-800">
+                      Loại dịch vụ Game
+                    </label>
+                    <select
+                      value={productForm.product_specs.game_service_type}
+                      onChange={(e) => {
+                        const nextType = e.target.value as GameServiceType;
+                        setProductForm((prev) => {
+                          let nextServiceFields = prev.service_fields;
+                          if (nextType === "item") {
+                            const safeFields = prev.service_fields.filter(
+                              (f) => !isSensitiveServiceField(f.id, f.label)
+                            );
+                            const itemPreset = ADMIN_GAME_PRODUCT_PRESETS.find(
+                              (p) => p.id === "ingame_item"
+                            );
+                            nextServiceFields =
+                              safeFields.length > 0
+                                ? safeFields
+                                : (itemPreset?.serviceFields ?? []).map((sf) => ({
+                                    ...sf,
+                                  }));
+                          } else if (nextType === "boosting") {
+                            const boostPreset = ADMIN_GAME_PRODUCT_PRESETS.find(
+                              (p) => p.id === "boosting_service"
+                            );
+                            nextServiceFields =
+                              prev.service_fields.length > 0
+                                ? prev.service_fields
+                                : (boostPreset?.serviceFields ?? []).map((sf) => ({
+                                    ...sf,
+                                  }));
+                          } else if (
+                            nextType === "account" ||
+                            nextType === "account_random"
+                          ) {
+                            nextServiceFields = [];
+                          }
+                          return {
+                            ...prev,
+                            product_mode:
+                              nextType === "account" ||
+                              nextType === "account_random"
+                                ? "paid_auto"
+                                : nextType === "item" || nextType === "boosting"
+                                  ? "paid_manual"
+                                  : prev.product_mode,
+                            service_fields: nextServiceFields,
+                            product_specs: {
+                              ...prev.product_specs,
+                              game_service_type: nextType,
+                              account_code:
+                                nextType === "account"
+                                  ? prev.product_specs.account_code
+                                  : "",
+                              service_prerequisite:
+                                nextType === "item" || nextType === "boosting"
+                                  ? prev.product_specs.service_prerequisite
+                                  : "",
+                            },
+                          };
+                        });
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-900"
+                    >
+                      {GAME_SERVICE_TYPE_VALUES.map((val) => (
+                        <option key={val} value={val}>
+                          {GAME_SERVICE_TYPE_META[val].label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {productForm.product_specs.game_service_type === "account" ||
+                  productForm.product_specs.game_service_type ===
+                    "account_random" ? (
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-800">
+                        Mã Acc (#MS) — hiển thị trên thẻ &amp; tìm nhanh
+                      </label>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          maxLength={32}
+                          value={productForm.product_specs.account_code}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              product_specs: {
+                                ...prev.product_specs,
+                                account_code: e.target.value.toUpperCase(),
+                              },
+                            }))
+                          }
+                          placeholder="VD: BF-1042, LQ-8821"
+                          className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono uppercase text-slate-900"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductForm((prev) => {
+                              const selectedCat = allCategories.find(
+                                (c) => c.id === prev.category_id
+                              );
+                              const prefix = resolveAccountPrefixForCategory(
+                                selectedCat?.slug
+                              );
+                              return {
+                                ...prev,
+                                product_specs: {
+                                  ...prev.product_specs,
+                                  account_code: generateRandomAccountCode(prefix),
+                                },
+                              };
+                            })
+                          }
+                          className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-[11px] font-semibold text-[#1447E6] hover:bg-blue-100"
+                        >
+                          Sinh mã
+                        </button>
+                      </div>
+                    </div>
+                  ) : productForm.product_specs.game_service_type === "item" ||
+                    productForm.product_specs.game_service_type ===
+                      "boosting" ? (
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-800">
+                        Điều kiện tiên quyết (hiện nổi bật trên trang SP)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={productForm.product_specs.service_prerequisite}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: {
+                              ...prev.product_specs,
+                              service_prerequisite: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder={
+                          productForm.product_specs.game_service_type === "item"
+                            ? "VD: Tài khoản đã mở Sea 2 hoặc đủ level nhận Gift"
+                            : "VD: Yêu cầu đã mở Sea 2/3 · Có sẵn Mã dự phòng nếu bật 2FA"
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center text-[11px] text-slate-500">
+                      Sản phẩm số tổng quát — có thể dùng kho key tự động hoặc xử lý thủ công như bình thường.
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -3768,7 +4111,11 @@ export function ProductsAdminClient({
                 <div className="grid gap-2 sm:grid-cols-2">
                   {ORDER_SETUP_MODES.map((opt) => {
                     const Icon = opt.icon;
-                    const active = productForm.product_mode === opt.value;
+                    const active =
+                      opt.value === "paid_manual"
+                        ? productForm.product_mode === "paid_manual" ||
+                          productForm.product_mode === "service"
+                        : productForm.product_mode === opt.value;
                     return (
                       <button
                         key={opt.value}
@@ -3841,7 +4188,7 @@ export function ProductsAdminClient({
                             Link cố định / Nội dung cố định
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            Giao ngay 1 link Drive / Loader / Hướng dẫn dùng chung cho nhiều khách.
+                            Giao ngay 1 link Drive / Hướng dẫn dùng chung cho nhiều khách.
                           </span>
                         </button>
                       </div>
@@ -4160,9 +4507,12 @@ export function ProductsAdminClient({
                                     rawInitialKeys: e.target.value,
                                   }))
                                 }
-                                placeholder="DONG-01&#10;user|pass&#10;https://.../anh.webp"
+                                placeholder="taikhoan|matkhau&#10;taikhoan|matkhau|ma2fa|ghichu&#10;https://.../anh.webp"
                                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
                               />
+                              <p className="text-[10.5px] text-slate-500">
+                                Mẹo nạp Acc Game: dùng định dạng <code className="rounded bg-slate-100 px-1 font-mono text-slate-700">taikhoan|matkhau</code> hoặc <code className="rounded bg-slate-100 px-1 font-mono text-slate-700">taikhoan|matkhau|ma2fa|ghichu</code> để hóa đơn tự tách nút Copy từng dòng.
+                              </p>
                               {productForm.rawInitialKeys.trim() && (() => {
                                 const initialStats = analyzeRawKeyBatch(productForm.rawInitialKeys);
                                 return (
@@ -4220,7 +4570,7 @@ export function ProductsAdminClient({
                               <div className="grid gap-2 sm:grid-cols-2">
                                 <div className="space-y-1">
                                   <label className="block text-[11px] text-slate-600">
-                                    Link tải Loader / Tài liệu (tùy chọn)
+                                    Link tải tệp / Hướng dẫn (tùy chọn)
                                   </label>
                                   <input
                                     type="text"
@@ -4261,8 +4611,12 @@ export function ProductsAdminClient({
                   </div>
                 )}
 
-                {productForm.product_mode === "paid_manual" && (
-                  <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-500/5 p-3">
+                {(productForm.product_mode === "paid_manual" ||
+                  productForm.product_mode === "service") && (
+                  <div
+                    data-testid="admin-manual-service-panel"
+                    className="space-y-3 rounded-xl border border-amber-200 bg-amber-500/5 p-3"
+                  >
                     <div className="space-y-1">
                       <label className="block font-medium text-amber-800">
                         Số lượng nhận đơn (để trống nếu nhận không giới hạn)
@@ -4347,11 +4701,16 @@ export function ProductsAdminClient({
                             const label = e.target.value;
                             setProductForm((prev) => ({
                               ...prev,
-                              service_fields: prev.service_fields.map((f, i) =>
-                                i === idx
-                                  ? { ...f, label, id: toSnakeFieldId(label, i) }
-                                  : f
-                              ),
+                              service_fields: prev.service_fields.map((f, i) => {
+                                if (i !== idx) return f;
+                                const keepId =
+                                  Boolean(f.id) && !/^field_\d+$/i.test(f.id);
+                                return {
+                                  ...f,
+                                  label,
+                                  id: keepId ? f.id : toSnakeFieldId(label, i),
+                                };
+                              }),
                             }));
                           }}
                           placeholder="Tên ô (vd: UID Game / Tên nhân vật)"
@@ -4470,8 +4829,17 @@ export function ProductsAdminClient({
               </div>
 
               {/* 3. Commercial Advanced Settings (COGS, SLA, Flash Sale, Volume Tiers, Variants, Specs & HWID) */}
-              <details className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-900">
+              <details
+                open={advancedSpecsOpen}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+              >
+                <summary
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setAdvancedSpecsOpen((prev) => !prev);
+                  }}
+                  className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-900"
+                >
                   <span className="inline-flex items-center gap-2">
                     <SlidersHorizontal className="h-4 w-4 text-[#1447E6]" />
                     <span>
@@ -4655,7 +5023,7 @@ export function ProductsAdminClient({
                           pre_purchase_note: e.target.value,
                         }))
                       }
-                      placeholder="VD: Tắt Windows Defender trước khi chạy Loader..."
+                      placeholder="VD: Quay video từ lúc nhận TK|MK đến khi đăng nhập game, đổi mật khẩu ngay..."
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
                     />
                   </div>
@@ -4791,7 +5159,7 @@ export function ProductsAdminClient({
                             variant_group: toKebabSlug(e.target.value),
                           }))
                         }
-                        placeholder="Mã nhóm (vd: gta-vip-menu)"
+                        placeholder="Mã nhóm (vd: cay-thue-blox-fruits)"
                         className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-slate-900"
                       />
                       <input
@@ -5010,7 +5378,7 @@ export function ProductsAdminClient({
                                     },
                                   }));
                                 }}
-                                placeholder="Chi tiết (vd: Windows 11, Bảo hành 30 ngày...)"
+                                placeholder="Chi tiết (vd: Max 2600, Trắng thông tin, Cao Thủ...)"
                                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900"
                               />
                               <button

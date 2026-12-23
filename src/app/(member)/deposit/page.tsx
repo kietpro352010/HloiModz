@@ -171,21 +171,21 @@ async function DepositContent({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+    <div className="space-y-3.5 sm:space-y-6">
+      <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:items-end sm:gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold text-[var(--text-primary)] sm:text-2xl">
             Ví &amp; Nạp tiền
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Nạp tiền vào ví qua VietQR tự động (bội số 1.000 ₫) hoặc Thẻ cào (duyệt tay nhận 75%) và xem lịch sử giao dịch.
+          <p className="mt-0.5 text-[11px] text-slate-500 sm:mt-1 sm:text-sm">
+            Nạp VietQR tự động (bội số 1.000 ₫) hoặc Thẻ cào duyệt tay nhận 75%.
           </p>
         </div>
         <a
           href="#lich-su-vi"
-          className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/40 hover:text-slate-900"
+          className="inline-flex min-h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/40 hover:text-slate-900 sm:min-h-10 sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-xs"
         >
-          Lịch sử số dư ↓
+          Lịch sử ↓
         </a>
       </div>
 

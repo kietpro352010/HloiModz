@@ -15,6 +15,10 @@ import {
 } from "@/lib/admin/product-analytics";
 import { loadAdminKeyPoolsContext } from "@/lib/admin/key-pools-loader";
 import {
+  extractAccountCode,
+  stripAccountCodePrefix,
+} from "@/lib/game/presets";
+import {
   getProductSellerApproval,
   getProductSellerInfo,
   isProductOwnedBySeller,
@@ -198,9 +202,15 @@ async function SellerProductsContent({
       }
 
       if (!normalizedQuery) return true;
+      const accountCode = (extractAccountCode(p) ?? "").toLowerCase();
+      const strippedCodeQuery = stripAccountCodePrefix(searchQuery).toLowerCase();
       return (
         p.name.toLowerCase().includes(normalizedQuery) ||
-        p.slug.toLowerCase().includes(normalizedQuery)
+        p.slug.toLowerCase().includes(normalizedQuery) ||
+        (Boolean(accountCode) &&
+          (accountCode.includes(normalizedQuery) ||
+            (Boolean(strippedCodeQuery) &&
+              accountCode.includes(strippedCodeQuery))))
       );
     });
 

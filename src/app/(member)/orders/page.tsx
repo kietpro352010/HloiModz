@@ -239,40 +239,40 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+    <div className="space-y-3 sm:space-y-5">
+      <div className="flex items-center justify-between gap-2 sm:items-end sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg font-bold text-[var(--text-primary)] sm:text-2xl">
             Đơn hàng
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Bấm vào đơn hàng để xem chi tiết, mã bàn giao và yêu cầu hỗ trợ.
+          <p className="mt-0.5 hidden text-xs text-slate-500 sm:mt-1 sm:block sm:text-sm">
+            Bấm vào đơn hàng để xem chi tiết và thông tin nhận hàng.
           </p>
         </div>
         <Link
           href="/store"
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/40"
+          className="inline-flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/40 sm:min-h-10 sm:px-3.5 sm:py-2"
         >
           <ShoppingBag className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>Mua thêm</span>
         </Link>
       </div>
 
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4">
+      <section className="space-y-2 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-2.5 sm:space-y-3 sm:p-4">
         <form
           method="GET"
           action="/orders"
-          className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+          className="flex items-center gap-1.5 sm:gap-2.5"
         >
           {activeFilter !== "all" && (
             <input type="hidden" name="status" value={activeFilter} />
           )}
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <label htmlFor="orders-search-input" className="sr-only">
               Tìm kiếm theo tên sản phẩm hoặc mã đơn hàng
             </label>
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 sm:left-3 sm:h-4 sm:w-4"
               aria-hidden="true"
             />
             <input
@@ -281,23 +281,23 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               name="q"
               defaultValue={searchQuery}
               maxLength={64}
-              placeholder="Tìm tên sản phẩm hoặc mã đơn (HLOI-...)..."
-              className="min-h-10 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
+              placeholder="Tìm tên SP hoặc mã đơn..."
+              className="h-9 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] pr-2.5 pl-8 text-xs text-[var(--text-primary)] placeholder:text-slate-500 sm:min-h-10 sm:pr-3 sm:pl-9"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="submit"
-              className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
+              className="inline-flex h-9 items-center justify-center rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 sm:min-h-10 sm:px-4 sm:py-2"
             >
-              Tìm kiếm
+              Tìm
             </button>
             {hasActiveFilters && (
               <Link
                 href="/orders"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:text-slate-900"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:text-slate-900 sm:min-h-10 sm:px-3.5 sm:py-2"
               >
-                Đặt lại
+                Xóa lọc
               </Link>
             )}
           </div>
@@ -305,7 +305,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
         <div
           aria-label="Lọc theo trạng thái đơn hàng"
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
         >
           {filterChips.map((chip) => {
             const isActive =
@@ -317,7 +317,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               <Link
                 key={chip.key}
                 href={buildOrdersHref(chip.key, searchQuery, 1)}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:min-h-9 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
                   isActive
                     ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 font-semibold text-[var(--accent-primary)]"
                     : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300"
@@ -449,9 +449,16 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                       </span>
                     </div>
 
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {snapshot.name}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {snapshot.account_code && (
+                        <span className="rounded bg-[#0F172A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white dark:bg-[#1E293B]">
+                          #MS:{snapshot.account_code}
+                        </span>
+                      )}
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        {snapshot.name}
+                      </p>
+                    </div>
 
                     {order.sla_deadline_at &&
                       (order.status === "pending_approval" ||
@@ -528,9 +535,14 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         <td className="max-w-xs py-3 pr-4">
                           <Link
                             href={detailHref}
-                            className="block truncate font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+                            className="flex items-center gap-1.5 font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
                           >
-                            {snapshot.name}
+                            {snapshot.account_code && (
+                              <span className="shrink-0 rounded bg-[#0F172A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white dark:bg-[#1E293B]">
+                                #MS:{snapshot.account_code}
+                              </span>
+                            )}
+                            <span className="truncate">{snapshot.name}</span>
                           </Link>
                         </td>
                         <td className="py-3 pr-4 font-mono text-xs tabular-nums">

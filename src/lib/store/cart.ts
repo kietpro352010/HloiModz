@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type {
+  GameServiceType,
   ProductMode,
   ServiceFieldConfig,
   VolumeTierConfig,
@@ -32,6 +33,9 @@ export interface CartItem {
   availableKeys: number;
   autoDeliveryKind?: "key_pool" | "fixed";
   hasFiniteStock?: boolean;
+  gameServiceType?: GameServiceType | null;
+  accountCode?: string | null;
+  servicePrerequisite?: string | null;
   quantity: number;
   customerNote: string;
   serviceInputs: Record<string, string>;
@@ -206,6 +210,23 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
       availableKeys,
       autoDeliveryKind: obj.autoDeliveryKind === "fixed" ? "fixed" : "key_pool",
       hasFiniteStock: obj.hasFiniteStock === true,
+      gameServiceType:
+        obj.gameServiceType === "account" ||
+        obj.gameServiceType === "account_random" ||
+        obj.gameServiceType === "item" ||
+        obj.gameServiceType === "boosting" ||
+        obj.gameServiceType === "other"
+          ? obj.gameServiceType
+          : null,
+      accountCode:
+        typeof obj.accountCode === "string" && obj.accountCode.trim()
+          ? obj.accountCode.trim().slice(0, 32)
+          : null,
+      servicePrerequisite:
+        typeof obj.servicePrerequisite === "string" &&
+        obj.servicePrerequisite.trim()
+          ? obj.servicePrerequisite.trim().slice(0, 240)
+          : null,
       quantity,
       customerNote:
         typeof obj.customerNote === "string"
@@ -420,6 +441,10 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
             availableKeys: input.availableKeys,
             autoDeliveryKind: input.autoDeliveryKind ?? entry.autoDeliveryKind ?? "key_pool",
             hasFiniteStock: input.hasFiniteStock ?? entry.hasFiniteStock,
+            gameServiceType: input.gameServiceType ?? entry.gameServiceType ?? null,
+            accountCode: input.accountCode ?? entry.accountCode ?? null,
+            servicePrerequisite:
+              input.servicePrerequisite ?? entry.servicePrerequisite ?? null,
             isAvailable: true,
             unavailableReason: null,
             quantity: Math.min(maxAllowed, entry.quantity + qtyToAdd),
@@ -493,6 +518,9 @@ export interface CartCatalogSyncSnapshot {
   availableKeys: number;
   autoDeliveryKind?: "key_pool" | "fixed";
   hasFiniteStock?: boolean;
+  gameServiceType?: GameServiceType | null;
+  accountCode?: string | null;
+  servicePrerequisite?: string | null;
   isAvailable: boolean;
   unavailableReason: string | null;
 }
@@ -560,6 +588,15 @@ export function syncCartCatalogProducts(
       availableKeys: snap.availableKeys,
       autoDeliveryKind,
       hasFiniteStock,
+      gameServiceType: isRedactedHidden
+        ? entry.gameServiceType
+        : (snap.gameServiceType ?? entry.gameServiceType ?? null),
+      accountCode: isRedactedHidden
+        ? entry.accountCode
+        : (snap.accountCode ?? entry.accountCode ?? null),
+      servicePrerequisite: isRedactedHidden
+        ? entry.servicePrerequisite
+        : (snap.servicePrerequisite ?? entry.servicePrerequisite ?? null),
       quantity: clampedQty,
       isAvailable: snap.isAvailable,
       unavailableReason: snap.unavailableReason,

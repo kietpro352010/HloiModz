@@ -252,7 +252,7 @@ export async function resetOrderKeyHwidAction(input: {
       resetCount,
       nextResetAvailableAt,
       message:
-        "Đã gỡ khóa thiết bị (HWID) thành công! Bạn có thể đăng nhập Loader trên máy mới ngay bây giờ.",
+        "Đã gỡ khóa thiết bị (HWID) thành công! Bạn có thể đăng nhập trên thiết bị mới ngay bây giờ.",
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {

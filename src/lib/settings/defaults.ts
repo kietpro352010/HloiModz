@@ -28,15 +28,15 @@ export function countActiveCharacterSlots(slots: {
 }
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Giao sản phẩm tự động 24/7 (< 1 Giây)",
-  "Nạp ví VietQR tự động kèm mã HLM đối soát",
-  "Bảo hành 1-đổi-1 & hỗ trợ 08:00–23:00",
+  "Bán Acc tự động 24/7",
+  "Vật phẩm & Cày thuê uy tín",
+  "Nạp ví VietQR · Thẻ cào 75%",
 ];
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
-  badge: "TỰ ĐỘNG 24/7",
-  text: "Giao sản phẩm Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & xử lý đơn thủ công 08:00–23:00",
+  badge: "SHOP GAME 24/7",
+  text: "Bán Acc tự động 24/7 · Vật phẩm Ingame & Cày thuê Roblox, Free Fire, Liên Quân · Hỗ trợ 08:00–23:00",
   href: "/store",
 };
 
@@ -58,10 +58,10 @@ export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
   enabled: false,
   title: "Thông báo hằng ngày",
   content_md:
-    "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví bội số **1.000 ₫** (gợi ý **20.000 ₫, 50.000 ₫, 100.000 ₫...**) kèm mã đối soát tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, mã đơn và hình ảnh.",
+    "- Acc tự động giao **TK | MK ngay 24/7** trong mục Đơn hàng; đơn Vật phẩm & Cày thuê xử lý **08:00 – 23:00 (GMT+7)**.\n- Nạp ví bội số **1.000 ₫** (gợi ý **20.000 ₫, 50.000 ₫, 100.000 ₫...**) bằng VietQR tự động hoặc thẻ cào.\n- Khi đặt Cày thuê, vui lòng chuẩn bị **Mã dự phòng (Backup Code)** nếu bật 2FA và không vào game lúc đang cày.",
   level: "info" as const,
   frequency: "daily" as const,
   show_date_badge: true,
-  cta_label: "Khám phá Cửa hàng",
+  cta_label: "Vào Shop Game",
   cta_href: "/store",
 };

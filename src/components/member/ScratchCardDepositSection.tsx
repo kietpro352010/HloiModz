@@ -122,18 +122,18 @@ export function ScratchCardDepositSection({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      <section className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-7">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+    <div className="grid gap-3.5 sm:gap-6 lg:grid-cols-12">
+      <section className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-3.5 sm:p-6 lg:col-span-7">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2.5 sm:items-start sm:gap-4 sm:pb-4">
           <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 sm:text-xs">
               Số dư ví hiện tại
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
+            <p className="mt-0.5 font-mono text-xl font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums sm:mt-1 sm:text-2xl">
               {balance.toLocaleString("vi-VN")} ₫
             </p>
             {bonusBalance > 0 && (
-              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+              <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums sm:mt-1">
                 Tiền nạp: {withdrawableCash.toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
                 <span className="text-emerald-700">
                   {bonusBalance.toLocaleString("vi-VN")} ₫
@@ -141,23 +141,23 @@ export function ScratchCardDepositSection({
               </p>
             )}
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 sm:h-11 sm:w-11">
             <CreditCard
-              className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))]"
+              className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))] sm:h-5 sm:w-5"
               aria-hidden="true"
             />
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div className="space-y-2">
+        <form onSubmit={handleSubmit} className="mt-3.5 space-y-3 sm:mt-5 sm:space-y-4">
+          <div className="space-y-1.5 sm:space-y-2">
             <label
               htmlFor="scratch-card-telco"
-              className="block text-sm font-medium text-slate-800"
+              className="block text-xs font-medium text-slate-800 sm:text-sm"
             >
               Loại thẻ / Nhà mạng
             </label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
               {SCRATCH_CARD_TELCOS.map((item) => {
                 const active = telco === item.value;
                 return (
@@ -169,7 +169,7 @@ export function ScratchCardDepositSection({
                       if (errorMsg) setErrorMsg(null);
                     }}
                     aria-pressed={active}
-                    className={`min-h-10 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    className={`min-h-9 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition sm:min-h-10 sm:px-3 sm:py-2 ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]"
                         : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300"
@@ -195,11 +195,11 @@ export function ScratchCardDepositSection({
             </select>
           </div>
 
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-800">
+          <div className="space-y-1.5 sm:space-y-2">
+            <label className="block text-xs font-medium text-slate-800 sm:text-sm">
               Mệnh giá thẻ cào (Thực nhận {SCRATCH_CARD_CREDIT_PERCENT}%)
             </label>
-            <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {SCRATCH_CARD_VALUES.map((val) => {
                 const active = cardValue === val;
                 const credit = calculateScratchCardCreditVnd(val);
@@ -212,16 +212,16 @@ export function ScratchCardDepositSection({
                       if (errorMsg) setErrorMsg(null);
                     }}
                     aria-pressed={active}
-                    className={`flex min-h-14 flex-col items-center justify-center rounded-xl border px-2 py-2 transition ${
+                    className={`flex min-h-12 flex-col items-center justify-center rounded-xl border px-1.5 py-1.5 transition sm:min-h-14 sm:px-2 sm:py-2 ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]"
                         : "border-slate-200 bg-[var(--bg-primary)] text-slate-700 hover:border-slate-300"
                     }`}
                   >
-                    <span className="whitespace-nowrap font-mono text-xs font-bold tabular-nums">
+                    <span className="whitespace-nowrap font-mono text-[11px] font-bold tabular-nums sm:text-xs">
                       {val.toLocaleString("vi-VN")} ₫
                     </span>
-                    <span className="mt-0.5 whitespace-nowrap font-mono text-[10px] text-emerald-700 tabular-nums">
+                    <span className="mt-0.5 whitespace-nowrap font-mono text-[9.5px] text-emerald-700 tabular-nums sm:text-[10px]">
                       +{credit.toLocaleString("vi-VN")} ₫
                     </span>
                   </button>
@@ -230,11 +230,11 @@ export function ScratchCardDepositSection({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
+          <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+            <div className="space-y-1">
               <label
                 htmlFor="scratch-card-serial"
-                className="block text-sm font-medium text-slate-800"
+                className="block text-xs font-medium text-slate-800 sm:text-sm"
               >
                 Số Seri thẻ <span className="text-rose-500">*</span>
               </label>
@@ -251,14 +251,14 @@ export function ScratchCardDepositSection({
                   if (errorMsg) setErrorMsg(null);
                 }}
                 placeholder="Nhập đúng số Seri trên thẻ"
-                className="min-h-11 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+                className="min-h-10 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)] sm:min-h-11 sm:px-3.5 sm:py-2 sm:text-sm"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 htmlFor="scratch-card-pin"
-                className="block text-sm font-medium text-slate-800"
+                className="block text-xs font-medium text-slate-800 sm:text-sm"
               >
                 Mã thẻ cào (PIN) <span className="text-rose-500">*</span>
               </label>
@@ -275,7 +275,7 @@ export function ScratchCardDepositSection({
                   if (errorMsg) setErrorMsg(null);
                 }}
                 placeholder="Nhập mã thẻ cào"
-                className="min-h-11 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+                className="min-h-10 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)] sm:min-h-11 sm:px-3.5 sm:py-2 sm:text-sm"
               />
             </div>
           </div>
@@ -349,18 +349,18 @@ export function ScratchCardDepositSection({
         </form>
       </section>
 
-      <aside className="vault-card min-w-0 space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-5">
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+      <aside className="vault-card min-w-0 space-y-3 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-3.5 sm:space-y-4 sm:p-6 lg:col-span-5">
+        <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5 sm:pb-3">
           <ShieldCheck
-            className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))]"
+            className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))] sm:h-5 sm:w-5"
             aria-hidden="true"
           />
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
+          <h2 className="text-sm font-bold text-[var(--text-primary)] sm:text-base">
             Chi tiết quy đổi thẻ cào
           </h2>
         </div>
 
-        <div className="space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 text-xs">
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3 text-xs sm:space-y-2.5 sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-slate-500">Nhà mạng</span>
             <span className="font-semibold text-[var(--text-primary)]">

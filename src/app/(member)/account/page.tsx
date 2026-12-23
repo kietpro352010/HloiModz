@@ -42,25 +42,25 @@ async function AccountContent() {
   const recoveryPinUpdatedAt = ctx.recoveryPinUpdatedAt ?? null;
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+    <div className="space-y-3.5 sm:space-y-6">
+      <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-3.5 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-3.5 sm:gap-4 sm:pb-6">
+          <div className="flex items-center gap-2.5 sm:gap-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 sm:h-12 sm:w-12 sm:rounded-2xl">
               <UserCheck
-                className="h-6 w-6 text-[var(--accent-text,var(--accent-primary))]"
+                className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))] sm:h-6 sm:w-6"
                 aria-hidden="true"
               />
             </div>
 
             <div>
-              <h1 className="font-mono text-xl font-bold text-[var(--text-primary)]">
+              <h1 className="font-mono text-base font-bold text-[var(--text-primary)] sm:text-xl">
                 @{ctx.username}
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] text-slate-500 sm:text-xs">
                 {ctx.profile.full_name?.trim()
-                  ? `${ctx.profile.full_name} · Tên đăng nhập định danh duy nhất`
-                  : "Tên đăng nhập duy nhất định danh tài khoản của bạn"}
+                  ? `${ctx.profile.full_name} · Tài khoản thành viên`
+                  : "Tài khoản thành viên KetStore"}
               </p>
             </div>
           </div>
@@ -68,22 +68,22 @@ async function AccountContent() {
           <form action={logoutAction}>
             <button
               type="submit"
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-rose-200 hover:text-rose-700"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-rose-200 hover:text-rose-700 sm:min-h-10 sm:gap-2 sm:px-3.5 sm:py-2"
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               <span>Đăng xuất</span>
             </button>
           </form>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4">
-            <p className="text-xs text-slate-500">Tổng số dư ví khả dụng</p>
-            <p className="mt-1 font-mono text-lg font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
+        <div className="mt-3.5 grid grid-cols-2 gap-2 sm:mt-6 sm:grid-cols-3 sm:gap-4">
+          <div className="col-span-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3 sm:col-span-1 sm:p-4">
+            <p className="text-[11px] text-slate-500 sm:text-xs">Số dư ví hiện tại</p>
+            <p className="mt-0.5 font-mono text-base font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums sm:mt-1 sm:text-lg">
               {ctx.profile.balance.toLocaleString("vi-VN")} ₫
             </p>
             {bonusBalance > 0 && (
-              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+              <p className="mt-0.5 text-[10.5px] text-slate-500 tabular-nums sm:mt-1 sm:text-[11px]">
                 Tiền nạp: {withdrawableCash.toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
                 <span className="text-emerald-700">
                   {bonusBalance.toLocaleString("vi-VN")} ₫
@@ -92,44 +92,44 @@ async function AccountContent() {
             )}
             <Link
               href="/deposit"
-              className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 hover:text-sky-700"
+              className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 hover:text-sky-700 sm:mt-2"
             >
               <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ví &amp; Nạp tiền</span>
             </Link>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4">
-            <p className="text-xs text-slate-500">Vai trò</p>
-            <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+          <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3 sm:p-4">
+            <p className="text-[11px] text-slate-500 sm:text-xs">Vai trò</p>
+            <p className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] sm:mt-1 sm:text-sm">
               {ROLE_LABELS[ctx.profile.role] ?? ctx.profile.role}
             </p>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-1 text-[10.5px] text-slate-500 sm:mt-2 sm:text-xs">
               Tham gia:{" "}
               {VN_JOIN_DATE_FORMATTER.format(new Date(ctx.profile.created_at))}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4">
-            <p className="text-xs text-slate-500">Trạng thái tài khoản</p>
-            <div className="mt-1.5 flex items-center gap-2">
+          <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3 sm:p-4">
+            <p className="text-[11px] text-slate-500 sm:text-xs">Trạng thái</p>
+            <div className="mt-1 flex items-center gap-1.5 sm:mt-1.5 sm:gap-2">
               {ctx.profile.is_banned ? (
                 <>
-                  <ShieldAlert className="h-4 w-4 text-red-400" aria-hidden="true" />
-                  <span className="text-sm font-semibold text-rose-700">
+                  <ShieldAlert className="h-3.5 w-3.5 text-red-400 sm:h-4 sm:w-4" aria-hidden="true" />
+                  <span className="text-xs font-semibold text-rose-700 sm:text-sm">
                     Đã bị khóa
                   </span>
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                  <span className="text-sm font-semibold text-emerald-700">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 sm:h-4 sm:w-4" aria-hidden="true" />
+                  <span className="text-xs font-semibold text-emerald-700 sm:text-sm">
                     Đang hoạt động
                   </span>
                 </>
               )}
             </div>
-            <div className="mt-2 flex flex-wrap gap-3 text-xs">
+            <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] sm:mt-2 sm:gap-3 sm:text-xs">
               <Link
                 href="/orders"
                 className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900"

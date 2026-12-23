@@ -63,11 +63,11 @@ export function DashboardViewTabs({
   const activeTab = tabs.find((t) => t.id === effectiveId) ?? tabs[0];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-6">
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3"
+        className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-2 sm:flex-wrap sm:gap-2 sm:pb-3"
       >
         {tabs.map((tab) => {
           const isActive = tab.id === effectiveId;
@@ -89,7 +89,7 @@ export function DashboardViewTabs({
               aria-controls={`dashboard-panel-${tab.id}`}
               onClick={() => handleSelect(tab.id)}
               className={cn(
-                "inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors",
+                "inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-10 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs",
                 isActive
                   ? "border-[#1447E6]/60 bg-[#1447E6]/20 text-slate-900"
                   : "border-slate-200 bg-white text-slate-600 hover:border-slate-200 hover:text-slate-900"
@@ -117,7 +117,7 @@ export function DashboardViewTabs({
           role="tabpanel"
           id={`dashboard-panel-${activeTab.id}`}
           aria-labelledby={`dashboard-tab-${activeTab.id}`}
-          className="space-y-6"
+          className="space-y-3.5 sm:space-y-6"
         >
           {activeTab.content}
         </div>

@@ -417,7 +417,7 @@ export function ProductQuickViewButton({
 
                   <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
                     {product.short_description ||
-                      "Sản phẩm số chính hãng, giao tự động và lưu giữ hóa đơn trọn đời."}
+                      "Thanh toán bằng số dư ví và nhận hàng ngay trong mục Đơn hàng."}
                   </p>
 
                   <div className="vault-surface rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">

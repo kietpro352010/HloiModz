@@ -1,6 +1,6 @@
 "use client";
 
-import { LifeBuoy, ShoppingBag } from "lucide-react";
+import { ArrowRight, LifeBuoy, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
@@ -24,6 +24,8 @@ export interface StickyMobileBuyBarProps {
   productMode: ProductMode;
   badgeText: string | null;
   isAvailable: boolean;
+  isSoldAccount?: boolean;
+  similarHref?: string;
   ctaLabel: string;
 }
 
@@ -37,6 +39,8 @@ export function StickyMobileBuyBar({
   flashSaleEndsAt = null,
   volumeTiers = [],
   isAvailable,
+  isSoldAccount = false,
+  similarHref = "/store?service=acc",
   ctaLabel,
 }: StickyMobileBuyBarProps) {
   const [visible, setVisible] = useState(false);
@@ -152,7 +156,7 @@ export function StickyMobileBuyBar({
   return (
     <div
       data-testid="sticky-mobile-buy-bar"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)]/92 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(0,0,0,0.68),inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-xl print:hidden sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-[var(--border-specular,rgba(255,255,255,0.16))] dark:shadow-[0_-12px_32px_rgba(0,0,0,0.68),inset_0_1px_0_0_rgba(255,255,255,0.08)] print:hidden sm:hidden"
     >
       <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -160,9 +164,11 @@ export function StickyMobileBuyBar({
             {productName}
           </p>
           <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-            {selectedQty > 1
-              ? `${totalPrice.toLocaleString("vi-VN")} ₫ (x${selectedQty})`
-              : `${effectiveUnitPrice.toLocaleString("vi-VN")} ₫`}
+            {!isAvailable && isSoldAccount
+              ? "Đã bán"
+              : selectedQty > 1
+                ? `${totalPrice.toLocaleString("vi-VN")} ₫ (x${selectedQty})`
+                : `${effectiveUnitPrice.toLocaleString("vi-VN")} ₫`}
           </p>
         </div>
 
@@ -176,6 +182,14 @@ export function StickyMobileBuyBar({
             <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{buttonLabel}</span>
           </button>
+        ) : isSoldAccount ? (
+          <Link
+            href={similarHref}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:opacity-95"
+          >
+            <span>Xem Acc khác</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         ) : (
           <Link
             href="/support"

@@ -128,7 +128,7 @@ export function ThemeToggleButton({
       }
       title={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
       className={cn(
-        "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-slate-900/25 bg-white text-slate-800 transition-colors hover:border-[#1447E6] hover:bg-blue-50/60 hover:text-[#1447E6] dark:border-[#272D3D] dark:bg-[#161B26] dark:text-amber-300 dark:hover:border-[#3B82F6] dark:hover:bg-[#1E2636]",
+        "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-slate-900/25 bg-white text-slate-800 transition-colors hover:border-[#1447E6] hover:bg-blue-50/60 hover:text-[#1447E6] dark:border-[#272D3D] dark:bg-[#161B26] dark:!text-amber-300 dark:hover:border-[#3B82F6] dark:hover:bg-[#1E2636]",
         showLabel ? "px-3 text-xs font-semibold" : "w-10",
         className
       )}

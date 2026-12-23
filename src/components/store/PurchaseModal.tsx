@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
 import { isSensitiveServiceField } from "@/lib/store/cart";
 import type {
+  GameServiceType,
   PublicHintCoupon,
   ServiceFieldConfig,
   VolumeTierConfig,
@@ -33,6 +34,8 @@ export interface PurchaseModalProps {
   hasFiniteStock?: boolean;
   flashSalePrice?: number | null;
   flashSaleEndsAt?: string | null;
+  gameServiceType?: GameServiceType;
+  servicePrerequisite?: string | null;
   triggerLabel?: string;
   triggerClassName?: string;
 }
@@ -497,11 +500,15 @@ export function PurchaseModal(props: PurchaseModalProps) {
 
   const baseCtaLabel =
     triggerLabel ||
-    (isServiceMode
-      ? "Đặt dịch vụ ngay"
-      : isPreorderFlow
-        ? "Đặt trước ngay"
-        : "Mua ngay");
+    (props.gameServiceType === "boosting"
+      ? "Đặt cày ngay"
+      : props.gameServiceType === "item"
+        ? "Mua vật phẩm ngay"
+        : isServiceMode
+          ? "Đặt dịch vụ ngay"
+          : isPreorderFlow
+            ? "Đặt trước ngay"
+            : "Mua ngay");
 
   const defaultCtaLabel =
     !triggerLabel && clampedSelectedQty > 1

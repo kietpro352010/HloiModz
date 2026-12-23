@@ -108,6 +108,8 @@ export default function PurchaseModalDialog({
   hasFiniteStock = false,
   flashSalePrice = null,
   flashSaleEndsAt = null,
+  gameServiceType,
+  servicePrerequisite = null,
 }: PurchaseModalDialogProps) {
   const router = useRouter();
   const shouldReduceMotion = useShouldReduceMotion();
@@ -727,28 +729,42 @@ export default function PurchaseModalDialog({
                   id={titleId}
                   className="text-lg font-bold text-[var(--text-primary)]"
                 >
-                  {isServiceMode
-                    ? "Xác nhận đặt sản phẩm thủ công"
-                    : isManualMode
-                      ? "Xác nhận đặt mua (Thủ công)"
-                      : isPreorderFlow
-                        ? "Xác nhận Đặt trước (Pre-order)"
-                        : isFixedAuto
-                          ? "Xác nhận mua & Nhận tự động"
-                          : "Xác nhận mua sản phẩm"}
+                  {gameServiceType === "boosting"
+                    ? "Xác nhận đặt Cày thuê"
+                    : gameServiceType === "item"
+                      ? "Xác nhận mua Vật phẩm Ingame"
+                      : gameServiceType === "account" ||
+                          gameServiceType === "account_random"
+                        ? "Xác nhận mua Acc Game"
+                        : isServiceMode
+                          ? "Xác nhận đặt sản phẩm thủ công"
+                          : isManualMode
+                            ? "Xác nhận đặt mua (Thủ công)"
+                            : isPreorderFlow
+                              ? "Xác nhận Đặt trước (Pre-order)"
+                              : isFixedAuto
+                                ? "Xác nhận mua & Nhận tự động"
+                                : "Xác nhận mua sản phẩm"}
                 </h2>
                 <p id={descriptionId} className="mt-1 text-xs text-slate-500">
-                  {isServiceMode
-                    ? slaHours || slaLabel
-                      ? "Điền thông tin yêu cầu và thanh toán bằng Ví — cam kết hoàn thành đúng hẹn."
-                      : "Điền thông tin cần thiết và thanh toán bằng Ví để shop xử lý."
-                    : isManualMode
-                      ? "Thanh toán bằng Ví, shop kiểm tra và giao thủ công vào hóa đơn."
-                      : isPreorderFlow
-                        ? "Đặt trước giữ suất — ưu tiên giao ngay khi kho có hàng."
-                        : isFixedAuto
-                          ? "Thanh toán bằng Ví và nhận nội dung ngay lập tức."
-                          : "Thanh toán bằng Ví và nhận sản phẩm ngay lập tức."}
+                  {gameServiceType === "boosting"
+                    ? "Điền tài khoản / mật khẩu / Mã dự phòng (được che bảo mật) và thanh toán bằng Ví."
+                    : gameServiceType === "item"
+                      ? "Chỉ cần nhập đúng Tên nhân vật / UID (không cần mật khẩu) và thanh toán bằng Ví."
+                      : gameServiceType === "account" ||
+                          gameServiceType === "account_random"
+                        ? "Thanh toán bằng Ví để nhận TK | MK tự động ngay lập tức (< 1 giây)."
+                        : isServiceMode
+                          ? slaHours || slaLabel
+                            ? "Điền thông tin yêu cầu và thanh toán bằng Ví — cam kết hoàn thành đúng hẹn."
+                            : "Điền thông tin cần thiết và thanh toán bằng Ví để shop xử lý."
+                          : isManualMode
+                            ? "Thanh toán bằng Ví, shop kiểm tra và giao thủ công vào hóa đơn."
+                            : isPreorderFlow
+                              ? "Đặt trước giữ suất — ưu tiên giao ngay khi kho có hàng."
+                              : isFixedAuto
+                                ? "Thanh toán bằng Ví và nhận nội dung ngay lập tức."
+                                : "Thanh toán bằng Ví và nhận sản phẩm ngay lập tức."}
                 </p>
               </div>
               <button
@@ -763,6 +779,47 @@ export default function PurchaseModalDialog({
             </div>
 
             <div className={PURCHASE_DIALOG_SCROLL_CLASS}>
+              {gameServiceType && gameServiceType !== "other" && (
+                <div
+                  data-testid="purchase-game-safety-box"
+                  className={`rounded-xl border px-3 py-2.5 text-[11.5px] leading-relaxed ${
+                    gameServiceType === "boosting"
+                      ? "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-100"
+                      : gameServiceType === "item"
+                        ? "border-blue-200 bg-blue-50 text-slate-800 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-slate-100"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-100"
+                  }`}
+                >
+                  {gameServiceType === "boosting" ? (
+                    <div className="space-y-1">
+                      {servicePrerequisite && (
+                        <p className="font-semibold">
+                          Điều kiện: {servicePrerequisite}
+                        </p>
+                      )}
+                      <p>
+                        Mật khẩu &amp; Mã dự phòng (2FA) được che kín, không lưu tạm trên trình duyệt.{" "}
+                        <strong>Không đăng nhập game</strong> khi đơn ở trạng thái <strong>Đang cày</strong>.
+                      </p>
+                    </div>
+                  ) : gameServiceType === "item" ? (
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        Gift qua Username / Game ID (UID) — KHÔNG yêu cầu mật khẩu.
+                      </p>
+                      {servicePrerequisite && (
+                        <p>Điều kiện: {servicePrerequisite}</p>
+                      )}
+                    </div>
+                  ) : (
+                    <p>
+                      Trả <strong>TK | MK</strong> tự động ngay tại Đơn hàng. Sau khi đăng nhập hãy{" "}
+                      <strong>đổi mật khẩu &amp; bật 2FA ngay</strong>.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {priceExpiredNotice && (
                 <div
                   role="status"
@@ -825,80 +882,86 @@ export default function PurchaseModalDialog({
                               : `Kho còn ${availableKeys} sản phẩm`}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = Math.max(1, clampedQuantity - 1);
-                        setQtyDraft(String(next));
-                        updateQuantity(next);
-                      }}
-                      disabled={isPending || clampedQuantity <= 1}
-                      aria-label="Giảm số lượng"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
-                    >
-                      <Minus className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <input
-                      data-testid="purchase-quantity"
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={Math.max(1, effectiveMax)}
-                      disabled={isPending || effectiveMax < 1}
-                      aria-label="Số lượng mua"
-                      value={qtyDraft}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        if (raw === "") {
-                          setQtyDraft("");
-                          return;
-                        }
-                        const digits = raw.replace(/[^\d]/g, "");
-                        if (!digits) {
-                          setQtyDraft("");
-                          return;
-                        }
-                        const parsed = Number.parseInt(digits, 10);
-                        if (Number.isFinite(parsed) && parsed >= 1) {
-                          const bounded = Math.min(
-                            Math.max(1, parsed),
-                            Math.max(1, effectiveMax)
-                          );
+                  {effectiveMax === 1 ? (
+                    <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      x1 (Duy nhất)
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = Math.max(1, clampedQuantity - 1);
+                          setQtyDraft(String(next));
+                          updateQuantity(next);
+                        }}
+                        disabled={isPending || clampedQuantity <= 1}
+                        aria-label="Giảm số lượng"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
+                      >
+                        <Minus className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <input
+                        data-testid="purchase-quantity"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={Math.max(1, effectiveMax)}
+                        disabled={isPending || effectiveMax < 1}
+                        aria-label="Số lượng mua"
+                        value={qtyDraft}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === "") {
+                            setQtyDraft("");
+                            return;
+                          }
+                          const digits = raw.replace(/[^\d]/g, "");
+                          if (!digits) {
+                            setQtyDraft("");
+                            return;
+                          }
+                          const parsed = Number.parseInt(digits, 10);
+                          if (Number.isFinite(parsed) && parsed >= 1) {
+                            const bounded = Math.min(
+                              Math.max(1, parsed),
+                              Math.max(1, effectiveMax)
+                            );
+                            setQtyDraft(String(bounded));
+                            updateQuantity(bounded);
+                          } else {
+                            setQtyDraft(digits);
+                          }
+                        }}
+                        onBlur={() => {
+                          const parsed = Number.parseInt(qtyDraft, 10);
+                          const bounded =
+                            Number.isFinite(parsed) && parsed >= 1
+                              ? Math.min(parsed, Math.max(1, effectiveMax))
+                              : 1;
                           setQtyDraft(String(bounded));
                           updateQuantity(bounded);
-                        } else {
-                          setQtyDraft(digits);
-                        }
-                      }}
-                      onBlur={() => {
-                        const parsed = Number.parseInt(qtyDraft, 10);
-                        const bounded =
-                          Number.isFinite(parsed) && parsed >= 1
-                            ? Math.min(parsed, Math.max(1, effectiveMax))
-                            : 1;
-                        setQtyDraft(String(bounded));
-                        updateQuantity(bounded);
-                      }}
-                      className="h-11 w-14 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1.5 text-center font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/35 disabled:opacity-50 sm:h-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = Math.min(
-                          Math.max(1, effectiveMax),
-                          clampedQuantity + 1
-                        );
-                        setQtyDraft(String(next));
-                        updateQuantity(next);
-                      }}
-                      disabled={isPending || clampedQuantity >= effectiveMax}
-                      aria-label="Tăng số lượng"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
-                    >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
+                        }}
+                        className="h-11 w-14 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1.5 text-center font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/35 disabled:opacity-50 sm:h-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = Math.min(
+                            Math.max(1, effectiveMax),
+                            clampedQuantity + 1
+                          );
+                          setQtyDraft(String(next));
+                          updateQuantity(next);
+                        }}
+                        disabled={isPending || clampedQuantity >= effectiveMax}
+                        aria-label="Tăng số lượng"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {nextVolumeTierUpsell && (
@@ -982,7 +1045,7 @@ export default function PurchaseModalDialog({
                           <Clock className="h-3 w-3" aria-hidden="true" />
                           <span>
                             {slaLabel ||
-                              `Cam kết xử lý trong ${slaHours} giờ — Quá hạn tự hủy hoàn ví 100%`}
+                              `Dự kiến xử lý trong ${slaHours} giờ — quá giờ có thể hủy đơn để hoàn tiền về ví`}
                           </span>
                         </p>
                       )}
@@ -1210,7 +1273,11 @@ export default function PurchaseModalDialog({
                                 .replace(/\s*\r?\n\s*/g, ", ")}`
                           )
                           .join(" · ") || "Thông tin yêu cầu"}{" "}
-                        — tôi xác nhận chính xác để nhận dịch vụ.
+                        {gameServiceType === "item"
+                          ? "— tôi đã kiểm tra chính xác Tên nhân vật / Game ID (UID) để nhận vật phẩm."
+                          : gameServiceType === "boosting"
+                            ? "— tôi xác nhận đúng thông tin tài khoản và sẽ không đăng nhập game trong lúc đơn đang cày."
+                            : "— tôi xác nhận chính xác để nhận dịch vụ."}
                       </span>
                     </label>
                   )}
@@ -1224,7 +1291,9 @@ export default function PurchaseModalDialog({
                       htmlFor={noteId}
                       className="text-xs font-medium text-slate-800"
                     >
-                      Dữ liệu / Ghi chú gửi Admin xử lý (không bắt buộc)
+                      {gameServiceType === "boosting"
+                        ? "Ghi chú cho Shop / Thợ cày (không bắt buộc)"
+                        : "Ghi chú thêm cho Shop (không bắt buộc)"}
                     </label>
                     <span className="font-mono text-[10px] text-slate-500 tabular-nums">
                       {customerNote.length}/500

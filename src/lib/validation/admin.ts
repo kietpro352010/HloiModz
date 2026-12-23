@@ -11,6 +11,8 @@ import {
 } from "@/lib/constants/admin-upload";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
+import { normalizeAccountCode } from "@/lib/game/presets";
+import { isSensitiveServiceField } from "@/lib/validation/service-inputs";
 import { z } from "@/lib/validation/zod-config";
 import {
   STAFF_PERMISSION_KEYS,
@@ -198,6 +200,27 @@ export const productSpecsSchema = z
       .transform((v) => (!v || v === "" ? null : v)),
     hwid_lock: z.boolean().optional().default(false),
     require_hwid: z.boolean().optional().default(false),
+    game_service_type: z
+      .enum(["account", "account_random", "item", "boosting", "other"])
+      .nullable()
+      .optional()
+      .default(null),
+    account_code: z
+      .string()
+      .trim()
+      .max(36, "Mã số acc tối đa 36 ký tự.")
+      .nullable()
+      .optional()
+      .transform((v) => (v ? normalizeAccountCode(v) : null))
+      .default(null),
+    service_prerequisite: z
+      .string()
+      .trim()
+      .max(240, "Điều kiện đặt dịch vụ tối đa 240 ký tự.")
+      .nullable()
+      .optional()
+      .transform((v) => (!v || v.length === 0 ? null : v))
+      .default(null),
     custom_specs: z
       .array(customSpecItemSchema)
       .max(20, "Tối đa 20 thông số kỹ thuật tùy chỉnh.")
@@ -264,6 +287,9 @@ export const productSpecsSchema = z
     preview_video_url: null,
     hwid_lock: false,
     require_hwid: false,
+    game_service_type: null,
+    account_code: null,
+    service_prerequisite: null,
     custom_specs: [],
     key_type: "",
     duration_label: "",
@@ -537,6 +563,17 @@ export const productUpsertSchema = z
         code: "custom",
         path: ["flash_sale_price"],
         message: "Giá Flash Sale phải nhỏ hơn giá bán thông thường.",
+      });
+    }
+    if (
+      data.product_specs?.game_service_type === "item" &&
+      data.service_fields.some((f) => isSensitiveServiceField(f.id, f.label))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["service_fields"],
+        message:
+          "Gói Vật phẩm Ingame / Gamepass chỉ nên yêu cầu Username hoặc UID, không được yêu cầu mật khẩu hay mã bảo mật.",
       });
     }
     if (

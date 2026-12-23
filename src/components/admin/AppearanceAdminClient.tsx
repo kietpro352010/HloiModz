@@ -139,10 +139,10 @@ const HOME_STYLE_PRESETS = [
     id: "digital-247",
     label: "Shop Sản Phẩm Số 24/7",
     hint: "Chuẩn KetStore",
-    badge: "Giao Tự Động 24/7 · Hỗ Trợ 08:00–23:00",
-    title: "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
+    badge: "Giao tự động 24/7 · Hỗ trợ 08:00–23:00",
+    title: "Mua Nhanh, Nhận Hàng Tự Động 24/7",
     subtitle:
-      "Thanh toán nhanh bằng số dư ví, nạp VietQR tự động 24/7, nhận hàng trong 1 giây và bảo hành rõ ràng ngay tại hóa đơn.",
+      "Nạp ví bằng VietQR hoặc thẻ cào, thanh toán gọn nhẹ và nhận hàng ngay trong mục Đơn hàng.",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Nạp ví",
@@ -152,55 +152,55 @@ const HOME_STYLE_PRESETS = [
     id: "tools-hub",
     label: "Kho Công Cụ & Tiện Ích",
     hint: "Nhấn mạnh tốc độ",
-    badge: "Kho Sẵn Hàng · Giao Tự Động < 1 Giây",
-    title: "Kho Công Cụ & Tiện Ích Số — Nhận Ngay Sau 1 Chạm",
+    badge: "Kho sẵn hàng · Giao tự động 24/7",
+    title: "Kho Công Cụ & Tiện Ích Số — Nhận Ngay Sau Khi Mua",
     subtitle:
-      "Phân loại rõ hàng tự động giao tức thì và gói cài đặt thủ công hỗ trợ 1-1. Có giá sỉ theo số lượng và đổi bảo hành minh bạch.",
-    primaryLabel: "Xem danh mục công cụ",
+      "Phân rõ hàng giao tự động và hàng xử lý thủ công. Giá niêm yết rõ ràng, mua số lượng có giá tốt.",
+    primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
-    secondaryLabel: "Nạp ví nhanh",
+    secondaryLabel: "Nạp ví",
     secondaryHref: "/deposit",
   },
   {
     id: "service-account",
-    label: "Tài Khoản & Dịch Vụ 1-1",
-    hint: "Nhấn mạnh uy tín",
-    badge: "Hỗ Trợ 1-1 · Cam Kết Hoàn Ví 100%",
-    title: "Tài Khoản Số & Dịch Vụ Theo Yêu Cầu Uy Tín",
+    label: "Tài Khoản & Xử Lý Thủ Công",
+    hint: "Đơn giản, dễ hiểu",
+    badge: "Giao tự động & Shop xử lý trực tiếp",
+    title: "Tài Khoản & Gói Theo Yêu Cầu — Đặt Đơn Nhanh Gọn",
     subtitle:
-      "Đặt đơn đơn giản, theo dõi tiến độ trực tiếp ngay trên hóa đơn. Sản phẩm tự động giao ngay, đơn thủ công hoàn thành đúng hẹn.",
-    primaryLabel: "Chọn gói sản phẩm",
+      "Đặt đơn đơn giản, theo dõi trạng thái ngay trong mục Đơn hàng. Hàng tự động giao ngay, hàng thủ công shop làm theo thông tin bạn gửi.",
+    primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
-    secondaryLabel: "Hướng dẫn & Hỗ trợ",
+    secondaryLabel: "Liên hệ hỗ trợ",
     secondaryHref: "/support",
   },
 ] as const;
 
 const STANDARD_FAQ_PACK = [
   {
-    question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được sản phẩm?",
+    question: "Thanh toán xong bao lâu thì nhận được hàng?",
     answer:
-      "Với sản phẩm gắn nhãn Tự động, hệ thống bàn giao ngay trong < 1 giây tại mục Đơn hàng & Hóa đơn. Với sản phẩm Thủ công, Shop hoặc Đối tác sẽ xử lý trực tiếp theo thông tin bạn cung cấp.",
+      "Hàng giao tự động sẽ có ngay trong mục Đơn hàng sau khi thanh toán. Hàng thủ công sẽ được shop kiểm tra và giao trong giờ làm việc 08:00–23:00.",
   },
   {
-    question: "Nạp tiền vào ví qua VietQR mất bao lâu để cộng số dư?",
+    question: "Nạp tiền vào ví qua VietQR mất bao lâu?",
     answer:
-      "Khi bạn chuyển đúng số tiền và nội dung mã đơn hiển thị trên mã QR, hệ thống tự động đối soát và cộng số dư vào ví chỉ sau vài giây (hoạt động 24/7).",
+      "Khi chuyển đúng số tiền và nội dung hiển thị trên mã QR, hệ thống tự động cộng số dư vào ví chỉ sau vài giây (hoạt động 24/7).",
   },
   {
-    question: "Nếu sản phẩm gặp lỗi thì chính sách bảo hành thế nào?",
+    question: "Nếu đơn hàng gặp lỗi thì xử lý sao?",
     answer:
-      "Bạn chỉ cần vào chi tiết Hóa đơn và bấm gửi yêu cầu hỗ trợ. Shop hỗ trợ bảo hành 1-đổi-1 hoặc hoàn 100% giá trị đơn về ví theo đúng cam kết của từng sản phẩm.",
+      "Bạn nhắn tin qua mục Hỗ trợ kèm mã đơn và ảnh chụp lỗi để shop kiểm tra. Tùy từng sản phẩm có ghi rõ điều kiện bảo hành trên trang sản phẩm hay không, shop sẽ hỗ trợ xử lý phù hợp.",
   },
   {
-    question: "Tôi có thể xem lại các sản phẩm đã mua trước đó ở đâu?",
+    question: "Có xem lại hàng đã mua trước đó ở đâu?",
     answer:
-      "Toàn bộ sản phẩm đã mua được lưu trữ an toàn trong mục Đơn hàng của tài khoản, bạn có thể đăng nhập để xem lại và sao chép bất kỳ lúc nào.",
+      "Toàn bộ sản phẩm đã mua đều lưu sẵn trong mục Đơn hàng của tài khoản, bạn có thể đăng nhập để xem lại và sao chép bất kỳ lúc nào.",
   },
   {
     question: "Có hỗ trợ nạp bằng thẻ cào điện thoại không?",
     answer:
-      "Có. Trong mục Nạp ví, bạn có thể chọn nạp bằng thẻ cào (nhập đủ nhà mạng, mệnh giá, seri, mã thẻ). Sau khi Admin xác nhận thẻ hợp lệ, hệ thống cộng 75% mệnh giá vào ví của bạn.",
+      "Có. Trong mục Nạp ví, bạn có thể chọn nạp bằng thẻ cào (chọn nhà mạng, mệnh giá, nhập seri và mã thẻ). Sau khi Admin duyệt thẻ hợp lệ, hệ thống cộng 75% mệnh giá vào ví.",
   },
 ] as const;
 

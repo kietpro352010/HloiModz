@@ -1218,7 +1218,7 @@ async function SellerDashboardContent({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-6">
       {isOwnerAdmin && inspectedSellerHandle && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#1447E6]">
           <span>
@@ -1247,16 +1247,16 @@ async function SellerDashboardContent({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
-            <Store className="h-5 w-5 text-[var(--accent-text)]" />
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 sm:h-10 sm:w-10">
+            <Store className="h-4 w-4 text-[var(--accent-text)] sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
               Tổng quan Kênh Seller
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="hidden text-xs text-slate-500 sm:block">
               {isOwnerAdmin && !scopedSellerId
                 ? "Tổng hợp gian hàng của tất cả Đối tác. Chọn từng Seller từ mục Đối tác để xem riêng."
                 : "Quản lý sản phẩm, kho tự động, giao đơn thủ công và theo dõi thanh toán từ Admin."}
@@ -1264,20 +1264,20 @@ async function SellerDashboardContent({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="grid w-full grid-cols-2 gap-2 text-xs sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <Link
             href={withSellerScope("/seller/orders?status=actionable")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 py-2 font-semibold text-white hover:brightness-110"
+            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3 py-1.5 font-semibold text-white hover:brightness-110 sm:px-3.5 sm:py-2"
           >
-            <ShoppingBag className="h-4 w-4" />
-            <span>Xử lý đơn ({pendingManualCount})</span>
+            <ShoppingBag className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span className="truncate">Xử lý đơn ({pendingManualCount})</span>
           </Link>
           <Link
             href={withSellerScope("/seller/products")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-800 hover:border-blue-300"
+            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-800 hover:border-blue-300 sm:px-3.5 sm:py-2"
           >
-            <Plus className="h-4 w-4 text-[#1447E6]" />
-            <span>Đăng SP / Nạp kho</span>
+            <Plus className="h-3.5 w-3.5 shrink-0 text-[#1447E6] sm:h-4 sm:w-4" />
+            <span className="truncate">Đăng SP / Nạp kho</span>
           </Link>
         </div>
       </div>
@@ -1308,78 +1308,82 @@ async function SellerDashboardContent({
         </details>
       )}
 
-      {/* Unified 4-Card KPI Overview (Replaces redundant 8-card dual strip) */}
+      {/* Unified 4-Card KPI Overview (2x2 compact grid on mobile, 4-col on desktop) */}
       <section
         aria-label="Chỉ số tổng quan kênh Seller"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4"
       >
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Doanh thu đơn hoàn tất</span>
-            <TrendingUp className="h-4 w-4 text-[var(--accent-text)]" />
+        <div className="vault-card min-w-0 rounded-xl p-2.5 sm:rounded-2xl sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 sm:text-xs">
+            <span className="truncate">Doanh thu hoàn tất</span>
+            <TrendingUp className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] sm:h-4 sm:w-4" />
           </div>
-          <p className="mt-2 font-mono text-xl font-bold text-slate-900 tabular-nums">
+          <p className="mt-1 truncate font-mono text-base font-bold text-slate-900 tabular-nums sm:mt-2 sm:text-xl">
             <AnimatedMetricValue value={totalCompletedRevenue} suffix={"\u00A0₫"} />
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            {completedCount} đơn (TB {averageOrderValue.toLocaleString("vi-VN")} ₫)
-            {completionRate !== null ? ` · Thành công ${completionRate}%` : ""}
+          <p className="mt-0.5 text-[10px] leading-snug text-slate-500 tabular-nums sm:mt-1 sm:text-[11px]">
+            {completedCount} đơn
+            <span className="hidden sm:inline">
+              {" "}
+              (TB {averageOrderValue.toLocaleString("vi-VN")} ₫)
+            </span>
+            {completionRate !== null ? ` · ${completionRate}%` : ""}
             {refundedCount > 0 ? ` · ${refundedCount} hoàn` : ""}
           </p>
         </div>
 
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Đã được Admin cộng</span>
-            <BadgeCheck className="h-4 w-4 text-emerald-400" />
+        <div className="vault-card min-w-0 rounded-xl p-2.5 sm:rounded-2xl sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 sm:text-xs">
+            <span className="truncate">Admin đã cộng</span>
+            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400 sm:h-4 sm:w-4" />
           </div>
-          <p className="mt-2 font-mono text-xl font-bold text-emerald-700 tabular-nums">
+          <p className="mt-1 truncate font-mono text-base font-bold text-emerald-700 tabular-nums sm:mt-2 sm:text-xl">
             <AnimatedMetricValue value={settledPayoutTotal} suffix={"\u00A0₫"} />
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            {settlementRatio !== null ? `Đối soát ${settlementRatio}%` : `${settledCount} đơn`}
+          <p className="mt-0.5 text-[10px] leading-snug text-slate-500 tabular-nums sm:mt-1 sm:text-[11px]">
+            {settlementRatio !== null ? `${settlementRatio}%` : `${settledCount} đơn`}
             {" · "}Ví: {walletBalance.toLocaleString("vi-VN")} ₫
           </p>
         </div>
 
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Chờ Admin cộng tiền</span>
-            <Coins className="h-4 w-4 text-slate-500" />
+        <div className="vault-card min-w-0 rounded-xl p-2.5 sm:rounded-2xl sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 sm:text-xs">
+            <span className="truncate">Chờ cộng tiền</span>
+            <Coins className="h-3.5 w-3.5 shrink-0 text-slate-500 sm:h-4 sm:w-4" />
           </div>
           <p
-            className={`mt-2 font-mono text-xl font-bold tabular-nums ${
+            className={`mt-1 truncate font-mono text-base font-bold tabular-nums sm:mt-2 sm:text-xl ${
               pendingSettlementTotal > 0 ? "text-amber-800 dark:text-amber-300" : "text-slate-900"
             }`}
           >
             <AnimatedMetricValue value={pendingSettlementTotal} suffix={"\u00A0₫"} />
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+          <p className="mt-0.5 text-[10px] leading-snug text-slate-500 tabular-nums sm:mt-1 sm:text-[11px]">
             {pendingSettlementCount > 0
-              ? `${pendingSettlementCount} đơn hoàn tất đang chờ xác nhận`
-              : "Tất cả đơn hoàn tất đã đối soát"}
+              ? `${pendingSettlementCount} đơn chờ xác nhận`
+              : "Đã đối soát đủ"}
           </p>
         </div>
 
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Đơn cần giao &amp; Kho hàng</span>
-            <Clock className="h-4 w-4 text-slate-500" />
+        <div className="vault-card min-w-0 rounded-xl p-2.5 sm:rounded-2xl sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 sm:text-xs">
+            <span className="truncate">Đơn &amp; Kho hàng</span>
+            <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500 sm:h-4 sm:w-4" />
           </div>
           <p
-            className={`mt-2 font-mono text-xl font-bold tabular-nums ${
+            className={`mt-1 font-mono text-base font-bold tabular-nums sm:mt-2 sm:text-xl ${
               pendingManualCount > 0 ? "text-amber-800 dark:text-amber-300" : "text-slate-900"
             }`}
           >
             <AnimatedMetricValue value={pendingManualCount} />{" "}
-            <span className="text-xs font-normal text-slate-500">đơn chờ</span>
+            <span className="text-[11px] font-normal text-slate-500 sm:text-xs">chờ</span>
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            {approvedProductCount}/{catalogSummary.total} SP duyệt ·{" "}
-            {catalogSummary.totalAvailableKeys.toLocaleString("vi-VN")} mục kho
+          <p className="mt-0.5 text-[10px] leading-snug text-slate-500 tabular-nums sm:mt-1 sm:text-[11px]">
+            {approvedProductCount}/{catalogSummary.total} SP ·{" "}
+            {catalogSummary.totalAvailableKeys.toLocaleString("vi-VN")} kho
             {stockAlerts.length > 0 ? (
               <span className={outOfStockCount > 0 ? " text-rose-700" : " text-amber-800"}>
-                {` · ${stockAlerts.length} kho yếu`}
+                {` · ${stockAlerts.length} yếu`}
               </span>
             ) : null}
           </p>

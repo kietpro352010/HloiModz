@@ -3,7 +3,7 @@
 import {
   ChevronDown,
   ChevronUp,
-  Layers,
+  Gamepad2,
   Loader2,
   RotateCcw,
   Search,
@@ -20,6 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
+import type { StoreServiceFilter } from "@/lib/game/presets";
 
 export interface StoreCategoryOption {
   id: string;
@@ -42,16 +43,32 @@ interface StoreFilterBarProps {
   initialSort: string;
   initialInStock: boolean;
   initialMode?: StorePricingMode;
+  initialServiceType?: StoreServiceFilter;
   initialMinPrice?: string;
   initialMaxPrice?: string;
   totalCount?: number;
   children?: ReactNode;
 }
 
-const MODE_OPTIONS: readonly { value: StorePricingMode; label: string }[] = [
-  { value: "all", label: "Tất cả sản phẩm" },
-  { value: "auto", label: "Sản phẩm tự động" },
-  { value: "manual", label: "Sản phẩm thủ công" },
+const SERVICE_TYPE_OPTIONS: readonly {
+  value: StoreServiceFilter;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { value: "all", label: "Tất cả dịch vụ", shortLabel: "Tất cả" },
+  { value: "acc", label: "Bán Acc", shortLabel: "Bán Acc" },
+  { value: "item", label: "Vật phẩm", shortLabel: "Vật phẩm" },
+  { value: "boosting", label: "Cày thuê", shortLabel: "Cày thuê" },
+] as const;
+
+const MODE_OPTIONS: readonly {
+  value: StorePricingMode;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { value: "all", label: "Mọi hình thức", shortLabel: "Tất cả" },
+  { value: "auto", label: "Giao tự động 24/7", shortLabel: "Tự động" },
+  { value: "manual", label: "Xử lý thủ công", shortLabel: "Thủ công" },
 ] as const;
 
 const SORT_LABELS: Record<string, string> = {
@@ -63,9 +80,10 @@ const SORT_LABELS: Record<string, string> = {
 };
 
 const PRICE_PRESETS = [
-  { label: "Dưới 100k", min: "", max: "100000" },
-  { label: "100k – 300k", min: "100000", max: "300000" },
-  { label: "Trên 300k", min: "300000", max: "" },
+  { label: "Dưới 50k", min: "", max: "50000" },
+  { label: "50k – 200k", min: "50000", max: "200000" },
+  { label: "200k – 500k", min: "200000", max: "500000" },
+  { label: "Trên 500k", min: "500000", max: "" },
 ] as const;
 
 function normalizePriceValue(raw: string): string {
@@ -83,6 +101,7 @@ export function StoreFilterBar({
   initialSort,
   initialInStock,
   initialMode = "all",
+  initialServiceType = "all",
   initialMinPrice = "",
   initialMaxPrice = "",
   totalCount,
@@ -104,6 +123,8 @@ export function StoreFilterBar({
   const [sort, setSort] = useState(initialSort);
   const [inStock, setInStock] = useState(initialInStock);
   const [mode, setMode] = useState<StorePricingMode>(initialMode);
+  const [serviceType, setServiceType] =
+    useState<StoreServiceFilter>(initialServiceType);
   const [minPrice, setMinPrice] = useState(initialMinPrice);
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
 
@@ -134,6 +155,7 @@ export function StoreFilterBar({
     sort: string;
     inStock: boolean;
     mode: StorePricingMode;
+    serviceType: StoreServiceFilter;
     minPrice: string;
     maxPrice: string;
   }) => {
@@ -165,6 +187,9 @@ export function StoreFilterBar({
     if (effectiveMode && effectiveMode !== "all") {
       params.set("mode", effectiveMode);
     }
+    if (next.serviceType && next.serviceType !== "all") {
+      params.set("service", next.serviceType);
+    }
     if (effectiveMode !== "free") {
       if (cleanMin) params.set("min_price", cleanMin);
       if (cleanMax) params.set("max_price", cleanMax);
@@ -186,6 +211,7 @@ export function StoreFilterBar({
       sort,
       inStock,
       mode,
+      serviceType,
       minPrice,
       maxPrice,
     });
@@ -199,6 +225,7 @@ export function StoreFilterBar({
     setSort("featured");
     setInStock(false);
     setMode("all");
+    setServiceType("all");
     setMinPrice("");
     setMaxPrice("");
     scrollToFirstProduct();
@@ -212,6 +239,7 @@ export function StoreFilterBar({
     sort,
     inStock,
     mode,
+    serviceType,
     minPrice,
     maxPrice,
   });
@@ -221,10 +249,11 @@ export function StoreFilterBar({
       sort,
       inStock,
       mode,
+      serviceType,
       minPrice,
       maxPrice,
     };
-  }, [category, sort, inStock, mode, minPrice, maxPrice]);
+  }, [category, sort, inStock, mode, serviceType, minPrice, maxPrice]);
 
   const navigateRef = useRef(navigateWithFilters);
   useEffect(() => {
@@ -263,10 +292,10 @@ export function StoreFilterBar({
 
   // Sync external URL filter changes (Back/Forward, breadcrumb, or Reset link) without remounting
   const prevExternalKeyRef = useRef(
-    `${initialCategory}|${initialSort}|${initialInStock}|${initialMode}|${initialMinPrice}|${initialMaxPrice}`
+    `${initialCategory}|${initialSort}|${initialInStock}|${initialMode}|${initialServiceType}|${initialMinPrice}|${initialMaxPrice}`
   );
   useEffect(() => {
-    const nextExternalKey = `${initialCategory}|${initialSort}|${initialInStock}|${initialMode}|${initialMinPrice}|${initialMaxPrice}`;
+    const nextExternalKey = `${initialCategory}|${initialSort}|${initialInStock}|${initialMode}|${initialServiceType}|${initialMinPrice}|${initialMaxPrice}`;
     if (prevExternalKeyRef.current === nextExternalKey) return;
     prevExternalKeyRef.current = nextExternalKey;
     lastCommittedPriceRef.current = `${normalizePriceValue(initialMinPrice)}|${normalizePriceValue(initialMaxPrice)}`;
@@ -275,6 +304,7 @@ export function StoreFilterBar({
       setSort(initialSort);
       setInStock(initialInStock);
       setMode(initialMode);
+      setServiceType(initialServiceType);
       setMinPrice(initialMinPrice);
       setMaxPrice(initialMaxPrice);
     }, 0);
@@ -286,6 +316,7 @@ export function StoreFilterBar({
     initialSort,
     initialInStock,
     initialMode,
+    initialServiceType,
     initialMinPrice,
     initialMaxPrice,
   ]);
@@ -384,6 +415,7 @@ export function StoreFilterBar({
     sort !== "featured" ||
     inStock ||
     mode !== "all" ||
+    serviceType !== "all" ||
     Boolean(cleanMin) ||
     Boolean(cleanMax);
 
@@ -393,6 +425,7 @@ export function StoreFilterBar({
   const activeFilterCount =
     (category ? 1 : 0) +
     (mode !== "all" ? 1 : 0) +
+    (serviceType !== "all" ? 1 : 0) +
     (inStock ? 1 : 0) +
     (cleanMin || cleanMax ? 1 : 0);
 
@@ -419,6 +452,7 @@ export function StoreFilterBar({
         sort,
         inStock,
         mode,
+        serviceType,
         minPrice,
         maxPrice,
       }
@@ -461,14 +495,14 @@ export function StoreFilterBar({
           </button>
         </div>
 
-        {/* Categories vertical list */}
+        {/* Game Categories vertical list */}
         <div className="space-y-2">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-            <Layers
+            <Gamepad2
               className="h-3.5 w-3.5 text-[var(--accent-text)]"
               aria-hidden="true"
             />
-            <span>Danh mục sản phẩm</span>
+            <span>Tựa game</span>
           </p>
           <div className="space-y-1">
             <button
@@ -482,6 +516,7 @@ export function StoreFilterBar({
                   sort,
                   inStock,
                   mode,
+                  serviceType,
                   minPrice,
                   maxPrice,
                 });
@@ -498,7 +533,7 @@ export function StoreFilterBar({
                   className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--accent-solid)] shadow-xs"
                 />
               )}
-              <span className="relative z-10">Tất cả danh mục</span>
+              <span className="relative z-10">Tất cả tựa game</span>
             </button>
             {categories.map((cat) => {
               const isSelected = category === cat.slug;
@@ -515,6 +550,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode,
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -540,14 +576,63 @@ export function StoreFilterBar({
           </div>
         </div>
 
-        {/* Pricing Mode */}
+        {/* Game Service Type */}
         <div className="space-y-2 border-t border-slate-200 pt-4">
           <p className="text-xs font-semibold text-slate-800">
-            Phân loại sản phẩm
+            Loại dịch vụ Game
           </p>
           <div
             role="group"
-            aria-label="Phân loại sản phẩm"
+            aria-label="Loại dịch vụ Game"
+            className="grid grid-cols-2 gap-1.5"
+          >
+            {SERVICE_TYPE_OPTIONS.map((option) => {
+              const isSelected = serviceType === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setServiceType(option.value);
+                    commitDesktopOnly({
+                      q: query,
+                      category,
+                      sort,
+                      inStock,
+                      mode,
+                      serviceType: option.value,
+                      minPrice,
+                      maxPrice,
+                    });
+                  }}
+                  className={`relative flex min-h-10 w-full items-center justify-center overflow-hidden rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                    isSelected
+                      ? "border-transparent text-white"
+                      : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200 hover:text-slate-900"
+                  }`}
+                >
+                  {isSelected && (
+                    <GlidingPillIndicator
+                      layoutId={`${pillPrefix}service-pill`}
+                      className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--accent-solid)] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{option.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Fulfillment Mode */}
+        <div className="space-y-2 border-t border-slate-200 pt-4">
+          <p className="text-xs font-semibold text-slate-800">
+            Hình thức giao hàng
+          </p>
+          <div
+            role="group"
+            aria-label="Hình thức giao hàng"
             className="flex flex-col gap-1.5"
           >
             {MODE_OPTIONS.map((option) => {
@@ -573,6 +658,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode: option.value,
+                      serviceType,
                       minPrice: nextMin,
                       maxPrice: nextMax,
                     });
@@ -626,6 +712,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode: nextMode,
+                      serviceType,
                       minPrice: nextMin,
                       maxPrice: nextMax,
                     });
@@ -716,6 +803,7 @@ export function StoreFilterBar({
                   sort,
                   inStock: nextInStock,
                   mode,
+                  serviceType,
                   minPrice,
                   maxPrice,
                 });
@@ -830,7 +918,7 @@ export function StoreFilterBar({
         ref={filterBarRef}
         aria-label="Thanh lọc danh mục và giá"
         data-testid="store-top-filter-bar"
-        className="vault-card sticky top-16 z-30 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)]/95 p-2.5 shadow-sm backdrop-blur-md transition-shadow sm:p-3.5"
+        className="vault-card sticky top-[52px] z-30 rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)]/95 p-2 shadow-sm backdrop-blur-md transition-shadow sm:top-16 sm:rounded-2xl sm:p-3.5"
       >
         {isPending && (
           <div
@@ -839,15 +927,15 @@ export function StoreFilterBar({
           />
         )}
 
-        <div className="space-y-2 sm:space-y-2.5">
-          {/* Tier 1: Search + Result Count + Sort + Mobile Drawer Trigger */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5">
+        <div className="space-y-1.5 sm:space-y-2.5">
+          {/* Tier 1: Search + Mobile Filter Trigger (1 crisp row on mobile) + Sort on desktop */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2.5">
             <div className="relative min-w-0 flex-1">
               <label htmlFor="store-search-q" className="visually-hidden">
                 Tìm kiếm sản phẩm
               </label>
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 sm:h-4 sm:w-4"
+                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 sm:left-3 sm:h-4 sm:w-4"
                 aria-hidden="true"
               />
               <input
@@ -857,9 +945,9 @@ export function StoreFilterBar({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm sản phẩm, gói dịch vụ..."
-                className={`vault-surface h-9 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] sm:h-10 ${
-                  query.length > 0 ? "pr-9" : "pr-3 sm:pr-9"
+                placeholder="Tìm mã #MS, tên acc, gói cày..."
+                className={`vault-surface h-8.5 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] sm:h-10 ${
+                  query.length > 0 ? "pr-8 sm:pr-9" : "pr-2.5 sm:pr-9"
                 } pl-8 text-xs text-[var(--text-primary)] placeholder:text-slate-500 sm:pl-9 sm:text-sm [&::-webkit-search-cancel-button]:hidden`}
               />
               {query.length > 0 ? (
@@ -875,6 +963,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode,
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -893,7 +982,7 @@ export function StoreFilterBar({
               )}
             </div>
 
-            <div className="flex items-center gap-2 sm:shrink-0">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <label htmlFor="store-filter-sort" className="visually-hidden">
                 Sắp xếp
               </label>
@@ -910,17 +999,18 @@ export function StoreFilterBar({
                     sort: nextSort,
                     inStock,
                     mode,
+                    serviceType,
                     minPrice,
                     maxPrice,
                   });
                 }}
-                className="vault-surface h-9 min-w-0 flex-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 text-[11px] font-medium text-[var(--text-primary)] sm:h-10 sm:flex-none sm:px-3 sm:text-xs"
+                className="vault-surface h-8.5 w-[7.25rem] rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2 text-[11px] font-medium text-[var(--text-primary)] sm:h-10 sm:w-auto sm:px-3 sm:text-xs"
               >
-                <option value="featured">Sắp xếp: Nổi bật</option>
-                <option value="newest">Sắp xếp: Mới nhất</option>
-                <option value="best_selling">Sắp xếp: Bán chạy</option>
-                <option value="price_asc">Giá tăng dần</option>
-                <option value="price_desc">Giá giảm dần</option>
+                <option value="featured">Nổi bật</option>
+                <option value="newest">Mới nhất</option>
+                <option value="best_selling">Bán chạy</option>
+                <option value="price_asc">Giá tăng</option>
+                <option value="price_desc">Giá giảm</option>
               </select>
 
               {typeof totalCount === "number" && (
@@ -936,13 +1026,13 @@ export function StoreFilterBar({
                 type="button"
                 onClick={() => setMobileFiltersOpen((prev) => !prev)}
                 aria-expanded={mobileFiltersOpen}
-                className="vault-surface inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 text-[11px] font-semibold text-slate-800 transition-colors hover:border-[#1447E6] md:hidden"
+                className="vault-surface inline-flex h-8.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2 text-[11px] font-semibold text-slate-800 transition-colors hover:border-[#1447E6] md:hidden"
               >
                 <SlidersHorizontal
                   className="h-3.5 w-3.5 text-[var(--accent-text)]"
                   aria-hidden="true"
                 />
-                <span>Bộ lọc</span>
+                <span>Lọc</span>
                 {activeFilterCount > 0 && (
                   <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 font-mono text-[10px] font-bold text-white tabular-nums">
                     {activeFilterCount}
@@ -963,47 +1053,42 @@ export function StoreFilterBar({
             </div>
           </div>
 
-          {/* Tier 2: Mode Segmented Control (Left) + Desktop Price/Stock Quick Filters (Right) — cleanly separated from Categories */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2 dark:border-[#243047]">
+          {/* Tier 2: Game Service Type Segmented Control (Left) + Desktop Price/Stock Quick Filters (Right) */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-200/80 pt-1.5 dark:border-[#243047] sm:gap-2 sm:pt-2">
             <div
               role="group"
-              aria-label="Phân loại sản phẩm"
-              className="grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-1 md:inline-flex md:w-auto md:items-center"
+              aria-label="Loại dịch vụ Game"
+              data-testid="store-service-filter-group"
+              className="grid w-full grid-cols-4 gap-0.5 rounded-lg border border-slate-200 bg-[var(--bg-primary)] p-0.5 sm:gap-1 sm:rounded-xl sm:p-1 md:inline-flex md:w-auto md:items-center"
             >
-              {MODE_OPTIONS.map((option) => {
-                const isSelected =
-                  mode === option.value ||
-                  (option.value === "manual" && mode === "service");
+              {SERVICE_TYPE_OPTIONS.map((option) => {
+                const isSelected = serviceType === option.value;
                 return (
                   <button
                     key={option.value}
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => {
-                      const nextMin = option.value === "free" ? "" : minPrice;
-                      const nextMax = option.value === "free" ? "" : maxPrice;
-                      setMode(option.value);
-                      if (option.value === "free") {
-                        setMinPrice("");
-                        setMaxPrice("");
-                      }
+                      setServiceType(option.value);
                       navigateWithFilters({
                         q: query,
                         category,
                         sort,
                         inStock,
-                        mode: option.value,
-                        minPrice: nextMin,
-                        maxPrice: nextMax,
+                        mode,
+                        serviceType: option.value,
+                        minPrice,
+                        maxPrice,
                       });
                     }}
-                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold transition-colors sm:px-3 sm:text-xs ${
+                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-[10.5px] font-semibold transition-colors sm:px-3 sm:text-xs ${
                       isSelected
                         ? "bg-[var(--accent-solid)] text-white shadow-xs"
                         : "text-slate-600 hover:bg-[var(--bg-secondary)] hover:text-[var(--accent-primary)]"
                     }`}
                   >
-                    <span className="truncate">{option.label}</span>
+                    <span className="truncate sm:hidden">{option.shortLabel}</span>
+                    <span className="hidden truncate sm:inline">{option.label}</span>
                   </button>
                 );
               })}
@@ -1040,6 +1125,7 @@ export function StoreFilterBar({
                           sort,
                           inStock,
                           mode: nextMode,
+                          serviceType,
                           minPrice: nextMin,
                           maxPrice: nextMax,
                         });
@@ -1074,6 +1160,7 @@ export function StoreFilterBar({
                       sort,
                       inStock: nextInStock,
                       mode,
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -1096,16 +1183,16 @@ export function StoreFilterBar({
             </div>
           </div>
 
-          {/* Tier 3: Dedicated Category Strip (only rendered when shop has categories; never mixed with Mode toggles) */}
+          {/* Tier 3: Dedicated Game Categories Strip */}
           {categories.length > 0 && (
             <div
               role="group"
-              aria-label="Danh mục sản phẩm"
+              aria-label="Tựa game"
               className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-200/70 pt-2 pb-0.5 dark:border-[#243047] md:flex-wrap md:overflow-visible md:pb-0"
             >
               <span className="hidden shrink-0 items-center gap-1 pr-1 text-[11px] font-semibold text-slate-500 sm:inline-flex">
-                <Layers className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
-                <span>Danh mục:</span>
+                <Gamepad2 className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Tựa game:</span>
               </span>
               <button
                 type="button"
@@ -1118,6 +1205,7 @@ export function StoreFilterBar({
                     sort,
                     inStock,
                     mode,
+                    serviceType,
                     minPrice,
                     maxPrice,
                   });
@@ -1128,7 +1216,7 @@ export function StoreFilterBar({
                     : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-blue-300 hover:text-[var(--accent-primary)]"
                 }`}
               >
-                Tất cả danh mục
+                Tất cả game
               </button>
               {categories.map((cat) => {
                 const isSelected = category === cat.slug;
@@ -1145,6 +1233,7 @@ export function StoreFilterBar({
                         sort,
                         inStock,
                         mode,
+                        serviceType,
                         minPrice,
                         maxPrice,
                       });
@@ -1166,6 +1255,37 @@ export function StoreFilterBar({
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2.5">
               <span className="text-[11px] text-slate-500">Đang lọc:</span>
 
+              {serviceType !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setServiceType("all");
+                    navigateWithFilters({
+                      q: query,
+                      category,
+                      sort,
+                      inStock,
+                      mode,
+                      serviceType: "all",
+                      minPrice,
+                      maxPrice,
+                    });
+                  }}
+                  aria-label="Xóa lọc loại dịch vụ"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-700 transition-colors hover:bg-emerald-500/25"
+                >
+                  <span>
+                    Dịch vụ:{" "}
+                    {serviceType === "acc"
+                      ? "Bán Acc"
+                      : serviceType === "item"
+                        ? "Vật phẩm Ingame"
+                        : "Cày thuê"}
+                  </span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
+
               {mode !== "all" && (
                 <button
                   type="button"
@@ -1177,6 +1297,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode: "all",
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -1185,16 +1306,16 @@ export function StoreFilterBar({
                   className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-700 transition-colors hover:bg-emerald-500/25"
                 >
                   <span>
-                    Phân loại:{" "}
+                    Hình thức:{" "}
                     {mode === "auto"
-                      ? "Sản phẩm tự động"
+                      ? "Giao tự động"
                       : mode === "manual" || mode === "service"
-                        ? "Sản phẩm thủ công"
+                        ? "Xử lý thủ công"
                         : mode === "paid"
-                          ? "Sản phẩm trả phí"
+                          ? "Trả phí"
                           : mode === "free"
                             ? "Miễn phí (0 ₫)"
-                            : "Tất cả sản phẩm"}
+                            : "Tất cả"}
                   </span>
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -1212,6 +1333,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode,
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -1235,6 +1357,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode,
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -1242,7 +1365,7 @@ export function StoreFilterBar({
                   aria-label={`Xóa danh mục ${activeCategoryName}`}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/25"
                 >
-                  <span>Danh mục: {activeCategoryName}</span>
+                  <span>Tựa game: {activeCategoryName}</span>
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               )}
@@ -1258,6 +1381,7 @@ export function StoreFilterBar({
                       sort: "featured",
                       inStock,
                       mode,
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -1281,6 +1405,7 @@ export function StoreFilterBar({
                       sort,
                       inStock: false,
                       mode,
+                      serviceType,
                       minPrice,
                       maxPrice,
                     });
@@ -1305,6 +1430,7 @@ export function StoreFilterBar({
                       sort,
                       inStock,
                       mode,
+                      serviceType,
                       minPrice: "",
                       maxPrice: "",
                     });

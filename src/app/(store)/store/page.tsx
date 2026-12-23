@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ClipboardCheck, SearchX, ShieldCheck, Store, Zap } from "lucide-react";
+import { Gift, KeyRound, SearchX, Store, Swords } from "lucide-react";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
@@ -12,6 +12,10 @@ import {
   getFilteredStoreCatalog,
   getPublicCategories,
 } from "@/lib/catalog/store-catalog";
+import {
+  normalizeStoreServiceFilter,
+  type StoreServiceFilter,
+} from "@/lib/game/presets";
 import {
   buildAbsoluteUrlForBase,
   buildPublicSubpageMetadata,
@@ -89,6 +93,9 @@ export async function generateMetadata({
   const rawSort = readSingleParam(params, "sort");
   const inStockParam = readSingleParam(params, "in_stock");
   const rawMode = readSingleParam(params, "mode");
+  const serviceType = normalizeStoreServiceFilter(
+    readSingleParam(params, "service")
+  );
   const minPrice = readSingleParam(params, "min_price");
   const maxPrice = readSingleParam(params, "max_price");
   const pageRaw = readSingleParam(params, "page");
@@ -100,6 +107,7 @@ export async function generateMetadata({
       inStockParam === "1" ||
       inStockParam === "true" ||
       (rawMode && rawMode !== "all") ||
+      serviceType !== "all" ||
       minPrice ||
       maxPrice ||
       (Number.isFinite(pageNum) && pageNum > 1)
@@ -126,7 +134,7 @@ export async function generateMetadata({
     const catTitle = `${matchedCategory.name} — ${settings.storefront_content.store_title}`;
     const catDescription =
       matchedCategory.description?.trim() ||
-      `Danh mục ${matchedCategory.name} chính hãng, giao sản phẩm tự động 24/7 và xử lý thủ công uy tín tại ${settings.store_name}.`;
+      `Các sản phẩm ${matchedCategory.name} giao tự động và xử lý thủ công tại ${settings.store_name}.`;
     const canonicalCatPath = `/store?category=${encodeURIComponent(matchedCategory.slug)}`;
 
     return buildPublicSubpageMetadata({
@@ -195,6 +203,9 @@ async function StoreCatalogContent({
     rawMode === "service"
       ? rawMode
       : "all";
+  const serviceType: StoreServiceFilter = normalizeStoreServiceFilter(
+    readSingleParam(params, "service")
+  );
   const minPrice = parsePriceParam(readSingleParam(params, "min_price"));
   const maxPrice = parsePriceParam(readSingleParam(params, "max_price"));
   const minPriceStr = minPrice !== null ? String(minPrice) : "";
@@ -208,6 +219,7 @@ async function StoreCatalogContent({
       sort,
       inStockOnly,
       mode,
+      serviceType,
       minPrice,
       maxPrice,
       pageParam,
@@ -224,10 +236,19 @@ async function StoreCatalogContent({
   const activeCategoryName = categorySlug
     ? result.categories.find((c) => c.slug === categorySlug)?.name ?? null
     : null;
+  const activeServiceLabel =
+    serviceType === "acc"
+      ? "Bán Acc Game"
+      : serviceType === "item"
+        ? "Vật phẩm Ingame"
+        : serviceType === "boosting"
+          ? "Cày thuê Game"
+          : null;
   const hasActiveFilters = Boolean(
     q ||
       categorySlug ||
       mode !== "all" ||
+      serviceType !== "all" ||
       minPrice !== null ||
       maxPrice !== null ||
       inStockOnly
@@ -237,12 +258,26 @@ async function StoreCatalogContent({
     <BreadcrumbNav
       items={[
         { label: "Trang chủ", href: "/" },
-        ...(activeCategoryName
+        ...(activeCategoryName && activeServiceLabel
           ? [
               { label: "Cửa hàng", href: "/store" },
-              { label: activeCategoryName },
+              {
+                label: activeCategoryName,
+                href: `/store?category=${encodeURIComponent(categorySlug)}`,
+              },
+              { label: activeServiceLabel },
             ]
-          : [{ label: "Cửa hàng" }]),
+          : activeCategoryName
+            ? [
+                { label: "Cửa hàng", href: "/store" },
+                { label: activeCategoryName },
+              ]
+            : activeServiceLabel
+              ? [
+                  { label: "Cửa hàng", href: "/store" },
+                  { label: activeServiceLabel },
+                ]
+              : [{ label: "Cửa hàng" }]),
       ]}
       baseUrl={baseUrl}
       includeJsonLd
@@ -250,23 +285,29 @@ async function StoreCatalogContent({
   );
 
   const modeHelperText =
-    mode === "auto"
-      ? "Hàng giao tự động 24/7: thanh toán bằng Ví và nhận ngay trong mục Hóa đơn (< 1 giây)."
-      : mode === "manual" || mode === "service"
-        ? "Hàng xử lý thủ công: điền thông tin theo yêu cầu, Shop / Đối tác kiểm tra và bàn giao trực tiếp."
-        : storeSubtitle ||
-          "Tất cả sản phẩm đều có nhãn Tự động (< 1 giây) hoặc Thủ công rõ ràng trên từng thẻ.";
+    serviceType === "acc"
+      ? "Acc tự chọn theo mã #MS ảnh thật & Acc Random giao TK | MK tự động 24/7."
+      : serviceType === "item"
+        ? "Gift vật phẩm / Gamepass chỉ cần Username hoặc UID — tuyệt đối không cần mật khẩu."
+        : serviceType === "boosting"
+          ? "Gói cày thuê bảo mật thông tin, theo dõi tiến độ trực tiếp và nhận ảnh chụp bàn giao."
+          : mode === "auto"
+            ? "Hàng giao tự động 24/7: thanh toán bằng ví và nhận ngay trong mục Đơn hàng."
+            : mode === "manual" || mode === "service"
+              ? "Hàng xử lý thủ công: điền thông tin cần thiết khi đặt, shop sẽ kiểm tra và gửi kết quả vào đơn."
+              : storeSubtitle ||
+                "Chọn nhanh theo tựa game, Bán Acc / Vật phẩm / Cày thuê, tìm theo mã #MS và khoảng giá.";
 
   const headerBlock = (
-    <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-3.5 py-3.5 sm:px-6 sm:py-5">
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 sm:h-11 sm:w-11">
+    <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-3 py-2.5 sm:rounded-2xl sm:px-6 sm:py-5">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 sm:h-11 sm:w-11 sm:rounded-xl">
             <Store className="h-4 w-4 text-[var(--accent-text)] sm:h-5 sm:w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+              <h1 className="text-base font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
                 {storeTitle}
               </h1>
               {result.configured && !result.errorMessage && (
@@ -279,8 +320,13 @@ async function StoreCatalogContent({
                   {activeCategoryName}
                 </span>
               )}
+              {activeServiceLabel && (
+                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 sm:px-2.5 sm:text-[11px]">
+                  {activeServiceLabel}
+                </span>
+              )}
             </div>
-            <p className="text-[11px] leading-relaxed text-slate-500 sm:text-xs">
+            <p className="hidden text-xs leading-relaxed text-slate-500 sm:block">
               {modeHelperText}
             </p>
           </div>
@@ -291,16 +337,16 @@ async function StoreCatalogContent({
           className="hidden flex-wrap items-center gap-2 text-[11px] font-semibold sm:flex"
         >
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700">
-            <Zap className="h-3 w-3" aria-hidden="true" />
-            <span>Giao tự động (&lt; 1s)</span>
+            <KeyRound className="h-3 w-3" aria-hidden="true" />
+            <span>Bán Acc 24/7</span>
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[var(--accent-primary)]">
-            <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
-            <span>Xử lý thủ công</span>
+            <Gift className="h-3 w-3" aria-hidden="true" />
+            <span>Vật phẩm</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-700">
-            <ShieldCheck className="h-3 w-3 text-emerald-600" aria-hidden="true" />
-            <span>Bảo hành 1-đổi-1</span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700">
+            <Swords className="h-3 w-3" aria-hidden="true" />
+            <span>Cày thuê</span>
           </span>
         </div>
       </div>
@@ -404,15 +450,16 @@ async function StoreCatalogContent({
         initialSort={sort}
         initialInStock={inStockOnly}
         initialMode={mode}
+        initialServiceType={serviceType}
         initialMinPrice={minPriceStr}
         initialMaxPrice={maxPriceStr}
         totalCount={0}
       >
           <EmptyState
             icon={Store}
-            title="Danh mục sản phẩm đang được cập nhật mở bán"
-            description="Các sản phẩm và gói dịch vụ mới đang được đồng bộ lên cửa hàng. Liên hệ Hỗ trợ nếu bạn cần tư vấn đặt gói riêng."
-            actionLabel="Liên hệ Hỗ trợ"
+            title="Chưa có sản phẩm nào"
+            description="Shop đang cập nhật thêm hàng mới. Bạn quay lại sau hoặc nhắn hỗ trợ nếu cần hỏi thêm nhé."
+            actionLabel="Nhắn hỗ trợ"
             actionHref="/support"
             secondaryActionLabel="Về trang chủ"
             secondaryActionHref="/"
@@ -434,6 +481,7 @@ async function StoreCatalogContent({
           initialSort={sort}
           initialInStock={inStockOnly}
           initialMode={mode}
+          initialServiceType={serviceType}
           initialMinPrice={minPriceStr}
           initialMaxPrice={maxPriceStr}
         >
@@ -455,6 +503,7 @@ async function StoreCatalogContent({
           initialSort={sort}
           initialInStock={inStockOnly}
           initialMode={mode}
+          initialServiceType={serviceType}
           initialMinPrice={minPriceStr}
           initialMaxPrice={maxPriceStr}
           totalCount={0}
@@ -488,6 +537,7 @@ async function StoreCatalogContent({
         initialSort={sort}
         initialInStock={inStockOnly}
         initialMode={mode}
+        initialServiceType={serviceType}
         initialMinPrice={minPriceStr}
         initialMaxPrice={maxPriceStr}
         totalCount={result.totalCount}
@@ -497,7 +547,7 @@ async function StoreCatalogContent({
             <EmptyState
               icon={SearchX}
               title="Không có sản phẩm phù hợp"
-              description="Thử thay đổi từ khóa tìm kiếm, khoảng giá hoặc xóa bộ lọc đang chọn để xem thêm."
+              description="Thử thay đổi từ khóa, mã #MS, loại dịch vụ hoặc xóa bộ lọc đang chọn để xem thêm."
               actionLabel="Xóa tất cả bộ lọc"
               actionHref="/store"
             />
@@ -531,6 +581,7 @@ async function StoreCatalogContent({
               sort: sort !== "featured" ? sort : undefined,
               in_stock: inStockOnly ? "1" : undefined,
               mode: mode !== "all" ? mode : undefined,
+              service: serviceType !== "all" ? serviceType : undefined,
               min_price: minPriceStr || undefined,
               max_price: maxPriceStr || undefined,
             }}
@@ -551,7 +602,7 @@ export default async function StoreCatalogPage({
   const { store_title, store_subtitle } = settings.storefront_content;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-7xl space-y-2.5 px-2.5 py-3 sm:space-y-6 sm:px-6 sm:py-8">
       <Suspense
         fallback={
           <>

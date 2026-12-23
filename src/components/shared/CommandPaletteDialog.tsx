@@ -1166,9 +1166,16 @@ export default function CommandPaletteDialog({
                                 />
                               </span>
                               <div className="min-w-0">
-                                <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                                  {highlightedName}
-                                </p>
+                                <div className="flex items-center gap-1.5">
+                                  {item.account_code && (
+                                    <span className="shrink-0 rounded bg-[#0F172A] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white dark:bg-[#1E293B]">
+                                      #MS:{item.account_code}
+                                    </span>
+                                  )}
+                                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                                    {highlightedName}
+                                  </p>
+                                </div>
                                 <p className="truncate text-[11px] text-slate-500">
                                   {item.operational_status === "maintenance"
                                     ? "Đang bảo trì"

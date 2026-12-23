@@ -7,6 +7,7 @@ import { finalizeCheckoutSideEffects } from "@/lib/orders/post-checkout";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
+  GameServiceType,
   Json,
   ProductMode,
   PublicHintCoupon,
@@ -19,8 +20,13 @@ import {
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 import {
+  extractAccountCode,
+  extractExplicitGameServiceType,
+} from "@/lib/game/presets";
+import {
   getRemainingStockLimit,
   isFixedAutoProduct,
+  parseProductSpecs,
 } from "@/lib/utils/product-media";
 import {
   classifySingleDeliveredItem,
@@ -636,6 +642,9 @@ export interface SyncCartProductSnapshot {
   availableKeys: number;
   autoDeliveryKind?: "key_pool" | "fixed";
   hasFiniteStock?: boolean;
+  gameServiceType?: GameServiceType | null;
+  accountCode?: string | null;
+  servicePrerequisite?: string | null;
   isAvailable: boolean;
   unavailableReason: string | null;
 }
@@ -821,6 +830,10 @@ export async function syncCartProductsAction(
       availableKeys,
       autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
       hasFiniteStock: finiteStock !== null,
+      gameServiceType: extractExplicitGameServiceType(row),
+      accountCode: extractAccountCode(row),
+      servicePrerequisite:
+        parseProductSpecs(row.product_specs).service_prerequisite ?? null,
       isAvailable,
       unavailableReason,
     });

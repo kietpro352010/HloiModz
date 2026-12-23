@@ -10,11 +10,12 @@ export async function GET(): Promise<Response> {
   const hoursStart = settings.support.working_hours_start || "08:00";
   const hoursEnd = settings.support.working_hours_end || "23:00";
   const badge =
-    settings.hero.badge || `Giao Sản Phẩm Tự Động 24/7 · Hỗ Trợ ${hoursStart}–${hoursEnd}`;
+    settings.hero.badge ||
+    `Acc tự động 24/7 · Cày thuê & Vật phẩm ${hoursStart}–${hoursEnd}`;
   const title = settings.store_name || "KetStore";
   const subtitle =
     settings.store_tagline ||
-    "Nền tảng Sản Phẩm Số Tự Động 24/7 & Xử Lý Thủ Công Chuyên Nghiệp";
+    "Shop Acc Game, Vật Phẩm Ingame & Cày Thuê — Roblox, Blox Fruits, Free Fire, Liên Quân";
 
   return new ImageResponse(
     (
@@ -133,7 +134,7 @@ export async function GET(): Promise<Response> {
                 fontSize: "18px",
               }}
             >
-              Giao hàng tự động 24/7
+              Bán Acc Tự Động 24/7
             </div>
             <div
               style={{
@@ -146,7 +147,7 @@ export async function GET(): Promise<Response> {
                 fontSize: "18px",
               }}
             >
-              {`Trực hỗ trợ ${hoursStart}–${hoursEnd}`}
+              Vật Phẩm &amp; Cày Thuê
             </div>
             <div
               style={{
@@ -159,7 +160,7 @@ export async function GET(): Promise<Response> {
                 fontSize: "18px",
               }}
             >
-              Bảo hành hoàn ví 100%
+              {`Hỗ trợ ${hoursStart}–${hoursEnd}`}
             </div>
           </div>
 

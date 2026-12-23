@@ -1,8 +1,13 @@
 import type {
+  GameServiceType,
   ProductCustomSpecItem,
   ProductPublic,
   ProductSpecsConfig,
 } from "@/lib/supabase/types";
+import {
+  isGameServiceType,
+  normalizeAccountCode,
+} from "@/lib/game/presets";
 import { normalizeSupabaseUrl } from "@/lib/supabase/url";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
@@ -243,10 +248,28 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
     }
   }
 
+  const rawGameServiceType = obj.game_service_type;
+  const gameServiceType: GameServiceType | null = isGameServiceType(
+    rawGameServiceType
+  )
+    ? rawGameServiceType
+    : null;
+  const rawAccountCode =
+    typeof obj.account_code === "string"
+      ? normalizeAccountCode(obj.account_code)
+      : "";
+  const rawServicePrerequisite = readStr("service_prerequisite", 240);
+
   return {
     auto_delivery_kind: obj.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
     stock_limit: stockLimit,
     preview_video_url: previewVideoUrl,
+    hwid_lock: typeof obj.hwid_lock === "boolean" ? obj.hwid_lock : undefined,
+    require_hwid:
+      typeof obj.require_hwid === "boolean" ? obj.require_hwid : undefined,
+    game_service_type: gameServiceType,
+    account_code: rawAccountCode || null,
+    service_prerequisite: rawServicePrerequisite || null,
     custom_specs: customSpecs,
     key_type: readStr("key_type", 120),
     duration_label: readStr("duration_label", 120),
@@ -256,6 +279,18 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
     delivery_time: readStr("delivery_time", 160),
     warranty_terms: readStr("warranty_terms", 240),
   };
+}
+
+/**
+ * Returns up to `limit` explicitly configured spec items for compact card badges.
+ * Never fabricates fallback rows when admin left specs empty.
+ */
+export function getProductCardHighlightSpecs(
+  product: { product_specs?: unknown },
+  limit = 4
+): ProductCustomSpecItem[] {
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 4;
+  return resolveConfiguredProductSpecs(product).slice(0, safeLimit);
 }
 
 /**

@@ -3,12 +3,21 @@ import { cache } from "react";
 import { tryCreatePublicAnonClient } from "@/lib/supabase/public";
 import type {
   Category,
+  GameServiceType,
   OperationalStatus,
   ProductPublic,
   PublicHintCoupon,
   PublicTopUserRow,
   RecentAnonymizedSale,
 } from "@/lib/supabase/types";
+import {
+  extractAccountCode,
+  extractExplicitGameServiceType,
+  normalizeStoreServiceFilter,
+  resolveEffectiveGameServiceType,
+  stripAccountCodePrefix,
+  type StoreServiceFilter,
+} from "@/lib/game/presets";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
   getRemainingStockLimit,
@@ -184,10 +193,17 @@ export interface HomeCatalogSnapshot {
   configured: boolean;
   error: string | null;
   categories: Category[];
+  categoryCounts: Record<string, number>;
+  serviceTypeCounts: {
+    acc: number;
+    item: number;
+    boosting: number;
+  };
   featuredProducts: ProductPublic[];
   newestProducts: ProductPublic[];
   trendingProducts: ProductPublic[];
   topUsers: PublicTopUserRow[];
+  recentSales: RecentAnonymizedSale[];
   freeProducts: ProductPublic[];
   recentReviews: HomeRecentReview[];
   totalProductsCount: number;
@@ -208,6 +224,7 @@ export interface StoreCatalogFilterInput {
   sort: string;
   inStockOnly: boolean;
   mode?: StorePricingFilterMode;
+  serviceType?: StoreServiceFilter;
   minPrice: number | null;
   maxPrice: number | null;
   pageParam: string;
@@ -288,6 +305,8 @@ export interface QuickSearchProductItem {
   in_stock?: boolean;
   is_fixed_auto?: boolean;
   badge_text: string | null;
+  account_code?: string | null;
+  game_service_type?: GameServiceType | null;
   flash_sale_price?: number | null;
   flash_sale_ends_at?: string | null;
   allow_preorder?: boolean;
@@ -389,7 +408,8 @@ async function getPublicCategoriesCached(): Promise<Category[]> {
       .from("categories")
       .select("*")
       .eq("is_visible", true)
-      .order("sort_order", { ascending: true });
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
 
     if (error || !Array.isArray(data)) {
       return [];
@@ -409,7 +429,7 @@ export async function getPublicCategories(): Promise<Category[]> {
 
 export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
   "use cache";
-  cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG);
+  cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG, CATALOG_RECENT_SALES_TAG);
   cacheLife("minutes");
 
   const snapshotAtMs = Date.now();
@@ -419,10 +439,13 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       configured: false,
       error: null,
       categories: [],
+      categoryCounts: {},
+      serviceTypeCounts: { acc: 0, item: 0, boosting: 0 },
       featuredProducts: [],
       newestProducts: [],
       trendingProducts: [],
       topUsers: [],
+      recentSales: [],
       freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,
@@ -524,12 +547,15 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       initialProductSets,
       reviewsRes,
       topUsersRes,
+      recentSalesRes,
+      hubCountsRpcRes,
     ] = await Promise.all([
       supabase
         .from("categories")
         .select("*")
         .eq("is_visible", true)
-        .order("sort_order", { ascending: true }),
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
       fetchProductSets(false),
       supabase
         .from("reviews")
@@ -545,6 +571,28 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           return await supabase.rpc("get_public_top_users", { p_limit: 6 });
         } catch {
           return { data: [] as PublicTopUserRow[], error: null };
+        }
+      })(),
+      (async () => {
+        try {
+          if (typeof supabase.rpc !== "function") {
+            return { data: [] as RecentAnonymizedSale[], error: null };
+          }
+          return await supabase.rpc("get_recent_anonymized_sales", {
+            p_limit: 6,
+          });
+        } catch {
+          return { data: [] as RecentAnonymizedSale[], error: null };
+        }
+      })(),
+      (async () => {
+        try {
+          if (typeof supabase.rpc !== "function") {
+            return { data: null, error: new Error("rpc_unavailable") };
+          }
+          return await supabase.rpc("get_store_hub_counts");
+        } catch (err) {
+          return { data: null, error: err };
         }
       })(),
     ]);
@@ -567,10 +615,13 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         configured: true,
         error: "Không thể tải danh sách sản phẩm nổi bật từ cơ sở dữ liệu.",
         categories: [],
+        categoryCounts: {},
+        serviceTypeCounts: { acc: 0, item: 0, boosting: 0 },
         featuredProducts: [],
         newestProducts: [],
         trendingProducts: [],
         topUsers: [],
+        recentSales: [],
         freeProducts: [],
         recentReviews: [],
         totalProductsCount: 0,
@@ -667,26 +718,134 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       !topUsersRes?.error && Array.isArray(topUsersRes?.data)
         ? (topUsersRes.data as PublicTopUserRow[])
         : [];
+    const recentSales =
+      !recentSalesRes?.error && Array.isArray(recentSalesRes?.data)
+        ? (recentSalesRes.data as RecentAnonymizedSale[])
+        : [];
+
+    let categoryCounts: Record<string, number> = {};
+    let serviceTypeCounts = { acc: 0, item: 0, boosting: 0 };
+    let rpcTotalProductsCount: number | null = null;
+
+    const parsedRpcHub =
+      !hubCountsRpcRes?.error &&
+      hubCountsRpcRes?.data &&
+      typeof hubCountsRpcRes.data === "object" &&
+      !Array.isArray(hubCountsRpcRes.data)
+        ? (hubCountsRpcRes.data as {
+            total_products?: unknown;
+            category_counts?: unknown;
+            service_type_counts?: unknown;
+          })
+        : null;
+
+    if (
+      parsedRpcHub &&
+      typeof parsedRpcHub.total_products === "number" &&
+      parsedRpcHub.category_counts &&
+      typeof parsedRpcHub.category_counts === "object" &&
+      !Array.isArray(parsedRpcHub.category_counts) &&
+      parsedRpcHub.service_type_counts &&
+      typeof parsedRpcHub.service_type_counts === "object" &&
+      !Array.isArray(parsedRpcHub.service_type_counts)
+    ) {
+      rpcTotalProductsCount = Math.max(0, Math.floor(parsedRpcHub.total_products));
+      const rawCatCounts = parsedRpcHub.category_counts as Record<string, unknown>;
+      for (const [k, v] of Object.entries(rawCatCounts)) {
+        const n = Number(v);
+        if (Number.isFinite(n) && n > 0) {
+          categoryCounts[k] = Math.floor(n);
+        }
+      }
+      const rawSvcCounts = parsedRpcHub.service_type_counts as Record<string, unknown>;
+      serviceTypeCounts = {
+        acc: Math.max(0, Math.floor(Number(rawSvcCounts.acc ?? 0) || 0)),
+        item: Math.max(0, Math.floor(Number(rawSvcCounts.item ?? 0) || 0)),
+        boosting: Math.max(0, Math.floor(Number(rawSvcCounts.boosting ?? 0) || 0)),
+      };
+    } else {
+      // Zero-downtime fallback before migration 0036 is applied on a database
+      let fallbackHubRows: Array<{
+        category_id: string | null;
+        product_mode?: string | null;
+        product_specs?: unknown;
+        is_demo?: boolean | null;
+      }> | null = null;
+      try {
+        const fallbackRes = await supabase
+          .from("products_public")
+          .select("category_id, product_mode, product_specs, is_demo")
+          .eq("is_visible", true)
+          .eq("hide_from_store_grid", false)
+          .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+          .limit(500);
+        if (!fallbackRes.error && Array.isArray(fallbackRes.data)) {
+          fallbackHubRows = fallbackRes.data as Array<{
+            category_id: string | null;
+            product_mode?: string | null;
+            product_specs?: unknown;
+            is_demo?: boolean | null;
+          }>;
+        }
+      } catch {
+        fallbackHubRows = null;
+      }
+
+      const rawHubRows =
+        fallbackHubRows ??
+        Array.from(
+          new Map(
+            [...featuredProducts, ...newestProducts, ...trendingProducts].map(
+              (p) => [p.id, p]
+            )
+          ).values()
+        );
+      const effectiveHubRows = hasLiveHomeProduct
+        ? rawHubRows.filter((row) => !row.is_demo)
+        : rawHubRows;
+      categoryCounts = {};
+      serviceTypeCounts = { acc: 0, item: 0, boosting: 0 };
+      for (const row of effectiveHubRows) {
+        if (row.category_id) {
+          categoryCounts[row.category_id] =
+            (categoryCounts[row.category_id] ?? 0) + 1;
+        }
+        const svcType = resolveEffectiveGameServiceType(row);
+        if (svcType === "account" || svcType === "account_random") {
+          serviceTypeCounts.acc += 1;
+        } else if (svcType === "item") {
+          serviceTypeCounts.item += 1;
+        } else if (svcType === "boosting") {
+          serviceTypeCounts.boosting += 1;
+        }
+      }
+    }
+
     const rawTotalCount = countRes.count ?? featuredProducts.length;
     const totalProductsCount =
-      hasLiveHomeProduct &&
-      !nonDemoCountRes?.error &&
-      typeof nonDemoCountRes?.count === "number"
-        ? nonDemoCountRes.count
+      rpcTotalProductsCount !== null
+        ? rpcTotalProductsCount
         : hasLiveHomeProduct &&
-            countRes.count !== null &&
-            demoDroppedInFeatured > 0
-          ? Math.max(featuredProducts.length, rawTotalCount - demoDroppedInFeatured)
-          : rawTotalCount;
+            !nonDemoCountRes?.error &&
+            typeof nonDemoCountRes?.count === "number"
+          ? nonDemoCountRes.count
+          : hasLiveHomeProduct &&
+              countRes.count !== null &&
+              demoDroppedInFeatured > 0
+            ? Math.max(featuredProducts.length, rawTotalCount - demoDroppedInFeatured)
+            : rawTotalCount;
 
     return {
       configured: true,
       error: null,
       categories: categoriesRes.data ?? [],
+      categoryCounts,
+      serviceTypeCounts,
       featuredProducts,
       newestProducts,
       trendingProducts,
       topUsers,
+      recentSales,
       freeProducts,
       recentReviews,
       totalProductsCount,
@@ -697,10 +856,13 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       configured: true,
       error: "Kết nối tới máy chủ dữ liệu thất bại.",
       categories: [],
+      categoryCounts: {},
+      serviceTypeCounts: { acc: 0, item: 0, boosting: 0 },
       featuredProducts: [],
       newestProducts: [],
       trendingProducts: [],
       topUsers: [],
+      recentSales: [],
       freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,
@@ -736,6 +898,9 @@ function normalizeStoreCatalogFilterInput(
     filters.mode === "free"
       ? filters.mode
       : "all";
+  const serviceType: StoreServiceFilter = normalizeStoreServiceFilter(
+    filters.serviceType
+  );
 
   let minPrice =
     typeof filters.minPrice === "number" &&
@@ -766,6 +931,7 @@ function normalizeStoreCatalogFilterInput(
     sort,
     inStockOnly,
     mode,
+    serviceType,
     minPrice,
     maxPrice,
     pageParam,
@@ -819,7 +985,8 @@ async function queryFilteredStoreCatalog(
       .from("categories")
       .select("*")
       .eq("is_visible", true)
-      .order("sort_order", { ascending: true });
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
     const excludeDemo = await hasLiveCommercialCatalog(supabase);
 
     const parsedPageNum = Number.parseInt(filters.pageParam || "1", 10);
@@ -901,6 +1068,31 @@ async function queryFilteredStoreCatalog(
       } else {
         query = query.in("product_mode", [...COMMERCIAL_PRODUCT_MODES]);
       }
+
+      if (filters.serviceType && filters.serviceType !== "all") {
+        if (useLegacySchema) {
+          if (filters.serviceType === "acc") {
+            query = query.eq("product_mode", "paid_auto");
+          } else if (filters.serviceType === "item") {
+            query = query.eq("product_mode", "paid_manual");
+          } else if (filters.serviceType === "boosting") {
+            query = query.eq("product_mode", "service");
+          }
+        } else if (filters.serviceType === "acc") {
+          query = query.or(
+            "product_specs->>game_service_type.eq.account,product_specs->>game_service_type.eq.account_random,and(product_specs->>game_service_type.is.null,product_mode.eq.paid_auto)"
+          );
+        } else if (filters.serviceType === "item") {
+          query = query.or(
+            "product_specs->>game_service_type.eq.item,and(product_specs->>game_service_type.is.null,product_mode.eq.paid_manual)"
+          );
+        } else if (filters.serviceType === "boosting") {
+          query = query.or(
+            "product_specs->>game_service_type.eq.boosting,and(product_specs->>game_service_type.is.null,product_mode.eq.service)"
+          );
+        }
+      }
+
       if (effectiveMinPrice !== null) {
         query = query.gte(priceCol, effectiveMinPrice);
       }
@@ -908,7 +1100,9 @@ async function queryFilteredStoreCatalog(
         query = query.lte(priceCol, effectiveMaxPrice);
       }
 
-      const searchOrFilter = buildStoreSearchOrFilter(filters.q);
+      const searchOrFilter = buildStoreSearchOrFilter(filters.q, {
+        includeAccountCode: !useLegacySchema,
+      });
       if (searchOrFilter) {
         query = query.or(searchOrFilter);
       }
@@ -1498,7 +1692,8 @@ export async function getStoreStatusSnapshot(): Promise<StoreStatusSnapshot> {
         .from("categories")
         .select("*")
         .eq("is_visible", true)
-        .order("sort_order", { ascending: true }),
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
       supabase
         .from("products_public")
         .select(PRODUCT_CARD_SELECT)
@@ -1593,7 +1788,9 @@ export async function searchQuickProducts(
   if (normalizedQuery.length < 2) {
     return [];
   }
-  const orFilter = buildStoreSearchOrFilter(normalizedQuery);
+  const orFilter = buildStoreSearchOrFilter(normalizedQuery, {
+    includeAccountCode: true,
+  });
   if (!orFilter) {
     return [];
   }
@@ -1620,8 +1817,11 @@ async function queryQuickProducts(
     return [];
   }
 
-  const orFilter = buildStoreSearchOrFilter(trimmed);
-  if (!orFilter) {
+  const orFilter = buildStoreSearchOrFilter(trimmed, {
+    includeAccountCode: true,
+  });
+  const legacyOrFilter = buildStoreSearchOrFilter(trimmed);
+  if (!orFilter || !legacyOrFilter) {
     return [];
   }
 
@@ -1665,7 +1865,7 @@ async function queryQuickProducts(
           "free_link",
           "free_direct",
         ])
-        .or(orFilter)
+        .or(legacyOrFilter)
         .order("is_demo", { ascending: true })
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })
@@ -1678,7 +1878,19 @@ async function queryQuickProducts(
         excludeDemo
           ? legacyRes.data.filter((item) => !item.is_demo)
           : filterDemoProductsWhenLiveExists(legacyRes.data)
-      ).slice(0, 6);
+      )
+        .slice(0, 6)
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          slug: row.slug,
+          price: row.price,
+          product_mode: row.product_mode,
+          is_on_sale: row.is_on_sale,
+          available_keys: row.available_keys,
+          in_stock: row.in_stock,
+          badge_text: row.badge_text,
+        }));
     }
 
     if (error || !data) {
@@ -1686,17 +1898,25 @@ async function queryQuickProducts(
     }
 
     const queryLower = trimmed.toLowerCase();
+    const accountQueryLower = stripAccountCodePrefix(trimmed).toLowerCase();
     const scoreProductMatch = (item: {
       name?: string | null;
       slug?: string | null;
+      product_specs?: unknown;
     }): number => {
+      const codeLower = (extractAccountCode(item) ?? "").toLowerCase();
+      if (codeLower && accountQueryLower) {
+        if (codeLower === accountQueryLower) return -2;
+        if (codeLower.startsWith(accountQueryLower)) return -1;
+        if (codeLower.includes(accountQueryLower)) return 0;
+      }
       const nameLower = (item.name ?? "").toLowerCase();
       const slugLower = (item.slug ?? "").toLowerCase();
-      if (nameLower === queryLower) return 0;
-      if (nameLower.startsWith(queryLower)) return 1;
-      if (nameLower.includes(queryLower)) return 2;
-      if (slugLower.includes(queryLower)) return 3;
-      return 4;
+      if (nameLower === queryLower) return 1;
+      if (nameLower.startsWith(queryLower)) return 2;
+      if (nameLower.includes(queryLower)) return 3;
+      if (slugLower.includes(queryLower)) return 4;
+      return 5;
     };
 
     const filteredQuickData = (
@@ -1728,10 +1948,22 @@ async function queryQuickProducts(
             finite > 0
           : (rec.in_stock ?? (isFixed ? rec.is_on_sale : availableKeys > 0));
       return {
-        ...rec,
+        id: rec.id,
+        name: rec.name,
+        slug: rec.slug,
+        price: rec.price,
+        product_mode: rec.product_mode,
+        operational_status: rec.operational_status,
+        is_on_sale: rec.is_on_sale,
         available_keys: availableKeys,
         in_stock: inStock,
         is_fixed_auto: isFixed,
+        badge_text: rec.badge_text,
+        account_code: extractAccountCode(rec),
+        game_service_type: extractExplicitGameServiceType(rec),
+        flash_sale_price: rec.flash_sale_price ?? null,
+        flash_sale_ends_at: rec.flash_sale_ends_at ?? null,
+        allow_preorder: Boolean(rec.allow_preorder),
       };
     });
   } catch {

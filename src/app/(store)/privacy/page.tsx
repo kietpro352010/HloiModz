@@ -31,7 +31,7 @@ export default async function PrivacyPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-4xl space-y-3.5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-10">
       <BreadcrumbNav
         items={[
           { label: "Trang chủ", href: "/" },
@@ -41,21 +41,21 @@ export default async function PrivacyPage() {
         includeJsonLd
       />
 
-      <div className="flex items-center gap-3 border-b border-slate-200 pb-6">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
-          <LockKeyhole className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+      <div className="flex items-center gap-2.5 border-b border-slate-200 pb-3.5 sm:gap-3 sm:pb-6">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 sm:h-11 sm:w-11 sm:rounded-2xl">
+          <LockKeyhole className="h-4 w-4 text-[var(--accent-text)] sm:h-5 sm:w-5" aria-hidden="true" />
         </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
             Chính sách bảo mật
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-[11px] text-slate-500 sm:text-xs">
             Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
           </p>
         </div>
       </div>
 
-      <article className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 sm:p-8">
+      <article className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-3.5 sm:p-8">
         <MarkdownContent content={settings.policies.privacy_md} />
 
         <div className="mt-6 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/80 p-4 text-xs leading-relaxed text-slate-600">

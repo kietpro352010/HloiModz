@@ -152,8 +152,8 @@ export function TicketThreadClient({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-2.5 sm:space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <Link
           href="/tickets"
           className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
@@ -227,7 +227,7 @@ export function TicketThreadClient({
       {/* Unified Messenger-Style Support Chat Container */}
       <section className="vault-card overflow-hidden rounded-2xl bg-[var(--bg-secondary)]">
         {/* Compact Chat Header */}
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[var(--bg-secondary)] px-4 py-3 sm:px-5">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[var(--bg-secondary)] px-3 py-2.5 sm:px-5 sm:py-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <TicketStatusBadge status={ticket.status} />
@@ -256,7 +256,7 @@ export function TicketThreadClient({
         {/* 2-Sided Split Chat Stream: Admin LEFT · User RIGHT (Ocean Blue) */}
         <div
           data-testid="member-chat-thread"
-          className="scroll-panel max-h-[520px] space-y-3 bg-[var(--surface-inset)] px-3 py-4 sm:px-5"
+          className="scroll-panel max-h-[54vh] space-y-2.5 bg-[var(--surface-inset)] px-2.5 py-3 sm:max-h-[520px] sm:space-y-3 sm:px-5 sm:py-4"
         >
           {messages.length === 0 ? (
             <p className="py-8 text-center text-xs text-slate-500">
@@ -335,7 +335,7 @@ export function TicketThreadClient({
         </div>
 
         {/* Clean Composer Footer */}
-        <div className="border-t border-slate-200 bg-[var(--bg-secondary)] p-3.5 sm:p-4">
+        <div className="border-t border-slate-200 bg-[var(--bg-secondary)] p-2.5 sm:p-4">
           {isClosed ? (
             <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-[var(--surface-inset)] p-3 text-xs text-slate-600">
               <Lock className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />

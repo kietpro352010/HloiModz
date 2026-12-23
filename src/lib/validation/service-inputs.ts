@@ -34,8 +34,11 @@ export const GMAIL_TYPO_DOMAINS = new Set<string>([
   "gmaol.com",
 ]);
 
+const NON_SENSITIVE_GAME_PASS_RE =
+  /(?:game|battle|season|vip|elite|booyah|royal)[\s_-]*pass(?![a-z0-9])/gi;
+
 const SENSITIVE_SERVICE_FIELD_RE =
-  /(?:pass|pwd|mat[_-\s]*khau|mat[_-\s]*ma|secret|otp|token|cookie|2fa|auth|pin|recovery|backup[_-\s]*code)|(?:^|[^a-z0-9])mk(?:$|[^a-z0-9])/i;
+  /(?:password|passcode|passphrase|mat[_-\s]*khau|mat[_-\s]*ma|secret|recovery|backup[_-\s]*code|ma[_-\s]*du[_-\s]*phong|du[_-\s]*phong|ma[_-\s]*bao[_-\s]*mat|ma[_-\s]*xac[_-\s]*thuc|ma[_-\s]*khoi[_-\s]*phuc)|(?:^|[^a-z0-9])(?:pass|pwd|otp|token|cookie|2fa|auth|authenticator|pin|mk)(?:$|[^a-z0-9])/i;
 
 function foldVietnameseAscii(value: string): string {
   return value
@@ -44,13 +47,21 @@ function foldVietnameseAscii(value: string): string {
     .replace(/đ/gi, "d");
 }
 
+function stripNonSensitivePassPhrases(asciiValue: string): string {
+  return asciiValue.replace(NON_SENSITIVE_GAME_PASS_RE, " ");
+}
+
 export function isSensitiveServiceField(
   id: string,
   label?: string
 ): boolean {
+  const cleanId = stripNonSensitivePassPhrases(foldVietnameseAscii(id));
+  const cleanLabel = stripNonSensitivePassPhrases(
+    foldVietnameseAscii(label ?? "")
+  );
   return (
-    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(id)) ||
-    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(label ?? ""))
+    SENSITIVE_SERVICE_FIELD_RE.test(cleanId) ||
+    SENSITIVE_SERVICE_FIELD_RE.test(cleanLabel)
   );
 }
 

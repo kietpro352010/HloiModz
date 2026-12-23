@@ -1070,39 +1070,39 @@ export function DepositClient({
   const cashBalance = Math.max(0, balance - bonusBalance);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 sm:space-y-6">
       <div
         role="tablist"
         aria-label="Chọn kênh nạp tiền"
-        className="inline-flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-1.5"
+        className="grid w-full grid-cols-2 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] p-1 sm:inline-flex sm:w-auto sm:flex-wrap sm:gap-2 sm:rounded-2xl sm:p-1.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={walletTab === "deposit"}
           onClick={() => setWalletTab("deposit")}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-10 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs ${
             walletTab === "deposit"
               ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
               : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           }`}
         >
-          <QrCode className="h-4 w-4" aria-hidden="true" />
-          <span>Nạp VietQR (Tự động)</span>
+          <QrCode className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+          <span className="truncate">Nạp VietQR (Tự động)</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={walletTab === "card"}
           onClick={() => setWalletTab("card")}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-10 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs ${
             walletTab === "card"
               ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
               : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           }`}
         >
-          <CreditCard className="h-4 w-4" aria-hidden="true" />
-          <span>Nạp Thẻ Cào (75%)</span>
+          <CreditCard className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+          <span className="truncate">Nạp Thẻ Cào (75%)</span>
         </button>
       </div>
 
@@ -1135,22 +1135,22 @@ export function DepositClient({
           }}
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid gap-3.5 sm:gap-6 lg:grid-cols-12">
             {/* Left column: Bank Account & DB-First Deposit Creation Form */}
-            <section className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
-              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            <section className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-3 sm:p-6 lg:col-span-6">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2 sm:items-start sm:gap-4 sm:pb-4">
+                <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2 sm:block">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 sm:text-xs">
                     Số dư ví hiện tại
                   </p>
                   <p
                     data-testid="wallet-balance"
-                    className="mt-1 font-mono text-2xl font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums"
+                    className="font-mono text-lg font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums sm:mt-1 sm:text-2xl"
                   >
                     {balance.toLocaleString("vi-VN")} ₫
                   </p>
                   {bonusBalance > 0 && (
-                    <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    <p className="mt-0.5 hidden text-[11px] text-slate-500 tabular-nums sm:mt-1 sm:block">
                       Số dư nạp: {cashBalance.toLocaleString("vi-VN")} ₫ · Thưởng mua hàng:{" "}
                       <span className="text-emerald-700">
                         {bonusBalance.toLocaleString("vi-VN")} ₫
@@ -1158,7 +1158,7 @@ export function DepositClient({
                     </p>
                   )}
                 </div>
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+                <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 sm:flex">
                   <Wallet
                     className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))]"
                     aria-hidden="true"
@@ -1266,13 +1266,13 @@ export function DepositClient({
                 </div>
               )}
 
-              <div className="mt-4 space-y-4">
+              <div className="mt-2.5 space-y-2.5 sm:mt-4 sm:space-y-4">
                 {hasConfiguredBankFields ? (
-                  <div className="space-y-3 rounded-xl border border-blue-200 bg-[var(--bg-primary)] p-4 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold text-[#1447E6]">
-                        <Building2 className="h-4 w-4 text-blue-400" />
-                        <span>
+                  <div className="space-y-1.5 rounded-xl border border-blue-200 bg-[var(--bg-primary)] p-2.5 text-xs sm:space-y-3 sm:p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-[#1447E6] sm:gap-2">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-blue-400 sm:h-4 sm:w-4" />
+                        <span className="text-[11px] sm:text-xs">
                           Tài khoản nhận tiền (
                           {bankWebhookConfigured
                             ? "VietQR Tự động"
@@ -1281,35 +1281,35 @@ export function DepositClient({
                         </span>
                       </div>
                       {detectedVietQrBankId && (
-                        <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6]">
+                        <span className="rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6] sm:px-2">
                           VietQR · {detectedVietQrBankId}
                         </span>
                       )}
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
                       {resolvedBankInfo.bank_name.trim() && (
-                        <div>
-                          <p className="text-slate-500">Ngân hàng</p>
-                          <p className="mt-0.5 font-semibold text-[var(--text-primary)]">
+                        <div className="min-w-0">
+                          <p className="text-[10.5px] text-slate-500 sm:text-xs">Ngân hàng</p>
+                          <p className="mt-0.5 truncate font-semibold text-[var(--text-primary)]">
                             {resolvedBankInfo.bank_name}
                           </p>
                         </div>
                       )}
 
                       {resolvedBankInfo.account_holder.trim() && (
-                        <div>
-                          <p className="text-slate-500">Chủ tài khoản</p>
-                          <p className="mt-0.5 font-semibold uppercase text-[var(--text-primary)]">
+                        <div className="min-w-0">
+                          <p className="text-[10.5px] text-slate-500 sm:text-xs">Chủ tài khoản</p>
+                          <p className="mt-0.5 truncate font-semibold uppercase text-[var(--text-primary)]">
                             {resolvedBankInfo.account_holder}
                           </p>
                         </div>
                       )}
 
                       {cleanBankAccountNumber && (
-                        <div className="sm:col-span-2">
+                        <div className="col-span-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-slate-500">
+                            <p className="text-[10.5px] text-slate-500 sm:text-xs">
                               {usingOfficialVa
                                 ? "Số tài khoản ảo (VA SePay)"
                                 : "Số tài khoản"}
@@ -1320,7 +1320,7 @@ export function DepositClient({
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                          <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2 sm:justify-start">
                             <span className="font-mono text-sm font-bold text-[var(--accent-text,var(--accent-primary))]">
                               {cleanBankAccountNumber}
                             </span>
@@ -1334,7 +1334,7 @@ export function DepositClient({
                                   `Đã chép số TK ${cleanBankAccountNumber}!`
                                 )
                               }
-                              className="vault-surface inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 sm:min-h-9"
+                              className="vault-surface inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 sm:min-h-9 sm:px-3 sm:py-1.5"
                             >
                               <TactileCopyIcon
                                 copied={copiedKey === "bank-account-number"}
@@ -1359,7 +1359,7 @@ export function DepositClient({
                       )}
                     </div>
 
-                    <p className="rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                    <p className="hidden rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-[11px] leading-relaxed text-slate-600 sm:block">
                       Chọn mệnh giá và bấm tạo mã — hệ thống khóa cứng{" "}
                       <strong className="text-slate-900">
                         mã đối soát HLM + 9 chữ số
@@ -1525,11 +1525,11 @@ export function DepositClient({
                   <form
                     noValidate
                     onSubmit={handleCreateManualDeposit}
-                    className="space-y-4"
+                    className="space-y-3 sm:space-y-4"
                   >
                     <fieldset
                       disabled={!hasConfiguredBankFields}
-                      className="space-y-4 disabled:opacity-60"
+                      className="space-y-3 disabled:opacity-60 sm:space-y-4"
                     >
                       <div className="space-y-2">
                         <label
@@ -1598,7 +1598,7 @@ export function DepositClient({
                                     setAmountTouched(true);
                                     if (formError) setFormError(null);
                                   }}
-                                  className={`min-h-11 whitespace-nowrap rounded-xl border px-2 py-2 font-mono text-[11px] font-medium tabular-nums transition disabled:cursor-not-allowed sm:px-2.5 sm:text-xs ${
+                                  className={`min-h-9 whitespace-nowrap rounded-lg border px-1.5 py-1.5 font-mono text-[11px] font-medium tabular-nums transition disabled:cursor-not-allowed sm:min-h-11 sm:rounded-xl sm:px-2.5 sm:py-2 sm:text-xs ${
                                     selected
                                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
                                       : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300"
@@ -1613,7 +1613,7 @@ export function DepositClient({
                       )}
                     </fieldset>
 
-                    <div className="rounded-xl border border-blue-200 bg-[#1447E6]/[0.07] px-3.5 py-2.5 text-xs text-[#1447E6]">
+                    <div className="rounded-xl border border-blue-200 bg-[#1447E6]/[0.07] px-3 py-2 text-[11px] text-[#1447E6] sm:px-3.5 sm:py-2.5 sm:text-xs">
                       <p className="font-semibold text-[#1447E6]">
                         {bankWebhookConfigured
                           ? "Quy trình nạp VietQR tự động 24/7"
@@ -1673,7 +1673,7 @@ export function DepositClient({
                       {submitting ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Đang khóa mã đối soát &amp; tạo VietQR...</span>
+                          <span>Đang tạo mã VietQR...</span>
                         </>
                       ) : (
                         <>
@@ -1695,13 +1695,13 @@ export function DepositClient({
             {/* Right column: Active DB-Locked Deposit Order Panel */}
             <section
               ref={detailPanelRef}
-              className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6"
+              className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-3.5 sm:p-6 lg:col-span-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 sm:gap-3 sm:pb-4">
+                <h2 className="text-sm font-bold text-[var(--text-primary)] sm:text-base">
                   {activeDeposit
-                    ? "Mã VietQR & Mã đối soát của đơn nạp"
-                    : "Khung nhận mã VietQR thanh toán"}
+                    ? "Mã VietQR & nội dung chuyển khoản"
+                    : "Khung nhận mã VietQR nạp ví"}
                 </h2>
                 {activeDeposit && (
                   <span
@@ -1712,7 +1712,7 @@ export function DepositClient({
                 )}
               </div>
 
-              <div className="mt-4">
+              <div className="mt-3 sm:mt-4">
                 <TransferProgressStepper
                   mode="deposit"
                   currentStep={depositProgressStep}
@@ -1720,10 +1720,10 @@ export function DepositClient({
               </div>
 
               {!activeDeposit ? (
-                <div className="flex min-h-[280px] flex-col items-center justify-center px-3 text-center">
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-[var(--bg-primary)]">
+                <div className="flex min-h-[150px] flex-col items-center justify-center px-3 py-4 text-center sm:min-h-[280px] sm:py-0">
+                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-[var(--bg-primary)] sm:mb-3 sm:h-12 sm:w-12">
                     <QrCode
-                      className="h-6 w-6 text-[var(--accent-text,var(--accent-primary))]"
+                      className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))] sm:h-6 sm:w-6"
                       aria-hidden="true"
                     />
                   </div>
@@ -1832,7 +1832,7 @@ export function DepositClient({
                                   setFailedVietQrUrl(activeManualQrSrc);
                                 }
                               }}
-                              className="h-52 w-52 object-contain"
+                              className="h-44 w-44 object-contain sm:h-52 sm:w-52"
                             />
                           </div>
                           <p className="text-center text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
@@ -2024,8 +2024,7 @@ export function DepositClient({
                           </div>
                         </div>
                         <p className="text-[11px] text-slate-500">
-                          Giữ nguyên chính xác mã nội dung trên khi chuyển khoản để
-                          hệ thống đối soát đúng đơn nạp ví của bạn.
+                          Giữ nguyên nội dung chuyển khoản trên để hệ thống tự nhận đúng lệnh nạp ví của bạn.
                         </p>
                       </div>
 
@@ -2077,7 +2076,7 @@ export function DepositClient({
                                 />
                                 <span>
                                   {checkingStatus
-                                    ? "Đang đối soát sao kê..."
+                                    ? "Đang kiểm tra giao dịch..."
                                     : "Đã chuyển khoản — Kiểm tra ngay"}
                                 </span>
                               </button>
@@ -2124,7 +2123,7 @@ export function DepositClient({
                                   <>
                                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
                                     <span>
-                                      Đã chuyển quá 2 phút chưa tự cộng? Báo Admin hỗ trợ đối soát
+                                      Đã chuyển quá 2 phút chưa thấy cộng? Báo Admin kiểm tra giúp
                                     </span>
                                   </>
                                 )}

@@ -104,7 +104,7 @@ export function buildOrderTxtContent(entries: OrderDeliveryVaultEntry[]): string
       lines.push(`  Ghi chu khach hang: ${entry.customerNote.trim()}`);
     }
     if (entry.downloadUrl) {
-      lines.push(`  Link tai / Loader: ${entry.downloadUrl}`);
+      lines.push(`  Link tai / Tai lieu: ${entry.downloadUrl}`);
     }
     if (entry.keys.length > 0) {
       entry.keys.forEach((k, idx) => {
@@ -301,7 +301,7 @@ export function OrderInlineDeliveryPanel({
           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
             {isCompleted
-              ? `Key & Tài nguyên đã giao (${safeKeys.length > 0 ? `${safeKeys.length} mục` : "Thông tin bàn giao"})`
+              ? `Thông tin đã bàn giao (${safeKeys.length > 0 ? `${safeKeys.length} mục` : "Chi tiết đơn"})`
               : "Thông tin dịch vụ đã gửi"}
           </span>
         </span>
@@ -316,7 +316,7 @@ export function OrderInlineDeliveryPanel({
               className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-200 bg-cyan-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-cyan-500/25"
             >
               <Download className="h-3 w-3" aria-hidden="true" />
-              <span>Tải Loader</span>
+              <span>Tải tệp</span>
               <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
             </a>
           )}

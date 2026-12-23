@@ -31,7 +31,7 @@ async function CartPageContent() {
 
 export default function CartPage() {
   return (
-    <div className="mx-auto min-h-[70dvh] max-w-6xl space-y-10 px-4 py-10 sm:px-6">
+    <div className="mx-auto min-h-[70dvh] max-w-6xl space-y-5 px-3 py-4 sm:space-y-10 sm:px-6 sm:py-10">
       <div className="min-h-[calc(100dvh-6.5rem)]">
         <Suspense
           fallback={<PageSectionSkeleton className="min-h-[calc(100dvh-11rem)] py-2" />}

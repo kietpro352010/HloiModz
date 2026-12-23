@@ -8,10 +8,10 @@ import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 export { VerifiedBuyerBadge };
 
 export const ACTIVATION_REVIEW_CHIPS = [
-  "Kích hoạt thành công ngay",
-  "Đúng mô tả & tương thích tốt",
-  "Hướng dẫn kích hoạt dễ hiểu",
-  "Hỗ trợ duyệt đơn nhanh",
+  "Nhận Acc TK|MK tức thì",
+  "Đúng mô tả & ảnh thật",
+  "Gift vật phẩm / cày thuê nhanh",
+  "Shop hỗ trợ nhiệt tình",
 ] as const;
 
 export interface OwnReviewSummary {
@@ -189,7 +189,7 @@ export function ReviewSection({
               htmlFor="review-comment"
               className="block text-xs font-medium text-slate-600"
             >
-              Ghi chú trải nghiệm kích hoạt &amp; sử dụng (tối thiểu 5 ký tự)
+              Chia sẻ trải nghiệm mua hàng &amp; nhận bàn giao (tối thiểu 5 ký tự)
             </label>
             <div className="flex flex-wrap gap-1.5">
               {ACTIVATION_REVIEW_CHIPS.map((chip) => (
@@ -213,7 +213,7 @@ export function ReviewSection({
               aria-describedby={errorMsg ? "review-comment-error" : undefined}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Ví dụ: Key kích hoạt nhanh trong 1 phút trên Windows 11, hướng dẫn cài đặt rõ ràng..."
+              placeholder="Ví dụ: Nhận acc Blox Fruits ngay sau khi bấm mua, thông số chuẩn ảnh, cày thuê xong nhanh..."
               className="w-full rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
@@ -328,7 +328,7 @@ export function ReviewSection({
                         className={`h-3.5 w-3.5 ${
                           idx < review.rating
                             ? "fill-amber-400 text-amber-400"
-                            : "text-zinc-700"
+                            : "text-slate-300 dark:text-slate-600"
                         }`}
                         aria-hidden="true"
                       />

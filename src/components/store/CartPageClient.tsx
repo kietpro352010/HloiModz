@@ -132,9 +132,8 @@ function readCartServiceDraft(): StoredCartServiceDraft["byProductId"] {
 function writeCartServiceDraft(items: readonly CartItem[]): void {
   if (typeof window === "undefined" || !window.sessionStorage) return;
   try {
-    const byProductId: StoredCartServiceDraft["byProductId"] = {
-      ...readCartServiceDraft(),
-    };
+    // Only keep drafts for items still in cart (prunes removed products)
+    const byProductId: StoredCartServiceDraft["byProductId"] = {};
     for (const item of items) {
       const safeInputs: Record<string, string> = {};
       for (const field of item.serviceFields) {
@@ -152,8 +151,6 @@ function writeCartServiceDraft(items: readonly CartItem[]): void {
             ? { serviceInputs: safeInputs }
             : {}),
         };
-      } else {
-        delete byProductId[item.productId];
       }
     }
     if (Object.keys(byProductId).length === 0) {
@@ -236,7 +233,7 @@ function CartQuantityInput({
         setDraft(String(bounded));
         onCommit(bounded);
       }}
-      className="h-11 w-14 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1 text-center font-mono text-xs font-bold text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/35 disabled:opacity-45 sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      className="h-9 w-12 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1 text-center font-mono text-xs font-bold text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/35 disabled:opacity-45 sm:w-14 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
     />
   );
 }
@@ -371,7 +368,11 @@ export function CartPageClient({
   }, [items]);
 
   useEffect(() => {
-    if (!hasHydratedDraftRef.current || items.length === 0) return;
+    if (!hasHydratedDraftRef.current) return;
+    if (items.length === 0) {
+      clearCartServiceDraft();
+      return;
+    }
     writeCartServiceDraft(items);
   }, [items]);
 
@@ -958,8 +959,8 @@ export function CartPageClient({
   }
 
   return (
-    <div className="min-h-[440px] space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-3.5 sm:min-h-[440px] sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div>
           <Link
             href="/store"
@@ -968,9 +969,9 @@ export function CartPageClient({
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Tiếp tục mua sắm</span>
           </Link>
-          <h1 className="mt-2 flex items-center gap-2.5 text-2xl font-bold text-slate-900 sm:text-3xl">
+          <h1 className="mt-1 flex items-center gap-2 text-lg font-bold text-slate-900 sm:mt-2 sm:gap-2.5 sm:text-3xl">
             <ShoppingCart
-              className="h-6 w-6 text-[var(--accent-primary)]"
+              className="h-5 w-5 text-[var(--accent-primary)] sm:h-6 sm:w-6"
               aria-hidden="true"
             />
             <span>Giỏ hàng của bạn</span>
@@ -1009,7 +1010,7 @@ export function CartPageClient({
       ) : items.length === 0 ? (
         <div
           key="cart-empty"
-          className="vault-card commercial-grid-bg flex min-h-[460px] flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-10 text-center"
+          className="vault-card commercial-grid-bg flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 text-center sm:min-h-[460px] sm:p-10"
         >
           <Package
             className="mx-auto h-10 w-10 text-[var(--accent-primary)]/75"
@@ -1030,8 +1031,8 @@ export function CartPageClient({
           </Link>
         </div>
       ) : (
-        <div key="cart-populated" className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
+        <div key="cart-populated" className="grid gap-3.5 sm:gap-6 lg:grid-cols-12">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500 tabular-nums">
                 Sản phẩm đã chọn ({items.length})
@@ -1139,7 +1140,7 @@ export function CartPageClient({
                 return (
                   <div
                     key={item.productId}
-                    className={`ket-fade-up vault-card space-y-3 rounded-2xl border p-4 sm:p-5 ${
+                    className={`ket-fade-up vault-card space-y-2.5 rounded-2xl border p-3 sm:space-y-3 sm:p-5 ${
                       isItemUnavailable
                         ? "border-rose-500/35 bg-rose-500/5"
                         : "border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)]"
@@ -1148,6 +1149,11 @@ export function CartPageClient({
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {item.accountCode && (
+                          <span className="inline-flex items-center rounded bg-[#0F172A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white dark:bg-[#1E293B]">
+                            #MS:{item.accountCode}
+                          </span>
+                        )}
                         <Link
                           href={`/store/${item.slug}`}
                           className="text-sm font-bold text-slate-900 hover:text-[var(--accent-primary)]"
@@ -1173,9 +1179,13 @@ export function CartPageClient({
                         {item.productMode === "service" && (
                           <span className="inline-flex items-center gap-1 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
                             <Wrench className="h-3 w-3" aria-hidden="true" />
-                            {item.slaHours || item.slaLabel
-                              ? "Xử lý thủ công"
-                              : "Dịch vụ theo yêu cầu"}
+                            {item.gameServiceType === "item"
+                              ? "Vật phẩm · Gift qua UID"
+                              : item.gameServiceType === "boosting"
+                                ? "Cày thuê · Bảo mật"
+                                : item.slaHours || item.slaLabel
+                                  ? "Xử lý thủ công"
+                                  : "Dịch vụ theo yêu cầu"}
                           </span>
                         )}
                         {isPreorderLine && (
@@ -1228,14 +1238,14 @@ export function CartPageClient({
                       )}
                     </div>
 
-                    <div className="flex w-full items-center justify-between gap-2 border-t border-slate-200 pt-2.5 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
-                      <div className="vault-surface flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-1">
+                    <div className="flex w-full items-center justify-between gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
+                      <div className="vault-surface flex items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-0.5 sm:gap-1.5 sm:p-1">
                         <button
                           type="button"
                           disabled={isPending || item.quantity <= 1}
                           onClick={() => handleQtyStep(item.quantity - 1)}
                           aria-label={`Giảm số lượng ${item.name}`}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100/80 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100/80 active:scale-[0.97] disabled:opacity-40"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1253,7 +1263,7 @@ export function CartPageClient({
                           }
                           onClick={() => handleQtyStep(item.quantity + 1)}
                           aria-label={`Tăng số lượng ${item.name}`}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100/80 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100/80 active:scale-[0.97] disabled:opacity-40"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1280,10 +1290,24 @@ export function CartPageClient({
                   {item.productMode === "service" &&
                     item.serviceFields.length > 0 && (
                       <div className="space-y-2 rounded-xl border border-sky-200 bg-cyan-500/5 p-3">
-                        <p className="text-[11px] font-semibold text-sky-700">
-                          Thông tin thực hiện dịch vụ
-                          {item.slaLabel ? ` · ${item.slaLabel}` : ""}
-                        </p>
+                        <div className="space-y-0.5">
+                          <p className="text-[11px] font-semibold text-sky-700">
+                            Thông tin thực hiện dịch vụ
+                            {item.slaLabel ? ` · ${item.slaLabel}` : ""}
+                          </p>
+                          {item.servicePrerequisite && (
+                            <p className="text-[11px] text-amber-800 dark:text-amber-200">
+                              Điều kiện: {item.servicePrerequisite}
+                            </p>
+                          )}
+                          {item.serviceFields.some((f) =>
+                            isSensitiveServiceField(f.id, f.label)
+                          ) && (
+                            <p className="text-[10.5px] text-slate-600 dark:text-slate-300">
+                              Mật khẩu &amp; mã bảo mật không lưu trên trình duyệt — nếu bạn vừa chuyển sang trang Nạp ví rồi quay lại, hãy nhập lại trước khi thanh toán.
+                            </p>
+                          )}
+                        </div>
                         <div className="grid gap-2 sm:grid-cols-2">
                           {item.serviceFields.map((field) => {
                             const fieldInputId = `${formIdPrefix}-sf-${item.productId}-${field.id}`;
@@ -1504,13 +1528,13 @@ export function CartPageClient({
             })}
           </div>
 
-          <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
-            <div className="vault-card commercial-card-glow space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5">
-              <h2 className="text-base font-bold text-slate-900">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
+            <div className="vault-card commercial-card-glow space-y-3 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-3.5 sm:space-y-4 sm:p-5">
+              <h2 className="text-sm font-bold text-slate-900 sm:text-base">
                 Tổng kết thanh toán
               </h2>
 
-              <div className="vault-surface space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3 sm:space-y-2.5 sm:p-3.5">
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor={couponInputId}
@@ -1716,8 +1740,10 @@ export function CartPageClient({
                   />
                   <span>
                     Tôi đã kiểm tra kỹ{" "}
-                    <strong className="text-slate-900">Email / thông tin dịch vụ</strong>{" "}
-                    đã nhập ở giỏ hàng và xác nhận chính xác để nhận hàng.
+                    <strong className="text-slate-900">
+                      Tên nhân vật / UID / thông tin nhận hàng
+                    </strong>{" "}
+                    đã nhập ở giỏ hàng và xác nhận chính xác.
                   </span>
                 </label>
               )}
@@ -1741,8 +1767,7 @@ export function CartPageClient({
                   !liveAuth ||
                   isPending ||
                   items.length === 0 ||
-                  (!insufficientBalance &&
-                    (hasUnavailableItems || missingRequiredService))
+                  (!insufficientBalance && hasUnavailableItems)
                 }
                 onClick={() => {
                   if (insufficientBalance) {

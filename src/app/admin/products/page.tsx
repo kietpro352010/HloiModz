@@ -214,7 +214,9 @@ async function ProductsAdminContent({
         query = query.contains("product_specs", { seller_id: effectiveSellerScopeId });
       }
 
-      const orFilter = buildStoreSearchOrFilter(q);
+      const orFilter = buildStoreSearchOrFilter(q, {
+        includeAccountCode: true,
+      });
       if (orFilter) {
         query = query.or(orFilter);
       }

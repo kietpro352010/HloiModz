@@ -192,8 +192,8 @@ export function LibraryClient({ entries }: LibraryClientProps) {
             {(
               [
                 { id: "all", label: "Tất cả" },
-                { id: "keys", label: "Key & Tài khoản" },
-                { id: "downloads", label: "Tệp tải / Loader" },
+                { id: "keys", label: "Tài khoản & Mã" },
+                { id: "downloads", label: "Tệp tải kèm" },
                 { id: "services", label: "Dịch vụ & Đặt trước" },
               ] as const
             ).map((tab) => {
@@ -276,6 +276,11 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      {snap.account_code && (
+                        <span className="rounded bg-[#0F172A] px-2 py-0.5 font-mono text-[10.5px] font-bold text-white dark:bg-[#1E293B]">
+                          #MS: {snap.account_code}
+                        </span>
+                      )}
                       <h2 className="text-base font-bold text-slate-900">
                         {snap.name}
                       </h2>
@@ -318,7 +323,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                         className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-cyan-500/25"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Tải Loader</span>
+                        <span>Tải tệp</span>
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
                     )}

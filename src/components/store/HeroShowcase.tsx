@@ -118,7 +118,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   },
   {
     key: "leon",
-    subtitle: "Từ 99.000 ₫ · Hỗ trợ 1-1 khung 08:00–23:00",
+    subtitle: "Từ 99.000 ₫ · Hỗ trợ khung 08:00–23:00",
     emptySubtitle: "Nhận tư vấn & đặt gói riêng khung 08:00–23:00",
     accentFrom: "from-blue-500/15",
     accentTo: "to-cyan-500/10",

@@ -181,7 +181,7 @@ export function StoreHeader({
         Chuyển tới nội dung chính
       </a>
 
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 px-2.5 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex h-13 max-w-7xl items-center justify-between gap-1.5 px-2.5 sm:h-16 sm:gap-4 sm:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-2 lg:gap-5">
           <Link
             href="/"

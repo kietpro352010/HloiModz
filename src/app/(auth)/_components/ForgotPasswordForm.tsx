@@ -174,18 +174,18 @@ export function ForgotPasswordForm({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1.5 text-center">
-        <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+    <div className="space-y-3.5 sm:space-y-6">
+      <div className="space-y-1 text-center sm:space-y-1.5">
+        <div className="mx-auto mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 sm:mb-2 sm:h-11 sm:w-11 sm:rounded-2xl">
           <ShieldCheck
-            className="h-5 w-5 text-[var(--accent-text)]"
+            className="h-4 w-4 text-[var(--accent-text)] sm:h-5 sm:w-5"
             aria-hidden="true"
           />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
           Quên mật khẩu
         </h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-xs text-slate-500 sm:text-sm">
           Tự động đặt lại mật khẩu bằng{" "}
           <strong className="text-slate-800">Mã PIN khôi phục 6 số</strong> đã
           thiết lập
@@ -227,7 +227,7 @@ export function ForgotPasswordForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-2.5 sm:space-y-4" noValidate>
         <div className="space-y-1.5">
           <label
             htmlFor="forgot-username"

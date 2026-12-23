@@ -19,6 +19,7 @@ import {
   isSellerProfile,
 } from "@/lib/auth/roles";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
+import { DEFAULT_GAME_CATEGORIES } from "@/lib/game/presets";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -315,11 +316,36 @@ export async function upsertProductAction(
       isFixedAuto || effectiveMode === "paid_manual" || effectiveMode === "service"
         ? (rawFields.stock_limit ?? rawFields.product_specs?.stock_limit ?? null)
         : null;
+    const rawSpecs = rawFields.product_specs ?? {};
+    const effectiveGameServiceType = rawSpecs.game_service_type ?? null;
     const syncedSpecs: Record<string, unknown> = {
-      ...(rawFields.product_specs ?? {}),
+      ...rawSpecs,
       auto_delivery_kind: isFixedAuto ? ("fixed" as const) : ("key_pool" as const),
       stock_limit: null,
     };
+
+    // Keep JSONB lean and prevent cross-type stale metadata
+    if (
+      effectiveGameServiceType === "item" ||
+      effectiveGameServiceType === "boosting" ||
+      effectiveGameServiceType === "account_random" ||
+      !syncedSpecs.account_code
+    ) {
+      delete syncedSpecs.account_code;
+    }
+    if (
+      effectiveGameServiceType === "account" ||
+      effectiveGameServiceType === "account_random" ||
+      !syncedSpecs.service_prerequisite
+    ) {
+      delete syncedSpecs.service_prerequisite;
+    }
+    if (!syncedSpecs.game_service_type) {
+      delete syncedSpecs.game_service_type;
+    }
+    if (!syncedSpecs.preview_video_url) {
+      delete syncedSpecs.preview_video_url;
+    }
 
     const nowIso = new Date().toISOString();
 
@@ -376,10 +402,8 @@ export async function upsertProductAction(
       sla_label: supportsSla ? rawFields.sla_label : "",
       volume_tiers: (isFreeMode ? [] : rawFields.volume_tiers) as unknown as Json,
       allow_preorder:
-        effectiveMode === "paid_auto"
-          ? isFixedAuto
-            ? resolvedStockLimit === null || resolvedStockLimit > 0
-            : Boolean(rawFields.allow_preorder)
+        effectiveMode === "paid_auto" && !isFixedAuto
+          ? Boolean(rawFields.allow_preorder)
           : false,
       flash_sale_price: isFreeMode ? null : rawFields.flash_sale_price,
       flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
@@ -398,7 +422,10 @@ export async function upsertProductAction(
       expectedOwnerId: string | null
     ): Promise<string | null> => {
       if (!poolIdToCheck) return null;
-      const { data: poolRow, error: poolErr } = await db
+      // Use service client when available so Staff (manage_products) editing a Seller product
+      // linked to a Seller-owned key pool is not blocked by key_pools RLS visibility.
+      const poolDb = tryCreateAdminClient() ?? db;
+      const { data: poolRow, error: poolErr } = await poolDb
         .from("key_pools")
         .select("id, owner_id")
         .eq("id", poolIdToCheck)
@@ -532,6 +559,28 @@ export async function upsertProductAction(
               (syncedSpecs.auto_delivery_kind ?? "key_pool") ||
             (oldSpecs.preview_video_url ?? null) !==
               (syncedSpecs.preview_video_url ?? null) ||
+            (oldSpecs.game_service_type ?? null) !==
+              (syncedSpecs.game_service_type ?? null) ||
+            (oldSpecs.account_code ?? null) !==
+              (syncedSpecs.account_code ?? null) ||
+            (oldSpecs.service_prerequisite ?? null) !==
+              (syncedSpecs.service_prerequisite ?? null) ||
+            (oldSpecs.key_type ?? "") !== (syncedSpecs.key_type ?? "") ||
+            (oldSpecs.duration_label ?? "") !==
+              (syncedSpecs.duration_label ?? "") ||
+            (oldSpecs.device_limit ?? "") !==
+              (syncedSpecs.device_limit ?? "") ||
+            (oldSpecs.compatibility ?? "") !==
+              (syncedSpecs.compatibility ?? "") ||
+            (oldSpecs.activation_method ?? "") !==
+              (syncedSpecs.activation_method ?? "") ||
+            (oldSpecs.delivery_time ?? "") !==
+              (syncedSpecs.delivery_time ?? "") ||
+            (oldSpecs.warranty_terms ?? "") !==
+              (syncedSpecs.warranty_terms ?? "") ||
+            Boolean(oldSpecs.hwid_lock) !== Boolean(syncedSpecs.hwid_lock) ||
+            Boolean(oldSpecs.require_hwid) !==
+              Boolean(syncedSpecs.require_hwid) ||
             JSON.stringify(oldSpecs.custom_specs ?? []) !==
               JSON.stringify(syncedSpecs.custom_specs ?? []) ||
             (oldPriv?.download_url ?? null) !== (fields.download_url ?? null) ||
@@ -633,6 +682,14 @@ export async function upsertProductAction(
 
       if (updateRes.error || !updateRes.data) {
         if (updateRes.error?.code === "23505") {
+          const errBlob = `${updateRes.error.message ?? ""} ${updateRes.error.details ?? ""}`.toLowerCase();
+          if (errBlob.includes("account_code")) {
+            return {
+              ok: false,
+              message:
+                "Mã số tài khoản (#MS) này đã được dùng cho sản phẩm khác. Vui lòng chọn mã khác.",
+            };
+          }
           return {
             ok: false,
             message: "Slug sản phẩm đã tồn tại. Vui lòng chọn slug khác.",
@@ -766,6 +823,14 @@ export async function upsertProductAction(
 
     if (insertRes.error || !insertRes.data) {
       if (insertRes.error?.code === "23505") {
+        const errBlob = `${insertRes.error.message ?? ""} ${insertRes.error.details ?? ""}`.toLowerCase();
+        if (errBlob.includes("account_code")) {
+          return {
+            ok: false,
+            message:
+              "Mã số tài khoản (#MS) này đã được dùng cho sản phẩm khác. Vui lòng chọn mã khác.",
+          };
+        }
         return {
           ok: false,
           message: "Slug sản phẩm đã tồn tại. Vui lòng chọn slug khác.",
@@ -946,6 +1011,87 @@ export async function deleteProductAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi xóa sản phẩm." };
+  }
+}
+
+export async function seedDefaultGameCategoriesAction(): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    if (isSellerProfile(ctx.profile)) {
+      return {
+        ok: false,
+        message: "Chỉ Quản trị viên mới có quyền tạo danh mục cửa hàng.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: insertedRows, error: insertErr } = await supabase
+      .from("categories")
+      .upsert(
+        DEFAULT_GAME_CATEGORIES.map((cat) => ({
+          name: cat.name,
+          slug: cat.slug,
+          description: cat.description,
+          sort_order: cat.sort_order,
+          is_visible: true,
+        })),
+        { onConflict: "slug", ignoreDuplicates: true }
+      )
+      .select("id, name, slug");
+
+    if (insertErr) {
+      return {
+        ok: false,
+        message: mapRpcErrorToVietnamese(insertErr),
+      };
+    }
+
+    const insertedList = Array.isArray(insertedRows) ? insertedRows : [];
+    const insertedCount = insertedList.length;
+
+    if (insertedCount === 0) {
+      return {
+        ok: true,
+        message:
+          "Cả 4 danh mục Game chuẩn (Roblox / Blox Fruits, Free Fire, Liên Quân Mobile, Game khác) đều đã sẵn sàng.",
+      };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_seed_game_categories",
+      targetType: "category",
+      targetId: null,
+      oldData: null,
+      newData: {
+        inserted_slugs: insertedList.map((c) => c.slug),
+        inserted_count: insertedCount,
+      } as unknown as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return {
+      ok: true,
+      message: `Đã tạo nhanh ${insertedCount} danh mục Game chuẩn mới (${insertedList.map((c) => c.name).join(", ")}).`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi tạo nhanh danh mục Game.",
+    };
   }
 }
 

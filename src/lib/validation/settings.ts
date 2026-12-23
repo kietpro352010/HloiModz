@@ -181,19 +181,19 @@ export const HowItWorksStepSchema = z.object({
 });
 
 export const BottomCtaSchema = z.object({
-  eyebrow: z.string().trim().max(60).default("Sẵn sàng kích hoạt"),
+  eyebrow: z.string().trim().max(60).default("Sẵn sàng vào trận"),
   title: z
     .string()
     .trim()
     .min(1, "Tiêu đề CTA cuối trang không được trống.")
     .max(160)
-    .default("Chọn Gói Sản Phẩm Phù Hợp & Nhận Bàn Giao Qua Hóa Đơn"),
+    .default("Chọn Acc Ưng Ý, Vật Phẩm Hoặc Gói Cày Thuê Ngay Hôm Nay"),
   description: z
     .string()
     .trim()
     .max(320)
     .default(
-      "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và được Admin kiểm duyệt bàn giao rõ ràng."
+      "Nạp số dư ví nhanh qua VietQR hoặc thẻ cào, thanh toán an toàn và theo dõi bàn giao rõ ràng tại Đơn hàng."
     ),
   primary_cta_label: z.string().trim().min(1).max(60).default("Xem cửa hàng"),
   primary_cta_href: SafeHrefSchema.default("/store"),
@@ -203,24 +203,24 @@ export const BottomCtaSchema = z.object({
 
 export const DEFAULT_TRUST_ITEMS: z.infer<typeof TrustItemSchema>[] = [
   {
-    title: "Giao Tự Động 24/7",
+    title: "Bán Acc Tự Động 24/7",
     description:
-      "Sản phẩm tự động bàn giao tức thì ngay sau khi thanh toán; đơn thủ công được kiểm duyệt kỹ 08:00–23:00.",
+      "Acc tự chọn theo mã #MS và Acc Random trả TK | MK tức thì sau khi thanh toán; vật phẩm & cày thuê xử lý 08:00–23:00.",
   },
   {
-    title: "Nạp Ví VietQR Minh Bạch",
+    title: "Nạp Ví VietQR & Thẻ Cào",
     description:
-      "Vào Ví tạo đơn nạp, quét mã QR ngân hàng VietQR gắn sẵn số tiền & mã đơn khung 08:00–23:00 (GMT+7).",
+      "Nạp ví VietQR tự động cộng số dư hoặc nạp thẻ cào duyệt nhanh khung 08:00–23:00 (GMT+7).",
   },
   {
-    title: "Bảo Mật Tài Khoản",
+    title: "An Toàn Tài Khoản Game",
     description:
-      "Đăng nhập bằng tên tài khoản riêng, ghi nhận lịch sử chi tiêu và biến động ví rõ ràng.",
+      "Gift vật phẩm chỉ cần Username/UID (không cần mật khẩu); thông tin cày thuê được che kín và bảo mật.",
   },
   {
-    title: "Hỗ Trợ 08:00–23:00",
+    title: "Theo Dõi Tiến Độ Trực Tiếp",
     description:
-      "Quản lý hóa đơn tập trung, tải lại sản phẩm dễ dàng và xử lý Ticket bảo hành mỗi ngày.",
+      "Xem trạng thái đơn hàng, nhận ảnh bàn giao cày thuê và nhắn hỗ trợ ngay trên web mỗi ngày.",
   },
 ];
 
@@ -228,25 +228,25 @@ export const DEFAULT_HOW_IT_WORKS_STEPS: z.infer<typeof HowItWorksStepSchema>[] 
   {
     title: "Đăng ký & Nạp số dư ví",
     description:
-      "Tạo tài khoản nhanh chỉ với tên đăng nhập, vào Ví nhận mã QR ngân hàng VietQR kèm mã đơn nạp.",
+      "Tạo tài khoản nhanh, nạp ví bằng VietQR ngân hàng tự động hoặc thẻ cào điện thoại.",
   },
   {
-    title: "Chọn gói sản phẩm phù hợp",
+    title: "Chọn Tựa Game & Loại dịch vụ",
     description:
-      "Lọc theo Sản phẩm tự động hoặc Thủ công, xem chi tiết gói và đặt mua chỉ với 1 chạm.",
+      "Chọn Roblox / Blox Fruits, Free Fire, Liên Quân rồi lọc theo Bán Acc, Vật phẩm Ingame hoặc Cày thuê.",
   },
   {
-    title: "Nhận sản phẩm & Hóa đơn tức thì",
+    title: "Nhận Acc TK|MK hoặc Tiến độ cày",
     description:
-      "Đơn tự động giao ngay sau thanh toán (< 1s); đơn thủ công được Admin duyệt và gửi vào Hóa đơn & Kho đã mua.",
+      "Đơn Acc tự động trả TK | MK ngay (< 1s); đơn Vật phẩm & Cày thuê cập nhật tiến độ và ảnh bàn giao ngay tại Đơn hàng.",
   },
 ];
 
 export const DEFAULT_BOTTOM_CTA: z.infer<typeof BottomCtaSchema> = {
-  eyebrow: "Sẵn sàng đặt hàng",
-  title: "Chọn Gói Sản Phẩm Phù Hợp & Theo Dõi Tiến Độ Tại Hóa Đơn",
+  eyebrow: "Sẵn sàng vào trận",
+  title: "Chọn Acc Ưng Ý, Vật Phẩm Hoặc Gói Cày Thuê Ngay Hôm Nay",
   description:
-    "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và nhận sản phẩm ngay tại hóa đơn.",
+    "Nạp số dư ví nhanh qua VietQR hoặc thẻ cào, thanh toán an toàn và theo dõi bàn giao rõ ràng tại Đơn hàng.",
   primary_cta_label: "Xem cửa hàng",
   primary_cta_href: "/store",
   secondary_cta_label: "Nạp ví",
@@ -255,29 +255,29 @@ export const DEFAULT_BOTTOM_CTA: z.infer<typeof BottomCtaSchema> = {
 
 export const DEFAULT_STOREFRONT_CONTENT = {
   trust_items: DEFAULT_TRUST_ITEMS,
-  showcase_eyebrow: "Danh mục trọng tâm",
-  showcase_title: "Nhóm Sản Phẩm Tự Động & Thủ Công",
+  showcase_eyebrow: "Dịch vụ trọng tâm",
+  showcase_title: "Bán Acc, Vật Phẩm Ingame & Cày Thuê",
   showcase_description:
-    "Khám phá đa dạng sản phẩm số giao tự động 24/7 và các gói xử lý thủ công uy tín.",
+    "Chọn nhanh tựa game Roblox / Blox Fruits, Free Fire, Liên Quân với kho Acc giao tự động 24/7 và dịch vụ cày thuê uy tín.",
   featured_eyebrow: "Sản phẩm nổi bật",
-  featured_title: "Sản Phẩm Được Quan Tâm Nhất",
+  featured_title: "Acc & Dịch Vụ Game Được Quan Tâm Nhất",
   free_eyebrow: "Miễn phí · Không cần đăng nhập",
-  free_title: "Kho Sản Phẩm Miễn Phí",
+  free_title: "Kho Quà Tặng Miễn Phí",
   free_subtitle: "Nhận mã nhanh · Không cần đăng nhập",
   newest_eyebrow: "Mới cập nhật",
-  newest_title: "Sản Phẩm Mới Cập Nhật",
+  newest_title: "Acc & Gói Dịch Vụ Mới Lên Kệ",
   reviews_eyebrow: "Phản hồi thực tế",
   reviews_title: "Đánh Giá Từ Khách Hàng Đã Mua",
   how_it_works_eyebrow: "Quy trình 3 bước",
-  how_it_works_title: "Mua & Nhận Sản Phẩm Trong 3 Bước",
+  how_it_works_title: "Mua Acc, Vật Phẩm & Đặt Cày Thuê Trong 3 Bước",
   how_it_works_steps: DEFAULT_HOW_IT_WORKS_STEPS,
-  faq_eyebrow: "Giải đáp & Cam kết",
-  faq_title: "Câu Hỏi Thường Gặp Về Mua Hàng & Bảo Hành",
+  faq_eyebrow: "Hỏi đáp nhanh",
+  faq_title: "Câu Hỏi Thường Gặp",
   faq_description:
-    "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví và quyền lợi bảo hành hoàn tiền.",
-  store_title: "Cửa hàng sản phẩm",
+    "Giải đáp nhanh về cách mua Acc, nhận vật phẩm Gift, đặt cày thuê an toàn và nạp ví.",
+  store_title: "Cửa hàng dịch vụ Game",
   store_subtitle:
-    "Lọc theo danh mục, Tự động / Thủ công, khoảng giá và trạng thái tồn kho theo nhu cầu.",
+    "Lọc theo tựa game, Bán Acc / Vật phẩm / Cày thuê, tìm theo mã #MS và khoảng giá.",
   custom_nav_links: [] as z.infer<typeof NavLinkItemSchema>[],
   bottom_cta: DEFAULT_BOTTOM_CTA,
 };
@@ -288,95 +288,113 @@ export const StorefrontContentSchema = z.object({
     .min(1, "Cần ít nhất 1 mục ưu điểm.")
     .max(4, "Tối đa 4 mục ưu điểm.")
     .default(DEFAULT_TRUST_ITEMS),
-  showcase_eyebrow: z.string().trim().max(60).default("Bộ sưu tập nổi bật"),
+  showcase_eyebrow: z
+    .string()
+    .trim()
+    .max(60)
+    .default(DEFAULT_STOREFRONT_CONTENT.showcase_eyebrow),
   showcase_title: z
     .string()
     .trim()
     .max(120)
-    .default("Nhóm Sản Phẩm Tự Động & Thủ Công"),
+    .default(DEFAULT_STOREFRONT_CONTENT.showcase_title),
   showcase_description: z
     .string()
     .trim()
     .max(240)
-    .default(
-      "Khám phá đa dạng sản phẩm số giao tự động 24/7 và các gói xử lý thủ công uy tín."
-    ),
-  featured_eyebrow: z.string().trim().max(60).default("Sản phẩm nổi bật"),
+    .default(DEFAULT_STOREFRONT_CONTENT.showcase_description),
+  featured_eyebrow: z
+    .string()
+    .trim()
+    .max(60)
+    .default(DEFAULT_STOREFRONT_CONTENT.featured_eyebrow),
   featured_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề Sản phẩm nổi bật không được trống.")
     .max(120)
-    .default("Sản Phẩm Được Quan Tâm Nhất"),
+    .default(DEFAULT_STOREFRONT_CONTENT.featured_title),
   free_eyebrow: z
     .string()
     .trim()
     .max(60)
-    .default("Miễn phí · Không cần đăng nhập"),
+    .default(DEFAULT_STOREFRONT_CONTENT.free_eyebrow),
   free_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề Kho Miễn phí không được trống.")
     .max(120)
-    .default("Kho Sản Phẩm Miễn Phí"),
+    .default(DEFAULT_STOREFRONT_CONTENT.free_title),
   free_subtitle: z
     .string()
     .trim()
     .max(160)
-    .default("Nhận nhanh · Không cần đăng nhập"),
-  newest_eyebrow: z.string().trim().max(60).default("Mới cập nhật"),
+    .default(DEFAULT_STOREFRONT_CONTENT.free_subtitle),
+  newest_eyebrow: z
+    .string()
+    .trim()
+    .max(60)
+    .default(DEFAULT_STOREFRONT_CONTENT.newest_eyebrow),
   newest_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề Sản phẩm mới không được trống.")
     .max(120)
-    .default("Sản Phẩm Mới Cập Nhật"),
-  reviews_eyebrow: z.string().trim().max(60).default("Phản hồi thực tế"),
+    .default(DEFAULT_STOREFRONT_CONTENT.newest_title),
+  reviews_eyebrow: z
+    .string()
+    .trim()
+    .max(60)
+    .default(DEFAULT_STOREFRONT_CONTENT.reviews_eyebrow),
   reviews_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề Đánh giá không được trống.")
     .max(120)
-    .default("Đánh Giá Từ Khách Hàng Đã Mua"),
-  how_it_works_eyebrow: z.string().trim().max(60).default("Quy trình 3 bước"),
+    .default(DEFAULT_STOREFRONT_CONTENT.reviews_title),
+  how_it_works_eyebrow: z
+    .string()
+    .trim()
+    .max(60)
+    .default(DEFAULT_STOREFRONT_CONTENT.how_it_works_eyebrow),
   how_it_works_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề Quy trình không được trống.")
     .max(120)
-    .default("Mua & Nhận Sản Phẩm Trong 3 Bước"),
+    .default(DEFAULT_STOREFRONT_CONTENT.how_it_works_title),
   how_it_works_steps: z
     .array(HowItWorksStepSchema)
     .min(1, "Cần ít nhất 1 bước quy trình.")
     .max(4, "Tối đa 4 bước quy trình.")
     .default(DEFAULT_HOW_IT_WORKS_STEPS),
-  faq_eyebrow: z.string().trim().max(60).default("Giải đáp & Cam kết"),
+  faq_eyebrow: z
+    .string()
+    .trim()
+    .max(60)
+    .default(DEFAULT_STOREFRONT_CONTENT.faq_eyebrow),
   faq_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề FAQ không được trống.")
     .max(120)
-    .default("Câu Hỏi Thường Gặp Về Mua Hàng & Bảo Hành"),
+    .default(DEFAULT_STOREFRONT_CONTENT.faq_title),
   faq_description: z
     .string()
     .trim()
     .max(260)
-    .default(
-      "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví và quyền lợi bảo hành hoàn tiền."
-    ),
+    .default(DEFAULT_STOREFRONT_CONTENT.faq_description),
   store_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề trang Cửa hàng không được trống.")
     .max(100)
-    .default("Cửa hàng sản phẩm"),
+    .default(DEFAULT_STOREFRONT_CONTENT.store_title),
   store_subtitle: z
     .string()
     .trim()
     .max(240)
-    .default(
-      "Lọc theo danh mục, Tự động / Thủ công, khoảng giá và trạng thái tồn kho theo nhu cầu."
-    ),
+    .default(DEFAULT_STOREFRONT_CONTENT.store_subtitle),
   custom_nav_links: z
     .array(NavLinkItemSchema)
     .max(4, "Tối đa 4 liên kết menu tùy chỉnh.")
@@ -386,7 +404,7 @@ export const StorefrontContentSchema = z.object({
 
 export const DEFAULT_FOOTER_SETTINGS = {
   copyright_text:
-    "Duyệt đơn & bàn giao trực tiếp qua ví · Hỗ trợ 08:00–23:00 (GMT+7).",
+    "Giao tự động 24/7 · Hỗ trợ 08:00–23:00 (GMT+7).",
   compliance_note:
     "Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.",
   custom_links: [] as z.infer<typeof NavLinkItemSchema>[],
@@ -398,7 +416,7 @@ export const FooterSettingsSchema = z.object({
     .trim()
     .max(160)
     .default(
-      "Duyệt đơn & bàn giao trực tiếp qua ví · Hỗ trợ 08:00–23:00 (GMT+7)."
+      "Giao tự động 24/7 · Hỗ trợ 08:00–23:00 (GMT+7)."
     ),
   compliance_note: z
     .string()
@@ -415,14 +433,12 @@ export const FooterSettingsSchema = z.object({
 
 export const AnnouncementSettingsSchema = z.object({
   enabled: z.boolean().default(true),
-  badge: z.string().trim().max(40).default("TỰ ĐỘNG 24/7"),
+  badge: z.string().trim().max(40).default(DEFAULT_ANNOUNCEMENT_SETTINGS.badge),
   text: z
     .string()
     .trim()
     .max(240)
-    .default(
-      "Giao sản phẩm Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & xử lý đơn thủ công 08:00–23:00"
-    ),
+    .default(DEFAULT_ANNOUNCEMENT_SETTINGS.text),
   href: SafeHrefSchema.default("/store"),
 });
 
@@ -546,29 +562,29 @@ export const PoliciesSettingsSchema = z.object({
 
 export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {
-    question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được đơn hàng?",
+    question: "Mua Acc xong bao lâu thì nhận được tài khoản & cần làm gì?",
     answer:
-      "Với sản phẩm tự động, hệ thống bàn giao tức thì 24/7 (< 1 Giây) ngay trong Hóa đơn & Kho đã mua. Với sản phẩm thủ công, quản trị viên trực xử lý trong khung 08:00–23:00 (GMT+7).",
+      "Acc tự chọn theo mã #MS và Acc Random giao tự động ngay sau khi thanh toán (< 1 giây) trong mục Đơn hàng. Sau khi đăng nhập thành công, bạn hãy đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay để bảo vệ tài khoản.",
   },
   {
-    question: "Nạp ví mất bao lâu để số dư được cộng?",
+    question: "Mua Vật phẩm Ingame / Gamepass có cần đưa mật khẩu không?",
     answer:
-      "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày.",
+      "Không. Các gói Gift Vật phẩm Ingame / Gamepass chỉ yêu cầu đúng Tên nhân vật (Username) hoặc Game ID (UID). Tuyệt đối không gửi mật khẩu khi mua vật phẩm dạng Gift.",
   },
   {
-    question: "Nếu sản phẩm gặp lỗi kỹ thuật thì chính sách bảo hành thế nào?",
+    question: "Đặt Cày thuê cần chuẩn bị gì để an toàn & nhanh xong?",
     answer:
-      "Bạn chỉ cần gửi Ticket bảo hành kèm mã đơn hàng (HLOI-YYYYMMDD-XXXXXX) và ảnh/video chứng minh lỗi. Đội ngũ kỹ thuật sẽ cấp sản phẩm mới thay thế hoặc hoàn 100% tiền về số dư ví theo Chính sách hoàn tiền.",
+      "Hãy kiểm tra kỹ điều kiện tiên quyết ghi trên trang gói cày (VD: Sea 2/3, cấp độ tối thiểu). Nếu tài khoản bật 2FA, hãy điền thêm Mã dự phòng (Backup Code) — ô nhập được che bảo mật và không lưu trên trình duyệt. Trong lúc đơn đang ở trạng thái Đang cày, vui lòng không đăng nhập game để tránh văng phiên.",
   },
   {
-    question: "Tôi có thể xem lại hoặc tải xuống sản phẩm đã mua trước đó không?",
+    question: "Nạp tiền vào ví bằng VietQR hoặc thẻ cào bao lâu thì có?",
     answer:
-      "Có. Toàn bộ sản phẩm và hóa đơn đã mua được lưu trữ an toàn theo tài khoản của bạn trong mục Đơn hàng và Kho sản phẩm đã mua. Bạn có thể xem lại, sao chép hoặc tải xuống tệp đính kèm bất cứ lúc nào.",
+      "Nạp bằng VietQR: quét đúng mã QR và giữ nguyên nội dung chuyển khoản là hệ thống tự cộng tiền vào ví sau vài giây. Nạp thẻ cào điện thoại nhận 75% mệnh giá và được shop duyệt trong khung giờ 08:00–23:00 (GMT+7).",
   },
   {
-    question: "Dữ liệu tài khoản và giao dịch của tôi được bảo mật ra sao?",
+    question: "Nếu Acc lỗi hoặc đơn cày thuê gặp vấn đề thì xử lý thế nào?",
     answer:
-      "Tài khoản được bảo vệ chặt chẽ theo quyền riêng tư từng người dùng theo Nghị định 13/2023/NĐ-CP, kèm sổ cái biến động số dư minh bạch cho mọi giao dịch nạp tiền, mua hàng và hoàn ví.",
+      "Bạn mở mục Chat hỗ trợ gửi kèm mã đơn hàng và ảnh/video chụp lỗi để shop kiểm tra trong khung giờ 08:00–23:00 (GMT+7). Toàn bộ hóa đơn, lịch sử TK | MK và ảnh bàn giao cày thuê đều lưu sẵn trong mục Đơn hàng.",
   },
 ];
 
@@ -641,31 +657,29 @@ export type TopupBonusTier = z.infer<typeof TopupBonusTierSchema>;
 export type FloatingDockButtonIcon = z.infer<typeof FloatingDockButtonIconSchema>;
 export type FloatingDockButton = z.infer<typeof FloatingDockButtonSchema>;
 
-export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại sản phẩm
-Trang web **KetStore** cung cấp nền tảng phân phối sản phẩm kỹ thuật số, tài khoản, công cụ tối ưu máy tính và các gói xử lý theo yêu cầu. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
+export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại dịch vụ Game
+Trang web **KetStore** cung cấp nền tảng dịch vụ game bao gồm **Bán Acc tự chọn (#MS) & Acc Random**, **Vật phẩm Ingame / Gamepass** và **Dịch vụ Cày thuê** cho Roblox / Blox Fruits, Free Fire, Liên Quân Mobile và các tựa game khác. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
 
-Các sản phẩm trên cửa hàng được chia thành **2 hình thức minh bạch**:
-- **Sản phẩm Tự động:** Thanh toán bằng số dư ví để hệ thống tự động bàn giao nội dung/tài nguyên ngay lập tức (< 1 giây, 24/7) vào Hóa đơn & Kho sản phẩm đã mua.
-- **Sản phẩm Thủ công:** Các gói dịch vụ kỹ thuật, cấu hình hoặc đơn hàng duyệt tay do quản trị viên kiểm tra và bàn giao trực tiếp vào Hóa đơn trong khung giờ trực **08:00–23:00 (GMT+7)**.
+Các mặt hàng trên cửa hàng được chia thành **2 hình thức xử lý minh bạch**:
+- **Bán Acc giao tự động (24/7):** Thanh toán bằng số dư ví để hệ thống tự động bàn giao thông tin **TK | MK** ngay lập tức (< 1 giây) vào Hóa đơn & mục Đơn hàng.
+- **Vật phẩm Ingame & Cày thuê (Xử lý thủ công):** Đơn hàng được đội ngũ shop / thợ cày kiểm tra, cập nhật tiến độ và gửi ảnh bàn giao trực tiếp trong khung giờ **08:00–23:00 (GMT+7)**.
 
 ## 2. Tài khoản & Ví điện tử thành viên
-- Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân để tránh tranh chấp quyền sở hữu đơn hàng.
-- Số dư ví trên hệ thống chỉ được dùng để thanh toán sản phẩm niêm yết tại KetStore và không hỗ trợ quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền theo chính sách bảo hành hợp lệ.
-- Khi nạp tiền vào Ví trên web qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã đơn chuyển khoản** hệ thống cấp. Giao dịch chuyển khoản được đối soát và cộng số dư nhanh chóng hoặc trong khung giờ trực **08:00–23:00 (GMT+7)**.
+- Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân trên web để tránh tranh chấp quyền sở hữu đơn hàng.
+- Số dư ví trên hệ thống chỉ được dùng để thanh toán dịch vụ niêm yết tại KetStore và không quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền về ví theo chính sách hợp lệ.
+- Khi nạp tiền vào Ví qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã nội dung chuyển khoản** hệ thống cấp. Nạp thẻ cào điện thoại nhận 75% mệnh giá và được kiểm duyệt trong khung giờ **08:00–23:00 (GMT+7)**.
 
-## 3. Quy tắc sử dụng sản phẩm & Giới hạn thiết bị
-- Mỗi sản phẩm bàn giao chỉ phục vụ cho **một đơn hàng duy nhất** sau khi thanh toán thành công.
-- Một số phần mềm áp dụng cơ chế khóa thiết bị hoặc giới hạn số máy sử dụng cùng lúc theo quy định riêng. Vui lòng đọc kỹ phần **Thông số & Hướng dẫn** trước khi sử dụng.
-- Khách hàng có trách nhiệm lưu giữ hoặc sao lưu tệp cấu hình cá nhân trước khi cài lại hệ điều hành hay thay đổi phần cứng.
+## 3. Quy tắc nhận Acc, Gift Vật phẩm & Cày thuê an toàn
+- **Mua Acc Game:** Nên quay video từ lúc nhận TK | MK đến lúc đăng nhập game. Ngay sau khi kiểm tra đúng mô tả, hãy đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA.
+- **Mua Vật phẩm / Gamepass (Gift):** Chỉ nhập đúng **Username / UID** trong game — tuyệt đối không cần cung cấp mật khẩu tài khoản. Nhập sai UID có thể gửi nhầm sang người khác.
+- **Đặt Cày thuê:** Kiểm tra kỹ điều kiện tiên quyết ghi trên trang gói cày (Sea/Level tối thiểu). Không đăng nhập game trong lúc đơn đang ở trạng thái **Đang xử lý** để tránh văng phiên cày; đổi mật khẩu lại sau khi nhận bàn giao hoàn tất.
 
 ## 4. Hành vi bị nghiêm cấm
-- Chia sẻ, rò rỉ hoặc bán lại trái phép sản phẩm, liên kết tải nội bộ hay tài liệu hướng dẫn thuộc đơn hàng cá nhân.
-- Lợi dụng lỗi kỹ thuật, thực hiện thao tác spam đăng ký/đăng nhập, giả mạo biên lai chuyển khoản hoặc cố tình khiếu nại gian lận sau khi đơn hàng đã được bàn giao thành công.
-- Tài khoản vi phạm có thể bị tạm khóa quyền truy cập hoặc từ chối bảo hành để bảo vệ an toàn chung cho cộng đồng.
+- Giả mạo biên lai chuyển khoản, gửi thẻ cào đã qua sử dụng nhiều lần, spam đơn hoặc khiếu nại gian lận sau khi Acc / dịch vụ đã được bàn giao đúng mô tả.
+- Lợi dụng lỗi hệ thống hoặc chia sẻ dữ liệu đơn hàng của người khác. Tài khoản vi phạm có thể bị tạm khóa để đảm bảo an toàn cho cộng đồng.
 
-## 5. Giới hạn trách nhiệm & Hỗ trợ khiếu nại
-- KetStore không chịu trách nhiệm đối với rủi ro phát sinh do khách hàng tải tệp từ nguồn không chính thống ngoài hệ thống hoặc sử dụng trái với điều khoản của bên thứ ba.
-- Mọi thắc mắc, khiếu nại về đơn hàng hoặc giao dịch ví vui lòng gửi **Ticket bảo hành** tại [/tickets](/tickets) kèm mã đơn hàng để đội ngũ trực xử lý trong khung **08:00–23:00 (GMT+7)** hàng ngày.`;
+## 5. Hỗ trợ & Giải quyết khiếu nại
+- Mọi thắc mắc về Acc lỗi, tiến độ cày thuê hoặc giao dịch nạp ví vui lòng gửi qua **Chat hỗ trợ** tại [/tickets](/tickets) kèm mã đơn hàng và ảnh/video bằng chứng để shop kiểm tra trong khung giờ **08:00–23:00 (GMT+7)** hàng ngày.`;
 
 export const DEFAULT_PRIVACY_MD = `## 1. Cam kết tuân thủ Nghị định 13/2023/NĐ-CP
 **KetStore** tôn trọng và cam kết bảo vệ dữ liệu cá nhân của khách hàng theo đúng tinh thần **Nghị định 13/2023/NĐ-CP** của Chính phủ về bảo vệ dữ liệu cá nhân. Chính sách này giải thích rõ dữ liệu nào được thu thập, mục đích sử dụng và quyền kiểm soát của bạn.
@@ -696,35 +710,33 @@ Bạn có toàn quyền:
 - Yêu cầu giải thích, trích xuất lịch sử giao dịch cá nhân hoặc đề nghị khóa tài khoản ngừng sử dụng dịch vụ thông qua [Trung tâm hỗ trợ](/support) trong giờ trực **08:00–23:00 (GMT+7)**.
 - Mọi yêu cầu hợp lệ về dữ liệu cá nhân được tiếp nhận và phản hồi chậm nhất trong vòng **72 giờ làm việc** kể từ khi gửi yêu cầu xác thực.`;
 
-export const DEFAULT_REFUND_MD = `## 1. Nguyên tắc chung đối với sản phẩm số & dịch vụ
-Vì **sản phẩm kỹ thuật số** mang tính định danh duy nhất ngay tại thời điểm bàn giao nội dung, đơn hàng đã bàn giao thành công mặc định **không hoàn tiền vì lý do thay đổi ý định cá nhân**. Tuy nhiên, KetStore cam kết **bảo hành 1-đổi-1 hoặc hoàn 100% giá trị vào số dư ví** nếu lỗi xuất phát từ sản phẩm hoặc hệ thống.
+export const DEFAULT_REFUND_MD = `## 1. Quy định chung đối với sản phẩm số
+Vì sản phẩm số được giao ngay nội dung sau khi thanh toán, đơn hàng đã giao thành công mặc định **không hoàn tiền nếu bạn đổi ý hoặc mua nhầm**. Chính sách bảo hành (nếu có) sẽ được ghi rõ trực tiếp trên từng trang sản phẩm — không phải sản phẩm nào cũng áp dụng bảo hành giống nhau.
 
-## 2. Các trường hợp được bảo hành đổi mới hoặc hoàn ví 100%
-Khách hàng được quyền yêu cầu cấp lại sản phẩm mới miễn phí hoặc hoàn đủ số tiền đã thanh toán vào **Số dư ví KetStore** trong các trường hợp sau:
-- **Sản phẩm lỗi kỹ thuật:** Mã/tài nguyên bàn giao không hợp lệ, đã bị vô hiệu hóa trước thời điểm giao hoặc không hoạt động trên đúng điều kiện mà trang sản phẩm đã cam kết.
-- **Hết tồn kho đối với đơn thủ công / đặt trước:** Nếu đơn hàng chờ duyệt chưa thể bàn giao trong thời hạn cam kết và khách hàng không muốn chờ bổ sung kho.
-- **Quá hạn cam kết SLA:** Đơn hàng thủ công có cam kết thời gian xử lý không được bàn giao đúng hạn do nguyên nhân từ phía cửa hàng.
-- **Trừ tiền trùng lặp do lỗi kỹ thuật:** Hệ thống phát sinh hai giao dịch trừ ví giống nhau cho cùng một thao tác mua hàng.
+## 2. Các trường hợp được hỗ trợ đổi hoặc hoàn tiền về ví
+- **Sản phẩm có ghi chính sách bảo hành** và phát sinh lỗi đúng trong phạm vi bảo hành đã ghi trên trang sản phẩm.
+- **Đơn thủ công không thể thực hiện được** do hết hàng hoặc shop không nhận xử lý tiếp.
+- **Lỗi hệ thống trừ tiền trùng** cho cùng một lần bấm mua.
 
-## 3. Các trường hợp từ chối hoàn tiền & bảo hành
-- Sản phẩm đã được kích hoạt và xác nhận hoạt động thành công tại thời điểm bàn giao.
-- Khách hàng tự chia sẻ tài nguyên cho người khác, vi phạm giới hạn thiết bị hoặc làm lộ thông tin công khai dẫn đến bị khóa.
-- Khách hàng mua nhầm sản phẩm khác nhu cầu hoặc thiết bị không đáp ứng điều kiện tối thiểu đã ghi chú rõ trước khi mua.
-- Tài khoản bên thứ ba bị xử phạt do vi phạm quy tắc sử dụng của nhà phát hành.
+## 3. Các trường hợp không hỗ trợ hoàn tiền
+- Sản phẩm không ghi bảo hành hoặc đã hết thời gian bảo hành ghi trên trang sản phẩm.
+- Sản phẩm đã nhận và sử dụng bình thường tại thời điểm giao.
+- Khách tự chia sẻ cho người khác, làm lộ thông tin hoặc vi phạm quy định của bên thứ ba.
+- Khách mua nhầm món hoặc thiết bị không tương thích với mô tả đã ghi trước khi mua.
 
-## 4. Quy trình gửi yêu cầu bảo hành & Cam kết thời gian xử lý (SLA)
-1. Truy cập mục [Hỗ trợ đơn hàng](/tickets) hoặc [Trung tâm hỗ trợ](/support).
-2. Cung cấp **Mã đơn hàng ("HLOI-YYYYMMDD-XXXXXX")**, mô tả lỗi và đính kèm ảnh chụp/video màn hình lúc sử dụng hoặc thông báo lỗi.
-3. Đội ngũ kỹ thuật tiếp nhận và phản hồi lần đầu trong **15 – 60 phút** thuộc khung giờ trực **08:00–23:00 (GMT+7)** mỗi ngày (các yêu cầu gửi ngoài giờ sẽ được ưu tiên xử lý ngay từ **08:00** sáng hôm sau).
-4. Sau khi xác minh lỗi hợp lệ, chúng tôi đổi mới hoặc thực hiện hoàn tiền trong vòng **tối đa 2 giờ làm việc**.
+## 4. Cách gửi yêu cầu hỗ trợ
+1. Mở mục [Chat hỗ trợ](/tickets) hoặc [Trung tâm hỗ trợ](/support).
+2. Gửi kèm **Mã đơn hàng**, mô tả ngắn gọn vấn đề và ảnh chụp màn hình lỗi (nếu có).
+3. Shop kiểm tra và phản hồi trong giờ làm việc **08:00–23:00 (GMT+7)** hằng ngày.
 
-## 5. Phương thức hoàn tiền & Xử lý nạp chuyển khoản nhầm
-- Mọi khoản hoàn tiền hợp lệ được cộng trực tiếp **ngay lập tức** vào **Số dư ví thành viên** sau khi duyệt hoàn và ghi nhận minh bạch trong Sổ cái ví để bạn đối chiếu hoặc chọn mua gói sản phẩm thay thế.
-- Trường hợp chuyển khoản ngân hàng sai nội dung đối soát hoặc dư tiền, vui lòng giữ lại biên lai chuyển khoản và gửi qua [Ticket hỗ trợ](/tickets); giao dịch đối soát bù được xử lý trong **15 – 60 phút** khung giờ trực **08:00–23:00 (GMT+7)**.`;
+## 5. Hoàn tiền & chuyển khoản nhầm
+- Khoản hoàn tiền hợp lệ (nếu được duyệt) sẽ được cộng trực tiếp vào **Số dư ví** trên web.
+- Nếu chuyển khoản nạp ví sai nội dung hoặc nhầm số tiền, giữ lại biên lai chuyển khoản và nhắn qua mục [Chat hỗ trợ](/tickets) để shop kiểm tra giúp bạn.`;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   store_name: "KetStore",
-  store_tagline: "Sản Phẩm Số Chính Hãng · Giao Tự Động 24/7",
+  store_tagline:
+    "Shop Acc Game, Vật Phẩm Ingame & Cày Thuê — Roblox, Blox Fruits, Free Fire, Liên Quân",
   logo_url: null,
   favicon_url: null,
   og_image_url: null,
@@ -745,10 +757,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
-    badge: "Giao Tự Động 24/7 · Hỗ Trợ 08:00–23:00",
-    title: "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
+    badge: "Acc tự động 24/7 · Cày thuê & Vật phẩm 08:00–23:00",
+    title: "Shop Acc Game, Vật Phẩm & Cày Thuê Uy Tín",
     subtitle:
-      "Thanh toán nhanh bằng số dư ví hoặc VietQR, nhận sản phẩm tức thì 24/7 và bảo hành rõ ràng ngay tại hóa đơn.",
+      "Acc giao tự động 24/7, nạp ví VietQR / thẻ cào nhanh gọn — Blox Fruits, Roblox, Free Fire, Liên Quân.",
     primary_cta_label: "Xem cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp ví",
@@ -765,10 +777,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     gojo: {
       enabled: true,
       badge: "",
-      label: "Sản Phẩm Số & Bản Quyền",
+      label: "Bán Acc Tự Chọn & Random",
       cta_label: "",
-      subtitle: "Từ 29.000 ₫ · Giao tự động & Lưu hóa đơn",
-      href: "/store",
+      subtitle: "Giao TK | MK tự động 24/7 · Lưu sẵn tại Đơn hàng",
+      href: "/store?service=acc",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
@@ -776,10 +788,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     sukuna: {
       enabled: true,
       badge: "",
-      label: "Sản Phẩm Giao Tự Động 24/7",
+      label: "Vật Phẩm Ingame & Gamepass",
       cta_label: "",
-      subtitle: "Từ 49.000 ₫ · Nhận ngay sau khi thanh toán",
-      href: "/store?mode=auto",
+      subtitle: "Gift qua Username / UID · Không cần mật khẩu",
+      href: "/store?service=item",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
@@ -787,10 +799,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     leon: {
       enabled: true,
       badge: "",
-      label: "Sản Phẩm Thủ Công & Theo Yêu Cầu",
+      label: "Dịch Vụ Cày Thuê Game",
       cta_label: "",
-      subtitle: "Từ 99.000 ₫ · Hỗ trợ khung 08:00–23:00",
-      href: "/store?mode=manual",
+      subtitle: "Cập nhật tiến độ trực tiếp · Hỗ trợ 08:00–23:00",
+      href: "/store?service=boosting",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
@@ -843,14 +855,18 @@ const LEGACY_SEED_VALUES = {
   storeTagline: new Set([
     "License Key & Sản phẩm số tự động 24/7",
     "License Key, Công Cụ Số & Dịch Vụ Kỹ Thuật",
+    "Sản Phẩm Số Chính Hãng · Giao Tự Động 24/7",
+    "Sản phẩm số giao tự động 24/7 & xử lý thủ công",
   ]),
   announcementBadge: new Set([
     "TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00",
     "KHO KEY BẢN QUYỀN",
     "DUYỆT ĐƠN 08:00–23:00",
+    "TỰ ĐỘNG 24/7",
   ]),
   globalAnnouncementContentMd: new Set([
     DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS.content_md.trim(),
+    "- Giờ hỗ trợ & duyệt đơn thủ công: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví bội số **1.000 ₫** (gợi ý **20.000 ₫, 50.000 ₫, 100.000 ₫...**) bằng VietQR hoặc thẻ cào.\n- Cần hỏi về đơn hàng, mở **Chat hỗ trợ** gửi kèm mã đơn và hình ảnh.",
   ]),
   announcementText: new Set([
     "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn",
@@ -859,71 +875,148 @@ const LEGACY_SEED_VALUES = {
     "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)",
     "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00",
     "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00",
+    "Giao sản phẩm Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & xử lý đơn thủ công 08:00–23:00",
+    "Hàng tự động giao ngay 24/7 · Nạp ví VietQR tự động · Hỗ trợ 08:00–23:00",
   ]),
-  trust1Title: new Set(["Giao Key Trong 1 Giây", "Giao Key Tự Động 24/7", "Kiểm Duyệt & Bàn Giao Kỹ"]),
+  trust1Title: new Set(["Giao Key Trong 1 Giây", "Giao Key Tự Động 24/7", "Kiểm Duyệt & Bàn Giao Kỹ", "Giao Tự Động 24/7"]),
   trust1Desc: new Set([
     "Với sản phẩm giao tự động, thanh toán bằng số dư ví sẽ cấp mã ngay trong hóa đơn 24/7.",
     "Sản phẩm giao tự động cấp License Key tức thì ngay sau khi thanh toán; đơn dịch vụ được kiểm duyệt kỹ 08:00–23:00.",
     "Mỗi đơn hàng đều được quản trị viên kiểm tra và gửi License Key hoặc dịch vụ trực tiếp vào hóa đơn.",
+    "Sản phẩm tự động bàn giao tức thì ngay sau khi thanh toán; đơn thủ công được kiểm duyệt kỹ 08:00–23:00.",
   ]),
   trust2Desc: new Set([
     "Chuyển khoản VietQR đối soát trong khung 08:00–23:00 (GMT+7) hoặc ZaloPay tự động khi mở.",
+    "Vào Ví tạo đơn nạp, quét mã QR ngân hàng VietQR gắn sẵn số tiền & mã đơn khung 08:00–23:00 (GMT+7).",
   ]),
   howStep1Desc: new Set([
     "Tạo tài khoản nhanh chỉ với tên đăng nhập, nạp tiền qua QR Ngân hàng (duyệt khung 08:00–23:00) hoặc ZaloPay (khi bật).",
+    "Tạo tài khoản nhanh chỉ với tên đăng nhập, vào Ví nhận mã QR ngân hàng VietQR kèm mã đơn nạp.",
   ]),
-  howStep3Title: new Set(["Nhận key tức thì tại hóa đơn", "Admin duyệt & Bàn giao tại hóa đơn"]),
+  howStep3Title: new Set([
+    "Nhận key tức thì tại hóa đơn",
+    "Admin duyệt & Bàn giao tại hóa đơn",
+    "Nhận sản phẩm & Hóa đơn tức thì",
+  ]),
   howStep3Desc: new Set([
     "Đơn hàng giao tự động cấp mã sau 1 giây bằng số dư ví; sao chép hoặc tải tệp .txt bất cứ lúc nào.",
     "Quản trị viên kiểm duyệt đơn trong khung 08:00–23:00 (GMT+7) và gửi Key/kết quả vào Hóa đơn & Kho đã mua.",
+    "Đơn tự động giao ngay sau thanh toán (< 1s); đơn thủ công được Admin duyệt và gửi vào Hóa đơn & Kho đã mua.",
   ]),
   faq1Answer: new Set([
     "Ngay lập tức (1 giây, 24/7) đối với sản phẩm giao tự động khi bạn đã có số dư ví. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật, quản trị viên sẽ xử lý trong khung giờ trực 08:00–23:00 (GMT+7).",
     "Với sản phẩm giao tự động, hệ thống cấp License Key tức thì 24/7 (< 1 Giây) ngay trong Hóa đơn & Kho đã mua. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật theo SLA, quản trị viên trực xử lý trong khung 08:00–23:00 (GMT+7).",
     "Mọi đơn hàng và yêu cầu dịch vụ đều được Admin kiểm duyệt trực tiếp trong khung giờ 08:00–23:00 (GMT+7) để đảm bảo giao đúng Key/tài khoản chuẩn và kèm hướng dẫn cụ thể vào Hóa đơn & Kho đã mua.",
+    "Với sản phẩm tự động, hệ thống bàn giao tức thì 24/7 (< 1 Giây) ngay trong Hóa đơn & Kho đã mua. Với sản phẩm thủ công, quản trị viên trực xử lý trong khung 08:00–23:00 (GMT+7).",
+    "Hàng giao tự động sẽ có ngay trong mục Đơn hàng sau khi thanh toán. Hàng thủ công sẽ được shop kiểm tra và giao trong giờ làm việc 08:00–23:00 (GMT+7).",
   ]),
   faq2Answer: new Set([
     "Giao dịch qua cổng ZaloPay QR (khi kích hoạt) được cộng tự động sau vài giây. Với chuyển khoản ngân hàng VietQR duyệt tay, giao dịch sẽ được đối soát và cộng số dư trong khung giờ trực 08:00–23:00 hàng ngày.",
     "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày (hoặc tự động sau vài giây khi bật Webhook ngân hàng).",
+    "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày.",
+    "Khi tạo lệnh nạp bằng VietQR, bạn quét đúng mã QR và giữ nguyên nội dung chuyển khoản là tiền tự cộng vào ví. Nếu nạp thẻ cào, shop sẽ duyệt trong khung giờ 08:00–23:00 (GMT+7).",
+  ]),
+  faq3Answer: new Set([
+    "Bạn chỉ cần gửi Ticket bảo hành kèm mã đơn hàng (HLOI-YYYYMMDD-XXXXXX) và ảnh/video chứng minh lỗi. Đội ngũ kỹ thuật sẽ cấp sản phẩm mới thay thế hoặc hoàn 100% tiền về số dư ví theo Chính sách hoàn tiền.",
+    "Bạn nhắn qua mục Hỗ trợ kèm mã đơn hàng và ảnh chụp lỗi để shop kiểm tra. Tùy từng sản phẩm có ghi rõ điều kiện bảo hành trên trang sản phẩm hay không, shop sẽ hỗ trợ xử lý phù hợp.",
   ]),
   heroBadge: new Set([
     "Giao Key Tự Động 24/7",
     "Giao Key Tự Động 24/7 (< 1 Giây) · Hỗ Trợ Dịch Vụ 08:00–23:00",
     "Giao Key Qua Ví · Hỗ Trợ 08:00–23:00",
     "Duyệt Thủ Công · 08:00–23:00",
+    "Giao Tự Động 24/7 · Hỗ Trợ 08:00–23:00",
+    "Giao tự động 24/7 · Hỗ trợ 08:00–23:00",
   ]),
-  heroTitle: new Set(["Nền Tảng License Key & Công Cụ Số Cao Cấp"]),
+  heroTitle: new Set([
+    "Nền Tảng License Key & Công Cụ Số Cao Cấp",
+    "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
+    "Mua Nhanh, Nhận Hàng Tự Động 24/7",
+  ]),
   heroSubtitle: new Set([
     "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
     "Thanh toán bằng số dư ví để nhận License Key tự động sau 1 giây (24/7). Nạp chuyển khoản ngân hàng & dịch vụ kỹ thuật được trực duyệt khung 08:00–23:00 (GMT+7).",
     "Thanh toán bằng số dư ví hoặc quét VietQR tự động nhận License Key tức thì 24/7; gói dịch vụ kỹ thuật & bảo hành trực tiếp 08:00–23:00 (GMT+7).",
     "Thanh toán an toàn bằng số dư ví; quản trị viên trực duyệt nạp ví VietQR và bàn giao từng đơn hàng khung 08:00–23:00 (GMT+7).",
+    "Thanh toán nhanh bằng số dư ví hoặc VietQR, nhận sản phẩm tức thì 24/7 và bảo hành rõ ràng ngay tại hóa đơn.",
+    "Nạp ví bằng VietQR hoặc thẻ cào, thanh toán gọn nhẹ và nhận hàng ngay trong mục Đơn hàng.",
   ]),
   heroPrimaryCta: new Set(["Khám phá cửa hàng"]),
   heroSecondaryCta: new Set(["Nạp ví ngay", "Nạp số dư ví"]),
-  slotGojoLabel: new Set(["Bộ sưu tập nổi bật 01", "License Key & Bản Quyền Số"]),
+  slotGojoLabel: new Set([
+    "Bộ sưu tập nổi bật 01",
+    "License Key & Bản Quyền Số",
+    "Sản Phẩm Số & Bản Quyền",
+  ]),
   slotGojoSubtitle: new Set([
     "Tối ưu hiệu năng & Trải nghiệm",
     "Từ 29.000 ₫ · Cấp mã tức thì qua ví 24/7",
     "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
     "Từ 29.000 ₫ · Kiểm duyệt & giao qua hóa đơn",
+    "Từ 29.000 ₫ · Giao tự động & Lưu hóa đơn",
     "",
   ]),
-  slotSukunaLabel: new Set(["Bộ sưu tập nổi bật 02"]),
-  slotSukunaSubtitle: new Set(["Công cụ hỗ trợ & Tiện ích", ""]),
-  slotLeonLabel: new Set(["Dịch vụ theo yêu cầu"]),
-  slotLeonSubtitle: new Set(["Xử lý đơn SLA · Bảo hành minh bạch", ""]),
-  showcaseEyebrow: new Set(["Bộ sưu tập nổi bật"]),
-  showcaseTitle: new Set(["Danh Mục Chủ Đề Chuyên Dụng", "Nhóm Sản Phẩm & Dịch Vụ Chính"]),
-  showcaseDesc: new Set(["Khám phá các dòng License Key, công cụ tối ưu PC và gói cài đặt kỹ thuật."]),
-  featuredTitle: new Set(["License Key Được Quan Tâm Nhất"]),
-  howTitle: new Set(["Mua & Nhận License Key Trong 3 Bước"]),
-  faqTitle: new Set(["Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành"]),
-  storeTitle: new Set(["Cửa hàng License Key"]),
+  slotSukunaLabel: new Set(["Bộ sưu tập nổi bật 02", "Sản Phẩm Giao Tự Động 24/7"]),
+  slotSukunaSubtitle: new Set([
+    "Công cụ hỗ trợ & Tiện ích",
+    "Từ 49.000 ₫ · Nhận ngay sau khi thanh toán",
+    "",
+  ]),
+  slotLeonLabel: new Set([
+    "Dịch vụ theo yêu cầu",
+    "Sản Phẩm Thủ Công & Theo Yêu Cầu",
+  ]),
+  slotLeonSubtitle: new Set([
+    "Xử lý đơn SLA · Bảo hành minh bạch",
+    "Từ 99.000 ₫ · Hỗ trợ khung 08:00–23:00",
+    "",
+  ]),
+  showcaseEyebrow: new Set(["Bộ sưu tập nổi bật", "Danh mục trọng tâm"]),
+  showcaseTitle: new Set([
+    "Danh Mục Chủ Đề Chuyên Dụng",
+    "Nhóm Sản Phẩm & Dịch Vụ Chính",
+    "Nhóm Sản Phẩm Tự Động & Thủ Công",
+  ]),
+  showcaseDesc: new Set([
+    "Khám phá các dòng License Key, công cụ tối ưu PC và gói cài đặt kỹ thuật.",
+    "Khám phá đa dạng sản phẩm số giao tự động 24/7 và các gói xử lý thủ công uy tín.",
+  ]),
+  featuredTitle: new Set([
+    "License Key Được Quan Tâm Nhất",
+    "Sản Phẩm Được Quan Tâm Nhất",
+  ]),
+  newestTitle: new Set(["Sản Phẩm Mới Cập Nhật"]),
+  freeTitle: new Set(["Kho Sản Phẩm Miễn Phí", "Kho License Key Miễn Phí"]),
+  howTitle: new Set([
+    "Mua & Nhận License Key Trong 3 Bước",
+    "Mua & Nhận Sản Phẩm Trong 3 Bước",
+  ]),
+  bottomCtaEyebrow: new Set(["Sẵn sàng kích hoạt"]),
+  bottomCtaTitle: new Set([
+    "Chọn Gói Sản Phẩm Phù Hợp & Nhận Bàn Giao Qua Hóa Đơn",
+  ]),
+  bottomCtaDesc: new Set([
+    "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và được Admin kiểm duyệt bàn giao rõ ràng.",
+  ]),
+  faqEyebrow: new Set(["Giải đáp & Cam kết"]),
+  faqTitle: new Set([
+    "Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành",
+    "Câu Hỏi Thường Gặp Về Mua Hàng & Bảo Hành",
+  ]),
+  faqDescription: new Set([
+    "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví và quyền lợi bảo hành hoàn tiền.",
+    "Giải đáp nhanh về cách nạp ví, mua hàng và liên hệ hỗ trợ khi cần.",
+  ]),
+  storeTitle: new Set(["Cửa hàng License Key", "Cửa hàng sản phẩm"]),
+  storeSubtitle: new Set([
+    "Lọc theo danh mục, Tự động / Thủ công, khoảng giá và trạng thái tồn kho theo nhu cầu.",
+    "Lọc theo danh mục, hàng tự động / thủ công, mức giá và tình trạng còn hàng.",
+  ]),
   bottomSecondaryCta: new Set(["Nạp ví ZaloPay"]),
   footerCopyright: new Set([
     "Giao License Key tự động 24/7.",
     "Giao Key tự động qua số dư ví 24/7 · Trực duyệt chuyển khoản & hỗ trợ 08:00–23:00 (GMT+7).",
+    "Duyệt đơn & bàn giao trực tiếp qua ví · Hỗ trợ 08:00–23:00 (GMT+7).",
   ]),
   termsMd: new Set([
     "## Điều khoản sử dụng\n\nKhách hàng vui lòng tuân thủ quy định sử dụng License Key hợp lệ trên đúng thiết bị/tài khoản được cấp phép.",
@@ -1102,6 +1195,19 @@ export function upgradeLegacyDefaultSettings(
       DEFAULT_STOREFRONT_CONTENT.featured_title;
   }
   if (
+    LEGACY_SEED_VALUES.newestTitle.has(
+      next.storefront_content.newest_title.trim()
+    )
+  ) {
+    next.storefront_content.newest_title =
+      DEFAULT_STOREFRONT_CONTENT.newest_title;
+  }
+  if (
+    LEGACY_SEED_VALUES.freeTitle.has(next.storefront_content.free_title.trim())
+  ) {
+    next.storefront_content.free_title = DEFAULT_STOREFRONT_CONTENT.free_title;
+  }
+  if (
     LEGACY_SEED_VALUES.howTitle.has(
       next.storefront_content.how_it_works_title.trim()
     )
@@ -1110,9 +1216,44 @@ export function upgradeLegacyDefaultSettings(
       DEFAULT_STOREFRONT_CONTENT.how_it_works_title;
   }
   if (
+    LEGACY_SEED_VALUES.bottomCtaEyebrow.has(
+      next.storefront_content.bottom_cta.eyebrow.trim()
+    )
+  ) {
+    next.storefront_content.bottom_cta.eyebrow = DEFAULT_BOTTOM_CTA.eyebrow;
+  }
+  if (
+    LEGACY_SEED_VALUES.bottomCtaTitle.has(
+      next.storefront_content.bottom_cta.title.trim()
+    )
+  ) {
+    next.storefront_content.bottom_cta.title = DEFAULT_BOTTOM_CTA.title;
+  }
+  if (
+    LEGACY_SEED_VALUES.bottomCtaDesc.has(
+      next.storefront_content.bottom_cta.description.trim()
+    )
+  ) {
+    next.storefront_content.bottom_cta.description =
+      DEFAULT_BOTTOM_CTA.description;
+  }
+  if (
+    LEGACY_SEED_VALUES.faqEyebrow.has(next.storefront_content.faq_eyebrow.trim())
+  ) {
+    next.storefront_content.faq_eyebrow = DEFAULT_STOREFRONT_CONTENT.faq_eyebrow;
+  }
+  if (
     LEGACY_SEED_VALUES.faqTitle.has(next.storefront_content.faq_title.trim())
   ) {
     next.storefront_content.faq_title = DEFAULT_STOREFRONT_CONTENT.faq_title;
+  }
+  if (
+    LEGACY_SEED_VALUES.faqDescription.has(
+      next.storefront_content.faq_description.trim()
+    )
+  ) {
+    next.storefront_content.faq_description =
+      DEFAULT_STOREFRONT_CONTENT.faq_description;
   }
   if (
     LEGACY_SEED_VALUES.storeTitle.has(
@@ -1120,6 +1261,14 @@ export function upgradeLegacyDefaultSettings(
     )
   ) {
     next.storefront_content.store_title = DEFAULT_STOREFRONT_CONTENT.store_title;
+  }
+  if (
+    LEGACY_SEED_VALUES.storeSubtitle.has(
+      next.storefront_content.store_subtitle.trim()
+    )
+  ) {
+    next.storefront_content.store_subtitle =
+      DEFAULT_STOREFRONT_CONTENT.store_subtitle;
   }
   if (
     LEGACY_SEED_VALUES.bottomSecondaryCta.has(
@@ -1272,7 +1421,27 @@ export function upgradeLegacyDefaultSettings(
     LEGACY_SEED_VALUES.faq2Answer.has(next.faq_items[1].answer.trim())
   ) {
     next.faq_items = next.faq_items.map((item, idx) =>
-      idx === 1 ? { ...item, answer: DEFAULT_FAQ_ITEMS[1]!.answer } : item
+      idx === 1
+        ? {
+            ...item,
+            question: DEFAULT_FAQ_ITEMS[1]!.question,
+            answer: DEFAULT_FAQ_ITEMS[1]!.answer,
+          }
+        : item
+    );
+  }
+  if (
+    next.faq_items[2] &&
+    LEGACY_SEED_VALUES.faq3Answer.has(next.faq_items[2].answer.trim())
+  ) {
+    next.faq_items = next.faq_items.map((item, idx) =>
+      idx === 2
+        ? {
+            ...item,
+            question: DEFAULT_FAQ_ITEMS[2]!.question,
+            answer: DEFAULT_FAQ_ITEMS[2]!.answer,
+          }
+        : item
     );
   }
 

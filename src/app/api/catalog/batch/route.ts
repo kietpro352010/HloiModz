@@ -3,6 +3,10 @@ import {
   extractClientIpFromHeaders,
   readBoundedJsonBody,
 } from "@/lib/http/request-guard";
+import {
+  extractAccountCode,
+  extractExplicitGameServiceType,
+} from "@/lib/game/presets";
 import { tryCreatePublicAnonClient } from "@/lib/supabase/public";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
@@ -102,12 +106,27 @@ async function handleCatalogBatch(
   }
 
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("products_public")
       .select(
-        "id, slug, name, price, product_mode, operational_status, is_on_sale, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, is_visible"
+        "id, slug, name, price, product_mode, operational_status, is_on_sale, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, is_visible, product_specs"
       )
       .in("slug", cleanSlugs);
+
+    if (
+      error &&
+      (error.code === "42703" ||
+        String(error.message ?? "").toLowerCase().includes("product_specs"))
+    ) {
+      const legacyRes = await supabase
+        .from("products_public")
+        .select(
+          "id, slug, name, price, product_mode, operational_status, is_on_sale, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, is_visible"
+        )
+        .in("slug", cleanSlugs);
+      data = legacyRes.data as typeof data;
+      error = legacyRes.error;
+    }
 
     if (error || !Array.isArray(data)) {
       return buildDegradedResponse();
@@ -148,6 +167,8 @@ async function handleCatalogBatch(
           in_stock: Boolean(row.in_stock),
           allow_preorder: Boolean(row.allow_preorder),
           badge_text: row.badge_text ?? null,
+          account_code: extractAccountCode(row),
+          game_service_type: extractExplicitGameServiceType(row),
         };
       });
 

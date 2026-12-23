@@ -4,6 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { PDP_QUANTITY_CHANGE_EVENT } from "@/components/store/PurchaseModal";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
+import type { GameServiceType } from "@/lib/supabase/types";
 
 export interface ProductBuyOptionsProps {
   productId: string;
@@ -13,6 +14,7 @@ export interface ProductBuyOptionsProps {
   allowPreorder?: boolean;
   isFixedAuto?: boolean;
   hasFiniteStock?: boolean;
+  gameServiceType?: GameServiceType | null;
 }
 
 export function ProductBuyOptions({
@@ -23,6 +25,7 @@ export function ProductBuyOptions({
   allowPreorder = false,
   isFixedAuto = false,
   hasFiniteStock = false,
+  gameServiceType = null,
 }: ProductBuyOptionsProps) {
   const baseId = useId();
   const qtyInputId = `${baseId}-pdp-qty`;
@@ -100,8 +103,25 @@ export function ProductBuyOptions({
     return null;
   }
 
+  if (effectiveMax === 1) {
+    const isSingleAcc = gameServiceType === "account";
+    return (
+      <div
+        data-testid="pdp-single-stock-banner"
+        className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/20 bg-white px-3 py-2 text-xs dark:border-[#272D3D] dark:bg-[#111622] sm:px-3.5 sm:py-2.5"
+      >
+        <span className="font-semibold text-slate-900 dark:text-[#FAFAFA]">
+          {isSingleAcc ? "Sẵn 1 tài khoản duy nhất" : "Số lượng mua"}
+        </span>
+        <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+          {isSingleAcc ? "x1 · Độc bản" : "x1 (Còn 1)"}
+        </span>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-900/20 bg-white p-3.5 dark:border-[#272D3D] dark:bg-[#111622]">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-900/20 bg-white px-3 py-2 sm:gap-3 sm:p-3.5 dark:border-[#272D3D] dark:bg-[#111622]">
       <div>
         <label
           htmlFor={qtyInputId}
@@ -120,14 +140,14 @@ export function ProductBuyOptions({
         </span>
       </div>
 
-      <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/25 bg-[var(--bg-primary)] p-1 dark:border-[#272D3D] dark:bg-[#0B111E]">
+      <div className="inline-flex items-center gap-1 rounded-xl border border-slate-900/25 bg-[var(--bg-primary)] p-0.5 sm:gap-1.5 sm:p-1 dark:border-[#272D3D] dark:bg-[#0B111E]">
         <button
           type="button"
           onClick={() => commitQuantity(clampedQty - 1)}
           disabled={clampedQty <= 1}
           aria-label="Giảm số lượng sản phẩm"
           data-testid="pdp-qty-minus"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-transparent bg-white text-slate-800 transition hover:border-[#1447E6]/40 hover:text-[#1447E6] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#161B26] dark:text-[#FAFAFA] dark:hover:border-[#3B82F6] sm:h-9 sm:w-9"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-transparent bg-white text-slate-800 transition hover:border-[#1447E6]/40 hover:text-[#1447E6] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#161B26] dark:text-[#FAFAFA] dark:hover:border-[#3B82F6]"
         >
           <Minus className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -163,7 +183,7 @@ export function ProductBuyOptions({
             const parsed = Number.parseInt(qtyDraft, 10);
             commitQuantity(Number.isFinite(parsed) && parsed >= 1 ? parsed : 1);
           }}
-          className="h-10 w-14 rounded-lg border border-slate-900/20 bg-white px-1.5 text-center font-mono text-sm font-bold text-slate-900 tabular-nums focus:border-[#1447E6] focus-visible:ring-2 focus-visible:ring-[#1447E6]/35 dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#FAFAFA] sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-9 w-12 rounded-lg border border-slate-900/20 bg-white px-1 text-center font-mono text-sm font-bold text-slate-900 tabular-nums focus:border-[#1447E6] focus-visible:ring-2 focus-visible:ring-[#1447E6]/35 dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#FAFAFA] sm:w-14 sm:px-1.5 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
 
         <button
@@ -172,7 +192,7 @@ export function ProductBuyOptions({
           disabled={clampedQty >= effectiveMax}
           aria-label="Tăng số lượng sản phẩm"
           data-testid="pdp-qty-plus"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-transparent bg-white text-slate-800 transition hover:border-[#1447E6]/40 hover:text-[#1447E6] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#161B26] dark:text-[#FAFAFA] dark:hover:border-[#3B82F6] sm:h-9 sm:w-9"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-transparent bg-white text-slate-800 transition hover:border-[#1447E6]/40 hover:text-[#1447E6] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#161B26] dark:text-[#FAFAFA] dark:hover:border-[#3B82F6]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
         </button>

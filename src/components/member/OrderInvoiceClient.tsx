@@ -405,7 +405,7 @@ export function OrderInvoiceClient({
           dispatchToast({
             title: "Đã gỡ khóa thiết bị (HWID)",
             description:
-              "Bạn có thể đăng nhập Loader trên máy mới ngay bây giờ.",
+              "Bạn có thể đăng nhập trên thiết bị mới ngay bây giờ.",
             tone: "success",
           });
           router.refresh();
@@ -713,8 +713,8 @@ export function OrderInvoiceClient({
         : isRefunded
           ? "Đã đóng xử lý"
           : isInProgress
-            ? "Admin đang thực hiện đơn"
-            : "Đang chờ Admin tiếp nhận",
+            ? "Shop đang cày / thực hiện đơn"
+            : "Đang chờ Shop tiếp nhận",
     },
     {
       label: isRefunded
@@ -738,17 +738,17 @@ export function OrderInvoiceClient({
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div className="space-y-3 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 print:hidden">
         <Link
           href="/orders"
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
+          className="inline-flex min-h-8.5 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 sm:min-h-10 sm:gap-2 sm:px-3.5 sm:py-2"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
           <span>Quay lại đơn hàng</span>
         </Link>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={handleDownloadInvoiceFile}
@@ -804,16 +804,16 @@ export function OrderInvoiceClient({
         </div>
       </div>
 
-      <article className="space-y-6 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 text-[var(--text-primary)] print:rounded-none print:border-slate-300 print:bg-white print:p-6 print:text-slate-950 print:shadow-none sm:p-8">
+      <article className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-3.5 text-[var(--text-primary)] print:rounded-none print:border-slate-300 print:bg-white print:p-6 print:text-slate-950 print:shadow-none sm:space-y-6 sm:p-8">
         {/* Invoice Header */}
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6 print:border-slate-300">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--accent-text,var(--accent-primary))] print:text-slate-700">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5 sm:gap-4 sm:pb-6 print:border-slate-300">
+          <div className="space-y-1 sm:space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text,var(--accent-primary))] sm:gap-2 sm:text-xs print:text-slate-700">
+              <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               <span>Hóa đơn điện tử KetStore</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-mono text-xl font-bold tracking-tight sm:text-2xl">
+              <h1 className="font-mono text-lg font-bold tracking-tight sm:text-2xl">
                 {order.order_code}
               </h1>
               <button
@@ -854,7 +854,7 @@ export function OrderInvoiceClient({
         <section
           data-testid="order-tracking-stepper"
           aria-label="Theo dõi trạng thái đơn hàng"
-          className="grid gap-2.5 sm:grid-cols-3 print:hidden"
+          className="grid grid-cols-3 gap-1.5 sm:gap-2.5 print:hidden"
         >
           {trackingSteps.map((step) => {
             const cardClass =
@@ -870,25 +870,25 @@ export function OrderInvoiceClient({
             return (
               <div
                 key={step.label}
-                className={`rounded-xl border px-3.5 py-2.5 ${cardClass}`}
+                className={`min-w-0 rounded-xl border px-2 py-2 sm:px-3.5 sm:py-2.5 ${cardClass}`}
               >
-                <p className="text-xs font-bold">{step.label}</p>
-                <p className="mt-0.5 text-[11px] opacity-85">{step.hint}</p>
+                <p className="truncate text-[10.5px] font-bold sm:text-xs">{step.label}</p>
+                <p className="mt-0.5 hidden text-[11px] opacity-85 sm:block">{step.hint}</p>
               </div>
             );
           })}
         </section>
 
         {/* Product & Payment Summary */}
-        <section aria-labelledby="invoice-summary-heading" className="space-y-2.5">
+        <section aria-labelledby="invoice-summary-heading" className="space-y-2 sm:space-y-2.5">
           <h2
             id="invoice-summary-heading"
-            className="text-xs font-semibold uppercase tracking-wider text-slate-500 print:text-slate-700"
+            className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:text-xs print:text-slate-700"
           >
             Thông tin đơn hàng
           </h2>
-          <div className="grid gap-3 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 print:border-slate-300 print:bg-white sm:grid-cols-4">
-            <div className="sm:col-span-2">
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3 print:border-slate-300 print:bg-white sm:grid-cols-4 sm:gap-3 sm:p-4">
+            <div className="col-span-2">
               <p className="text-[11px] text-slate-500 print:text-slate-600">
                 Sản phẩm
               </p>
@@ -902,12 +902,18 @@ export function OrderInvoiceClient({
               ) : (
                 <p className="mt-1 text-sm font-semibold">{snapshot.name}</p>
               )}
-              {(snapshot.variant_label ||
+              {(snapshot.account_code ||
+                snapshot.variant_label ||
                 snapshot.version_label ||
                 snapshot.warranty_label ||
                 order.is_preorder ||
                 batchCode) && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                  {snapshot.account_code && (
+                    <span className="rounded bg-[#0F172A] px-2 py-0.5 font-mono font-bold text-white dark:bg-[#1E293B] print:border print:border-slate-400 print:bg-slate-100 print:text-slate-900">
+                      #MS: {snapshot.account_code}
+                    </span>
+                  )}
                   {snapshot.variant_label && (
                     <span className="rounded border border-slate-200 bg-[var(--bg-secondary)] px-2 py-0.5 text-slate-800 print:border-slate-300 print:bg-slate-100 print:text-slate-800">
                       Gói: {snapshot.variant_label}
@@ -1176,10 +1182,10 @@ export function OrderInvoiceClient({
                   }`}
                 >
                   {isInProgress
-                    ? "Đơn hàng đang được Admin thực hiện"
+                    ? "Đơn hàng đang được Shop cày / thực hiện"
                     : order.is_preorder
                       ? "Đơn Đặt trước đang chờ cấp hàng"
-                      : "Đơn hàng đang chờ Admin tiếp nhận"}
+                      : "Đơn hàng đang chờ Shop tiếp nhận"}
                 </h2>
               </div>
               <div className="flex flex-col items-end gap-1 print:hidden">
@@ -1209,7 +1215,11 @@ export function OrderInvoiceClient({
 
             <p className="text-xs leading-relaxed text-slate-800 print:text-slate-800">
               {isInProgress
-                ? "Đơn hàng đang được xử lý. Kết quả sẽ hiển thị ngay tại đây khi hoàn tất."
+                ? serviceInputEntries.some(([label]) =>
+                    isSensitiveServiceField(label, label)
+                  )
+                  ? "Đơn cày thuê đang được thực hiện. Vui lòng KHÔNG đăng nhập vào game cho đến khi trạng thái chuyển Hoàn tất và có ảnh bàn giao."
+                  : "Đơn hàng đang được xử lý. Kết quả và ảnh bàn giao (nếu có) sẽ hiển thị ngay tại đây khi hoàn tất."
                 : "Đơn hàng đã thanh toán và đang chờ shop tiếp nhận xử lý."}
             </p>
 
@@ -2017,6 +2027,23 @@ export function OrderInvoiceClient({
                     );
                   })}
                 </ul>
+              )}
+
+              {isCompleted && activeSoldKeys.length > 0 && (
+                <div
+                  data-testid="order-acc-security-reminder"
+                  className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-100 print:hidden"
+                >
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300"
+                    aria-hidden="true"
+                  />
+                  <p>
+                    <strong>Lưu ý bảo mật tài khoản:</strong> Nếu đơn hàng là{" "}
+                    <strong>Acc Game (TK | MK)</strong>, hãy đăng nhập kiểm tra ngay rồi{" "}
+                    <strong>đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA</strong> để bảo vệ tài khoản của bạn.
+                  </p>
+                </div>
               )}
             </section>
             {/* Post-Purchase Warranty & Support Action Hub */}

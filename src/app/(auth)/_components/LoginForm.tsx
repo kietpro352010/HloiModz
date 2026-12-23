@@ -118,7 +118,7 @@ export function LoginForm() {
   };
 
   return (
-    <div className="min-h-[440px] space-y-5 sm:min-h-[470px]">
+    <div className="space-y-3 sm:min-h-[470px] sm:space-y-5">
       <div
         role="navigation"
         aria-label="Chuyển đổi Đăng nhập và Đăng ký"
@@ -139,12 +139,12 @@ export function LoginForm() {
         </Link>
       </div>
 
-      <div className="space-y-1 text-center">
-        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+      <div className="space-y-0.5 text-center sm:space-y-1">
+        <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
           Đăng nhập tài khoản
         </h1>
-        <p className="text-xs text-slate-500 sm:text-sm">
-          Quản lý số dư ví, hóa đơn và nhận sản phẩm tức thì
+        <p className="text-[11.5px] text-slate-500 sm:text-sm">
+          Quản lý số dư ví và xem đơn hàng đã mua
         </p>
       </div>
 
@@ -158,7 +158,7 @@ export function LoginForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5 sm:space-y-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-2.5 sm:space-y-4" noValidate>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <label
@@ -293,13 +293,13 @@ export function LoginForm() {
         </button>
       </form>
 
-      <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3 sm:space-y-3 sm:pt-4">
         <div className="vault-surface flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-[11px] text-slate-600 sm:text-xs">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
           <span>
             {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
-              ? "Phiên đăng nhập HttpOnly · Xác minh Turnstile bảo mật"
-              : "Phiên đăng nhập HttpOnly · Giới hạn số lần thử tự động"}
+              ? "Bảo mật tài khoản · Xác minh tự động"
+              : "Bảo mật tài khoản · Giới hạn số lần thử tự động"}
           </span>
         </div>
 

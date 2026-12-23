@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Heart, Share2 } from "lucide-react";
+import { Check, Copy, Heart, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
@@ -128,6 +128,48 @@ export function CopyProductLinkButton({
       <span className={copied ? "text-emerald-700" : undefined}>
         {copied ? "Đã chép link" : "Chia sẻ"}
       </span>
+    </button>
+  );
+}
+
+export function CopyAccountCodePill({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = () => {
+    if (typeof window === "undefined") return;
+    void navigator.clipboard?.writeText(code).then(() => {
+      setCopied(true);
+      dispatchToast({
+        title: `Đã sao chép mã ${code}`,
+        tone: "success",
+        durationMs: 1800,
+      });
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      data-testid="pdp-account-code-pill"
+      aria-label={`Sao chép mã tài khoản ${code}`}
+      className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/20 bg-[#0F172A] px-2.5 py-0.5 font-mono text-xs font-bold tracking-wide text-white transition hover:bg-[#1E293B] active:scale-[0.98] dark:border-blue-400/35 dark:bg-[#1E293B] dark:hover:bg-[#273449]"
+    >
+      <span>MS: {code}</span>
+      {copied ? (
+        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+      ) : (
+        <Copy className="h-3 w-3 text-slate-300" aria-hidden="true" />
+      )}
     </button>
   );
 }
