@@ -59,12 +59,19 @@ import {
   isBoostingAccountFieldMatch,
   isSensitiveServiceField,
   removeFromCart,
+  removeMultipleFromCart,
   syncCartCatalogProducts,
   updateCartItem,
   useCartHydrated,
   useCartItems,
   type CartItem,
 } from "@/lib/store/cart";
+import {
+  getQuickOrderNoteChips,
+  hasQuickNoteChip,
+  saveRecentNonSensitiveGameId,
+  toggleQuickNoteChip,
+} from "@/lib/store/order-customization";
 import type { PublicHintCoupon } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
@@ -300,6 +307,9 @@ export function CartPageClient({
   const [sharedAppliedCount, setSharedAppliedCount] = useState<number | null>(
     null
   );
+  const [deselectedIds, setDeselectedIds] = useState<Record<string, boolean>>(
+    {}
+  );
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [isPending, startTransition] = useTransition();
   const syncedProductIdsRef = useRef<Set<string>>(new Set());
@@ -462,10 +472,32 @@ export function CartPageClient({
     };
   });
 
-  // Only sum available items so subtotalAmount matches previewCartCouponAction
+  const availableItems = useMemo(
+    () => items.filter((item) => item.isAvailable !== false),
+    [items]
+  );
+
+  const selectedAvailableItems = useMemo(
+    () =>
+      availableItems.filter((item) => !deselectedIds[item.productId]),
+    [availableItems, deselectedIds]
+  );
+
+  const selectedAvailableIdSet = useMemo(
+    () => new Set(selectedAvailableItems.map((item) => item.productId)),
+    [selectedAvailableItems]
+  );
+
+  const allAvailableSelected =
+    availableItems.length > 0 &&
+    selectedAvailableItems.length === availableItems.length;
+
+  // Only sum selected available items so subtotalAmount matches previewCartCouponAction
   const subtotalAmount = itemCalculations.reduce(
     (sum, entry) =>
-      entry.item.isAvailable === false ? sum : sum + entry.lineSubtotal,
+      !selectedAvailableIdSet.has(entry.item.productId)
+        ? sum
+        : sum + entry.lineSubtotal,
     0
   );
   const discountAmount =
@@ -474,7 +506,8 @@ export function CartPageClient({
       : 0;
   const totalAmount = Math.max(0, subtotalAmount - discountAmount);
   const remainingBalance = liveBalance - totalAmount;
-  const insufficientBalance = liveAuth && remainingBalance < 0;
+  const insufficientBalance =
+    liveAuth && selectedAvailableItems.length > 0 && remainingBalance < 0;
   const shortfallAbs = Math.max(0, Math.abs(remainingBalance));
   const roundedDepositAmount = roundUpToDepositStep(shortfallAbs, 1_000, 1_000);
 
@@ -484,8 +517,8 @@ export function CartPageClient({
       string,
       ReturnType<typeof validateServiceInputsForProduct>
     >();
-    for (const item of items) {
-      if (item.isAvailable !== false && item.productMode === "service") {
+    for (const item of selectedAvailableItems) {
+      if (item.productMode === "service") {
         map.set(
           item.productId,
           validateServiceInputsForProduct(item.serviceFields, item.serviceInputs)
@@ -493,12 +526,12 @@ export function CartPageClient({
       }
     }
     return map;
-  }, [items]);
+  }, [selectedAvailableItems]);
 
   let firstServiceValidationError: string | null = null;
   let firstInvalidFieldDomId: string | null = null;
   let missingServiceFieldCount = 0;
-  for (const item of items) {
+  for (const item of selectedAvailableItems) {
     const summary = serviceValidationByProductId.get(item.productId);
     if (!summary || summary.ok) continue;
     const errorEntries = Object.entries(summary.fieldErrors);
@@ -511,11 +544,9 @@ export function CartPageClient({
     }
   }
   const missingRequiredService = firstServiceValidationError !== null;
-  const hasActiveServiceFields = items.some(
+  const hasActiveServiceFields = selectedAvailableItems.some(
     (item) =>
-      item.isAvailable !== false &&
-      item.productMode === "service" &&
-      item.serviceFields.length > 0
+      item.productMode === "service" && item.serviceFields.length > 0
   );
   const sharedAccountEligibleItems = useMemo(
     () =>
@@ -533,6 +564,9 @@ export function CartPageClient({
   );
 
   const handleApplySharedAccount = () => {
+    if (sharedUsername.trim()) {
+      saveRecentNonSensitiveGameId(sharedUsername.trim());
+    }
     const count = applySharedBoostingCredentialsToCart({
       gameUsername: sharedUsername,
       gamePassword: sharedPassword,
@@ -560,7 +594,7 @@ export function CartPageClient({
   const applyCoupon = useCallback(
     async (rawCode: string, overrideItems?: CartItem[]) => {
       const reqSeq = ++couponReqSeqRef.current;
-      const targetItems = (overrideItems ?? items).filter(
+      const targetItems = (overrideItems ?? selectedAvailableItems).filter(
         (entry) => entry.isAvailable !== false
       );
       const clean = rawCode.trim().toUpperCase();
@@ -608,7 +642,7 @@ export function CartPageClient({
         }
       }
     },
-    [items]
+    [selectedAvailableItems]
   );
 
   // Automatically re-validate appliedCoupon whenever subtotalAmount shifts dynamically
@@ -694,9 +728,11 @@ export function CartPageClient({
 
   const executeCheckout = useCallback(() => {
     if (isPending || items.length === 0) return;
-    if (hasUnavailableItems) {
+    if (selectedAvailableItems.length === 0) {
       setErrorMsg(
-        "Vui lòng xóa sản phẩm đang bảo trì / ngừng bán / hết hàng khỏi giỏ trước khi thanh toán."
+        hasUnavailableItems
+          ? "Vui lòng chọn ít nhất 1 sản phẩm khả dụng (hoặc xóa sản phẩm hết hàng) trước khi thanh toán."
+          : "Vui lòng tích chọn ít nhất 1 sản phẩm trong giỏ để thanh toán."
       );
       return;
     }
@@ -706,7 +742,7 @@ export function CartPageClient({
         missingServiceFieldCount > 1
           ? `Còn ${missingServiceFieldCount} mục thông tin dịch vụ cần điền hoặc kiểm tra lại — ${firstServiceValidationError ?? "vui lòng xem các ô viền đỏ."}`
           : (firstServiceValidationError ??
-              "Vui lòng điền đầy đủ thông tin bắt buộc (*) cho các dịch vụ trong giỏ.")
+              "Vui lòng điền đầy đủ thông tin bắt buộc (*) cho các dịch vụ đã chọn trong giỏ.")
       );
       if (firstInvalidFieldDomId && typeof document !== "undefined") {
         window.requestAnimationFrame(() => {
@@ -729,10 +765,11 @@ export function CartPageClient({
 
     setErrorMsg(null);
     const activeKey = idempotencyKey || safeRandomUUID();
+    const targetCheckoutItems = selectedAvailableItems;
 
     startTransition(async () => {
       const res = await checkoutCartAction({
-        items: items.map((i) => ({
+        items: targetCheckoutItems.map((i) => ({
           productId: i.productId,
           quantity: i.quantity,
           customerNote: i.customerNote,
@@ -765,8 +802,13 @@ export function CartPageClient({
         return;
       }
 
-      clearCart();
-      clearCartServiceDraft();
+      if (targetCheckoutItems.length >= items.length) {
+        clearCart();
+        clearCartServiceDraft();
+      } else {
+        removeMultipleFromCart(targetCheckoutItems.map((entry) => entry.productId));
+        setDeselectedIds({});
+      }
       setLiveBalance(res.data.balanceAfter);
       broadcastWalletBalanceSync({ balance: res.data.balanceAfter });
       setCheckoutSuccess(res.data);
@@ -775,7 +817,8 @@ export function CartPageClient({
     });
   }, [
     isPending,
-    items,
+    items.length,
+    selectedAvailableItems,
     hasUnavailableItems,
     missingRequiredService,
     missingServiceFieldCount,
@@ -1105,27 +1148,64 @@ export function CartPageClient({
       ) : (
         <div key="cart-populated" className="grid gap-3.5 sm:gap-6 lg:grid-cols-12">
           <div className="space-y-3 sm:space-y-4 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-medium text-slate-500 tabular-nums">
-                Sản phẩm đã chọn ({items.length})
-              </p>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => {
-                  couponReqSeqRef.current += 1;
-                  setCouponLoading(false);
-                  clearCart();
-                  clearCartServiceDraft();
-                  setAppliedCoupon(null);
-                  setCouponMsg(null);
-                  setIdempotencyKey(safeRandomUUID());
-                }}
-                className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 disabled:opacity-50"
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 dark:border-[#272D3D]">
+              <label
+                data-testid="cart-select-all-label"
+                className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Xóa toàn bộ giỏ</span>
-              </button>
+                <input
+                  type="checkbox"
+                  data-testid="cart-select-all"
+                  disabled={isPending || availableItems.length === 0}
+                  checked={allAvailableSelected}
+                  onChange={() => {
+                    if (allAvailableSelected) {
+                      const nextMap: Record<string, boolean> = {};
+                      for (const entry of availableItems) {
+                        nextMap[entry.productId] = true;
+                      }
+                      setDeselectedIds(nextMap);
+                    } else {
+                      setDeselectedIds({});
+                    }
+                    setServiceConfirmChecked(false);
+                    setIdempotencyKey(safeRandomUUID());
+                    setErrorMsg(null);
+                  }}
+                  className="h-4 w-4 rounded border-slate-300 accent-[var(--accent-primary)]"
+                />
+                <span className="tabular-nums">
+                  Chọn thanh toán ({selectedAvailableItems.length}/{availableItems.length} món)
+                </span>
+              </label>
+
+              <div className="flex items-center gap-1.5">
+                <Link
+                  href="/store"
+                  className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 text-xs font-semibold text-slate-700 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-200"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Thêm gói</span>
+                </Link>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => {
+                    couponReqSeqRef.current += 1;
+                    setCouponLoading(false);
+                    clearCart();
+                    clearCartServiceDraft();
+                    setDeselectedIds({});
+                    setAppliedCoupon(null);
+                    setCouponMsg(null);
+                    setIdempotencyKey(safeRandomUUID());
+                  }}
+                  className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Xóa giỏ</span>
+                </button>
+              </div>
             </div>
             {sharedAccountEligibleItems.length >= 2 && (
               <div
@@ -1333,6 +1413,8 @@ export function CartPageClient({
               {itemCalculations.map(({ item, resolved, lineSubtotal }) => {
                 const effectiveMaxQty = Math.max(1, getCartItemMaxQuantity(item));
                 const isItemUnavailable = item.isAvailable === false;
+                const isItemSelected =
+                  !isItemUnavailable && !deselectedIds[item.productId];
                 const isFixedAutoLine =
                   item.productMode === "paid_auto" &&
                   item.autoDeliveryKind === "fixed";
@@ -1341,6 +1423,10 @@ export function CartPageClient({
                   !isFixedAutoLine &&
                   item.allowPreorder &&
                   item.quantity > item.availableKeys;
+                const lineQuickNoteChips = getQuickOrderNoteChips(
+                  item.gameServiceType ?? null,
+                  item.productMode
+                );
                 const nextLineTier = item.volumeTiers.find(
                   (t) =>
                     t.min_qty > item.quantity &&
@@ -1348,6 +1434,21 @@ export function CartPageClient({
                     t.unit_price < resolved.unitPrice &&
                     t.min_qty - item.quantity <= 2
                 );
+                const handleToggleSelected = () => {
+                  if (isItemUnavailable || isPending) return;
+                  setDeselectedIds((prev) => {
+                    const next = { ...prev };
+                    if (next[item.productId]) {
+                      delete next[item.productId];
+                    } else {
+                      next[item.productId] = true;
+                    }
+                    return next;
+                  });
+                  setServiceConfirmChecked(false);
+                  setIdempotencyKey(safeRandomUUID());
+                  setErrorMsg(null);
+                };
                 const handleQtyStep = (nextQty: number) => {
                   const clamped = Math.min(
                     effectiveMaxQty,
@@ -1355,8 +1456,8 @@ export function CartPageClient({
                   );
                   updateCartItem(item.productId, { quantity: clamped });
                   setIdempotencyKey(safeRandomUUID());
-                  if (appliedCoupon) {
-                    const nextItems = items.map((entry) =>
+                  if (appliedCoupon && isItemSelected) {
+                    const nextItems = selectedAvailableItems.map((entry) =>
                       entry.productId === item.productId
                         ? { ...entry, quantity: clamped }
                         : entry
@@ -1366,9 +1467,15 @@ export function CartPageClient({
                 };
                 const handleRemove = () => {
                   removeFromCart(item.productId);
+                  setDeselectedIds((prev) => {
+                    if (!prev[item.productId]) return prev;
+                    const next = { ...prev };
+                    delete next[item.productId];
+                    return next;
+                  });
                   setIdempotencyKey(safeRandomUUID());
                   if (appliedCoupon) {
-                    const nextItems = items.filter(
+                    const nextItems = selectedAvailableItems.filter(
                       (entry) => entry.productId !== item.productId
                     );
                     if (nextItems.length === 0) {
@@ -1385,15 +1492,33 @@ export function CartPageClient({
                 return (
                   <div
                     key={item.productId}
-                    className={`ket-fade-up vault-card space-y-2.5 rounded-2xl border p-3 sm:space-y-3 sm:p-5 ${
+                    data-cart-selected={isItemSelected ? "true" : "false"}
+                    className={`ket-fade-up vault-card space-y-2.5 rounded-2xl border p-3 transition-opacity sm:space-y-3 sm:p-5 ${
                       isItemUnavailable
                         ? "border-rose-500/35 bg-rose-500/5"
-                        : "border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)]"
+                        : isItemSelected
+                          ? "border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)]"
+                          : "border-slate-200/80 bg-[var(--bg-secondary)]/70 opacity-70"
                     }`}
                   >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        data-testid={`cart-select-item-${item.slug}`}
+                        aria-label={`Chọn thanh toán ${item.name}`}
+                        disabled={isPending || isItemUnavailable}
+                        checked={isItemSelected}
+                        onChange={handleToggleSelected}
+                        className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {!isItemUnavailable && !isItemSelected && (
+                          <span className="inline-flex items-center rounded bg-slate-200/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                            Giữ lại trong giỏ
+                          </span>
+                        )}
                         {item.accountCode && (
                           <span className="inline-flex items-center rounded bg-[#0F172A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white dark:bg-[#1E293B]">
                             #MS:{item.accountCode}
@@ -1486,6 +1611,7 @@ export function CartPageClient({
                           </span>
                         </button>
                       )}
+                      </div>
                     </div>
 
                     <div className="flex w-full items-center justify-between gap-2 border-t border-slate-200 pt-2 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
@@ -1753,7 +1879,7 @@ export function CartPageClient({
                   {(item.productMode === "paid_manual" ||
                     item.productMode === "service" ||
                     isPreorderLine) && (
-                    <div>
+                    <div className="space-y-1.5">
                       <label htmlFor={noteFieldId} className="visually-hidden">
                         Ghi chú riêng cho {item.name}
                       </label>
@@ -1771,6 +1897,39 @@ export function CartPageClient({
                         placeholder="Ghi chú riêng cho món này (không bắt buộc)..."
                         className="vault-surface w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-500"
                       />
+                      {lineQuickNoteChips.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {lineQuickNoteChips.map((chip) => {
+                            const active = hasQuickNoteChip(
+                              item.customerNote,
+                              chip.text
+                            );
+                            return (
+                              <button
+                                key={chip.id}
+                                type="button"
+                                disabled={isPending}
+                                aria-pressed={active}
+                                onClick={() =>
+                                  updateCartItem(item.productId, {
+                                    customerNote: toggleQuickNoteChip(
+                                      item.customerNote,
+                                      chip.text
+                                    ),
+                                  })
+                                }
+                                className={`inline-flex min-h-7 items-center rounded-md border px-2 py-0.5 text-[10.5px] font-medium transition ${
+                                  active
+                                    ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)] dark:bg-blue-500/20 dark:text-blue-200"
+                                    : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-[#272D3D] dark:text-slate-300"
+                                }`}
+                              >
+                                {active ? `✓ ${chip.label}` : `+ ${chip.label}`}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1899,7 +2058,7 @@ export function CartPageClient({
               <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs">
                 <div className="flex justify-between text-slate-500">
                   <span>
-                    Tạm tính ({items.filter((i) => i.isAvailable !== false).length} dòng khả dụng)
+                    Tạm tính ({selectedAvailableItems.length} món đã chọn)
                   </span>
                   <span className="font-mono text-slate-800 tabular-nums">
                     {subtotalAmount.toLocaleString("vi-VN")} ₫
@@ -2029,8 +2188,7 @@ export function CartPageClient({
                 disabled={
                   !liveAuth ||
                   isPending ||
-                  items.length === 0 ||
-                  (!insufficientBalance && hasUnavailableItems)
+                  selectedAvailableItems.length === 0
                 }
                 onClick={() => {
                   if (insufficientBalance) {
@@ -2053,6 +2211,11 @@ export function CartPageClient({
                     />
                     <span>Đang thanh toán giỏ hàng...</span>
                   </>
+                ) : selectedAvailableItems.length === 0 ? (
+                  <>
+                    <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                    <span>Chọn ít nhất 1 món để thanh toán</span>
+                  </>
                 ) : insufficientBalance ? (
                   <>
                     <Wallet className="h-4 w-4" aria-hidden="true" />
@@ -2065,7 +2228,8 @@ export function CartPageClient({
                   <>
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     <span>
-                      Thanh toán {totalAmount.toLocaleString("vi-VN")} ₫ bằng Ví
+                      Thanh toán {selectedAvailableItems.length} món ·{" "}
+                      {totalAmount.toLocaleString("vi-VN")} ₫
                     </span>
                   </>
                 )}

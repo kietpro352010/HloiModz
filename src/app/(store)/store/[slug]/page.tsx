@@ -35,6 +35,8 @@ import { ProductDetailPriceHeader } from "@/components/store/FlashSaleCountdown"
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductBuyOptions } from "@/components/store/ProductBuyOptions";
 import { ProductCard } from "@/components/store/ProductCard";
+import { ProductDetailSectionNav } from "@/components/store/ProductDetailSectionNav";
+import { ProductVariantPicker } from "@/components/store/ProductVariantPicker";
 import {
   getProductCardHighlightSpecs,
   getRemainingStockLimit,
@@ -667,6 +669,56 @@ async function ProductDetailContent({
         }
       : null;
 
+  const pdpCartItemPayload = !isFreeMode
+    ? {
+        productId: product.id,
+        slug: product.slug,
+        name: product.name,
+        thumbnailUrl: product.thumbnail_url,
+        productMode: (isServiceMode
+          ? "service"
+          : isManualMode
+            ? "paid_manual"
+            : "paid_auto") as "paid_auto" | "paid_manual" | "service",
+        unitPrice: product.price,
+        flashSalePrice: product.flash_sale_price,
+        flashSaleEndsAt: product.flash_sale_ends_at,
+        volumeTiers,
+        serviceFields,
+        slaHours: product.sla_hours,
+        slaLabel: product.sla_label,
+        allowPreorder,
+        availableKeys: effectiveStock,
+        autoDeliveryKind: (isFixedAuto ? "fixed" : "key_pool") as
+          | "fixed"
+          | "key_pool",
+        hasFiniteStock: finiteStock !== null,
+        gameServiceType,
+        accountCode,
+        variantLabel: product.variant_label?.trim() || null,
+        servicePrerequisite,
+      }
+    : null;
+
+  const pdpSectionAnchors = [
+    { id: "pdp-steps-section", label: "Quy trình" },
+    ...(configuredSpecs.length > 0
+      ? [{ id: "pdp-specs-section", label: "Thông số" }]
+      : []),
+    { id: "pdp-description-section", label: "Chi tiết" },
+    ...(!isFreeMode || publicReviews.length > 0
+      ? [
+          {
+            id: "pdp-reviews-section",
+            label:
+              publicReviews.length > 0
+                ? `Đánh giá (${publicReviews.length})`
+                : "Đánh giá",
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-4 sm:space-y-10">
       <script
@@ -908,327 +960,17 @@ async function ProductDetailContent({
                             ? "Đặt trước giữ suất — shop sẽ ưu tiên giao ngay khi có hàng."
                             : "Thanh toán bằng số dư ví và nhận ngay trong mục Đơn hàng.")}
             </p>
-
-            {/* Contextual Game Safety & Prerequisite Callout */}
-            {!isFreeMode && gameServiceType !== "other" && (
-              <div
-                data-testid="pdp-game-safety-callout"
-                className={`rounded-xl border p-3 text-xs leading-relaxed sm:p-3.5 ${
-                  isBoostingProduct
-                    ? "border-sky-200 bg-sky-50/80 text-sky-900 dark:border-sky-500/35 dark:bg-sky-500/10 dark:text-sky-100"
-                    : isItemProduct
-                      ? "border-blue-200 bg-blue-50/80 text-slate-800 dark:border-blue-500/35 dark:bg-blue-500/10 dark:text-slate-100"
-                      : "border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-100"
-                }`}
-              >
-                {isBoostingProduct ? (
-                  <div className="space-y-1.5">
-                    <p className="inline-flex items-center gap-1.5 font-bold text-sky-800 dark:text-sky-200">
-                      <Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Lưu ý an toàn khi đặt Cày thuê</span>
-                    </p>
-                    {servicePrerequisite && (
-                      <p className="font-semibold text-slate-900 dark:text-white">
-                        Điều kiện tiên quyết: {servicePrerequisite}
-                      </p>
-                    )}
-                    <ul className="list-disc space-y-0.5 pl-4 text-[11.5px] opacity-95">
-                      <li>
-                        Nếu tài khoản bật 2FA, hãy điền thêm <strong>Mã dự phòng (Backup Code)</strong> — trường nhập được che bảo mật và không lưu tạm trên trình duyệt.
-                      </li>
-                      <li>
-                        <strong>Không đăng nhập game</strong> trong lúc trạng thái đơn đang là <strong>Đang cày</strong> để tránh văng phiên và chậm tiến độ.
-                      </li>
-                    </ul>
-                  </div>
-                ) : isItemProduct ? (
-                  <div className="space-y-1">
-                    <p className="inline-flex items-center gap-1.5 font-bold text-[var(--accent-primary)]">
-                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Chỉ cần Username / UID — KHÔNG yêu cầu mật khẩu</span>
-                    </p>
-                    {servicePrerequisite && (
-                      <p className="font-semibold text-slate-900 dark:text-white">
-                        Điều kiện nhận vật phẩm: {servicePrerequisite}
-                      </p>
-                    )}
-                    <p className="text-[11.5px] opacity-90">
-                      Vui lòng kiểm tra thật kỹ Tên nhân vật hoặc Game ID (UID) trước khi xác nhận để tránh gửi nhầm tài khoản.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    <p className="inline-flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-200">
-                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>
-                        {isRandomAcc
-                          ? "Acc Random trả TK | MK tức thì 24/7"
-                          : "Acc tự chọn trả TK | MK tự động 24/7"}
-                      </span>
-                    </p>
-                    <p className="text-[11.5px] opacity-95">
-                      Sau khi đăng nhập thành công, hãy <strong>đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay</strong> để đảm bảo an toàn tài khoản.
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Instant 3-tile factual summary */}
-            <dl
-              data-testid="pdp-clarity-summary"
-              className="grid grid-cols-3 gap-1.5 pt-0.5 sm:gap-2.5 sm:pt-1"
-            >
-              <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
-                <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
-                  {isFreeMode ? (
-                    <Gift className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                  ) : isServiceMode || isManualMode ? (
-                    <ClipboardCheck className="h-3 w-3 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                  ) : isPreorderReady ? (
-                    <Clock className="h-3 w-3 shrink-0 text-amber-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Zap className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                  )}
-                  <span className="truncate sm:hidden">Cách nhận</span>
-                  <span className="hidden truncate sm:inline">Cách nhận hàng</span>
-                </dt>
-                <dd className="mt-0.5 truncate font-bold text-slate-900 sm:mt-1">
-                  {isFreeLink
-                    ? "Vượt link"
-                    : isFreeDirect
-                      ? "Nhận trực tiếp"
-                      : isBoostingProduct
-                        ? "Cày thuê"
-                        : isItemProduct
-                          ? "Gift qua UID"
-                          : isAccProduct
-                            ? "Trả TK|MK < 1s"
-                            : isServiceMode || isManualMode
-                              ? "Xử lý thủ công"
-                              : isPreorderReady
-                                ? "Đặt trước"
-                                : "Giao tự động"}
-                </dd>
-                <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:block">
-                  {isFreeMode
-                    ? "Không cần đăng nhập"
-                    : isServiceMode || isManualMode
-                      ? product.sla_label || "Shop xử lý & gửi vào đơn"
-                      : "Nhận ngay trong mục Đơn hàng"}
-                </p>
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
-                <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
-                  <KeyRound className="h-3 w-3 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                  <span className="truncate">Tình trạng kho</span>
-                </dt>
-                <dd className="mt-0.5 truncate font-bold text-slate-900 tabular-nums sm:mt-1">
-                  {isMaintenance
-                    ? "Đang bảo trì"
-                    : !product.is_on_sale
-                      ? "Tạm ngưng"
-                      : isFreeMode
-                        ? "Mở miễn phí"
-                        : !isAvailable
-                          ? "Tạm hết hàng"
-                          : isServiceMode || isManualMode
-                            ? finiteStock !== null
-                              ? `Còn ${finiteStock} suất`
-                              : "Đang nhận đơn"
-                            : isPreorderReady
-                              ? "Mở đặt trước"
-                              : isFixedAuto
-                                ? finiteStock !== null
-                                  ? `Còn ${finiteStock} suất`
-                                  : "Sẵn hàng"
-                                : `Còn ${product.available_keys} SP`}
-                </dd>
-                <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:block">
-                  {product.sold_count > 0
-                    ? `Đã giao ${product.sold_count.toLocaleString("vi-VN")} lượt`
-                    : "Cập nhật theo kho thực tế"}
-                </p>
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
-                <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
-                  {explicitWarranty && !isFreeMode ? (
-                    <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Wallet className="h-3 w-3 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                  )}
-                  <span className="truncate">{explicitWarranty && !isFreeMode ? "Bảo hành" : "Thanh toán"}</span>
-                </dt>
-                <dd className="mt-0.5 truncate font-bold text-slate-900 sm:mt-1">
-                  {isFreeMode
-                    ? "Miễn phí"
-                    : explicitWarranty || "Qua số dư Ví"}
-                </dd>
-                <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:block">
-                  {isFreeMode
-                    ? "Cần hỏi thêm? Nhắn mục Hỗ trợ"
-                    : explicitWarranty
-                      ? "Thanh toán bằng số dư Ví"
-                      : "Nạp VietQR hoặc thẻ cào"}
-                </p>
-              </div>
-            </dl>
           </div>
 
           {variantSiblings.length > 1 && (
-            <div
-              data-testid="pdp-variant-selector"
-              className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:space-y-2.5 sm:p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 sm:text-xs">
-                  {isBoostingProduct || isItemProduct
-                    ? "Chọn gói dịch vụ"
-                    : "Chọn gói / Thời hạn"}
-                </p>
-                <span className="font-mono text-[11px] font-semibold text-slate-500 tabular-nums">
-                  {variantSiblings.length} gói
-                  {siblingEffectivePrices.length > 0 &&
-                  Math.min(...siblingEffectivePrices) > 0
-                    ? ` · Từ ${Math.min(...siblingEffectivePrices).toLocaleString("vi-VN")} ₫`
-                    : ""}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
-                {variantSiblings.map((sibling) => {
-                  const isActive = sibling.id === product.id;
-                  const siblingFree =
-                    sibling.product_mode === "free_link" ||
-                    sibling.product_mode === "free_direct";
-                  const siblingMaintenance =
-                    sibling.operational_status === "maintenance";
-                  const siblingOnSale = sibling.is_on_sale !== false;
-                  const siblingInStock =
-                    Boolean(sibling.in_stock) ||
-                    (sibling.product_mode === "paid_auto" &&
-                      !isFixedAutoProduct(sibling) &&
-                      Boolean(sibling.allow_preorder));
-                  const siblingEffectivePrice = siblingFree
-                    ? 0
-                    : resolveEffectiveUnitPriceClient(
-                        {
-                          price: sibling.price,
-                          flash_sale_price: sibling.flash_sale_price ?? null,
-                          flash_sale_ends_at: sibling.flash_sale_ends_at ?? null,
-                          volume_tiers: [],
-                        },
-                        1
-                      ).unitPrice;
-                  const siblingSavePercent =
-                    !siblingFree &&
-                    typeof sibling.original_price === "number" &&
-                    sibling.original_price > siblingEffectivePrice
-                      ? Math.round(
-                          ((sibling.original_price - siblingEffectivePrice) /
-                            sibling.original_price) *
-                            100
-                        )
-                      : 0;
-                  const label = sibling.variant_label.trim() || sibling.name;
-                  return (
-                    <Link
-                      key={sibling.id}
-                      href={`/store/${sibling.slug}`}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`relative flex flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-xs transition sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
-                        isActive
-                          ? "border-2 border-[var(--accent-primary)] bg-blue-50/70 text-slate-900 shadow-xs"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-[#1447E6]/45 hover:text-slate-900"
-                      }`}
-                    >
-                      {isActive && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-0 right-0 flex h-5 w-5 items-center justify-center rounded-bl-lg bg-[var(--accent-primary)] text-[10px] font-bold text-white"
-                        >
-                          ✓
-                        </span>
-                      )}
-                      <span className="flex min-w-0 items-start gap-1.5 pr-4">
-                        <span className="line-clamp-2 font-semibold leading-snug">
-                          {label}
-                        </span>
-                        {siblingSavePercent > 0 && (
-                          <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums">
-                            -{siblingSavePercent}%
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 font-mono text-[12px] font-bold text-[var(--accent-primary)] tabular-nums">
-                        {siblingMaintenance ? (
-                          <span className="text-rose-600">Bảo trì</span>
-                        ) : !siblingOnSale ? (
-                          <span className="text-slate-500">Tạm ngưng</span>
-                        ) : !siblingInStock ? (
-                          <span className="text-amber-700">Hết hàng</span>
-                        ) : siblingFree ? (
-                          <span className="text-emerald-700">MIỄN PHÍ</span>
-                        ) : (
-                          `${siblingEffectivePrice.toLocaleString("vi-VN")} ₫`
-                        )}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {(product.pre_purchase_note || publicDownloadUrl) && (
-            <div className="space-y-2.5 text-xs">
-              {product.pre_purchase_note && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-900">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                  <div>
-                    <p className="font-bold text-amber-900">
-                      Lưu ý trước khi mua
-                    </p>
-                    <p className="mt-0.5 leading-relaxed text-amber-800">
-                      {product.pre_purchase_note}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {publicDownloadUrl && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                  {isExternalPublicDownload ? (
-                    <a
-                      href={publicDownloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tải tệp / Hướng dẫn</span>
-                    </a>
-                  ) : (
-                    <Link
-                      href={publicDownloadUrl}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tải tệp / Hướng dẫn</span>
-                    </Link>
-                  )}
-
-                  <Link
-                    href="/support"
-                    className="inline-flex min-h-9 items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Cần hỗ trợ?</span>
-                  </Link>
-                </div>
-              )}
-            </div>
+            <ProductVariantPicker
+              key={product.id}
+              currentProductId={product.id}
+              siblings={variantSiblings}
+              gameServiceType={gameServiceType}
+              currentBalance={ctx?.profile.balance ?? null}
+              isAuthenticated={Boolean(ctx)}
+            />
           )}
 
           {isFreeMode ? (
@@ -1262,7 +1004,7 @@ async function ProductDetailContent({
               />
             </div>
           ) : (
-            <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 sm:space-y-4 sm:p-5">
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-[#272D3D] dark:bg-[#111622]/75 sm:space-y-4 sm:p-5">
               <ProductDetailPriceHeader
                 productId={product.id}
                 basePrice={product.price}
@@ -1287,88 +1029,6 @@ async function ProductDetailContent({
                 />
               )}
 
-              {(isServiceMode && (product.sla_label || product.sla_hours)) && (
-                <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
-                  <span>
-                    {product.sla_label ||
-                      `Thời gian xử lý dự kiến trong ${product.sla_hours} giờ — nếu quá giờ bạn có thể hủy đơn để hoàn tiền về ví.`}
-                  </span>
-                </div>
-              )}
-
-              {serviceFields.length > 0 && (
-                <div
-                  data-testid="pdp-required-fields-preview"
-                  className="space-y-2 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3 text-xs dark:border-blue-500/30 dark:bg-blue-500/10"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <p className="font-semibold text-slate-800 dark:text-slate-100">
-                      Chuẩn bị sẵn {serviceFields.length} thông tin khi đặt:
-                    </p>
-                    {serviceFields.some((f) =>
-                      isSensitiveServiceField(f.id, f.label)
-                    ) && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/35 dark:bg-[#111A2E] dark:text-sky-300">
-                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                        <span>Che bảo mật · Không lưu trình duyệt</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {serviceFields.map((field) => {
-                      const sensitive = isSensitiveServiceField(
-                        field.id,
-                        field.label
-                      );
-                      return (
-                        <span
-                          key={field.id}
-                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                            sensitive
-                              ? "border-sky-200 bg-sky-50/90 text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200"
-                              : "border-blue-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-[#161F33] dark:text-slate-200"
-                          }`}
-                        >
-                          {sensitive && (
-                            <Lock
-                              className="h-2.5 w-2.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>{field.label}</span>
-                          {field.required !== false && (
-                            <span
-                              className="text-rose-600"
-                              aria-hidden="true"
-                            >
-                              *
-                            </span>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </div>
-                  {isBoostingProduct && (
-                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                      Cày thủ công 100% · Hỗ trợ gộp nhiều gói vào Giỏ hàng và điền tài khoản Roblox 1 lần duy nhất.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {ctx && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-slate-600">
-                    <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                    Số dư ví hiện tại:
-                  </span>
-                  <span className="font-mono font-bold text-slate-900 tabular-nums">
-                    {ctx.profile.balance.toLocaleString("vi-VN")} ₫
-                  </span>
-                </div>
-              )}
-
               {publicCoupons.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-[var(--accent-primary)]">
                   <TicketPercent className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -1381,7 +1041,7 @@ async function ProductDetailContent({
                       {coupon.code}
                     </span>
                   ))}
-                  <span className="text-slate-500">(Áp dụng 1 chạm khi bấm Mua ngay)</span>
+                  <span className="text-slate-500">(Áp dụng 1 chạm khi đặt)</span>
                 </div>
               )}
 
@@ -1487,6 +1147,12 @@ async function ProductDetailContent({
                       isFixedAuto={isFixedAuto}
                       hasFiniteStock={finiteStock !== null}
                       gameServiceType={gameServiceType}
+                      basePrice={product.price}
+                      flashSalePrice={product.flash_sale_price}
+                      flashSaleEndsAt={product.flash_sale_ends_at}
+                      volumeTiers={volumeTiers}
+                      currentBalance={ctx?.profile.balance ?? null}
+                      isAuthenticated={Boolean(ctx)}
                     />
                     <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                       <PurchaseModal
@@ -1517,45 +1183,105 @@ async function ProductDetailContent({
                         gameServiceType={gameServiceType}
                         variantLabel={product.variant_label?.trim() || null}
                         servicePrerequisite={servicePrerequisite}
+                        variantSiblings={variantSiblings}
                       />
-                      <AddToCartButton
-                        variant="button"
-                        syncWithPdpQuantity
-                        item={{
-                          productId: product.id,
-                          slug: product.slug,
-                          name: product.name,
-                          thumbnailUrl: product.thumbnail_url,
-                          productMode: isServiceMode
-                            ? "service"
-                            : isManualMode
-                              ? "paid_manual"
-                              : "paid_auto",
-                          unitPrice: product.price,
-                          flashSalePrice: product.flash_sale_price,
-                          flashSaleEndsAt: product.flash_sale_ends_at,
-                          volumeTiers,
-                          serviceFields,
-                          slaHours: product.sla_hours,
-                          slaLabel: product.sla_label,
-                          allowPreorder,
-                          availableKeys: effectiveStock,
-                          autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
-                          hasFiniteStock: finiteStock !== null,
-                          gameServiceType,
-                          accountCode,
-                          variantLabel: product.variant_label?.trim() || null,
-                          servicePrerequisite,
-                        }}
-                      />
+                      {pdpCartItemPayload && (
+                        <AddToCartButton
+                          variant="button"
+                          syncWithPdpQuantity
+                          item={pdpCartItemPayload}
+                        />
+                      )}
                     </div>
                   </>
                 )}
               </div>
 
+              {ctx && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs dark:border-[#272D3D] dark:bg-[#0D1321]">
+                  <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                    Số dư ví hiện tại:
+                  </span>
+                  <span className="font-mono font-bold text-slate-900 tabular-nums dark:text-white">
+                    {ctx.profile.balance.toLocaleString("vi-VN")} ₫
+                  </span>
+                </div>
+              )}
+
+              {(isServiceMode && (product.sla_label || product.sla_hours)) && (
+                <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
+                  <span>
+                    {product.sla_label ||
+                      `Thời gian xử lý dự kiến trong ${product.sla_hours} giờ — nếu quá giờ bạn có thể hủy đơn để hoàn tiền về ví.`}
+                  </span>
+                </div>
+              )}
+
+              {serviceFields.length > 0 && (
+                <div
+                  data-testid="pdp-required-fields-preview"
+                  className="space-y-2 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3 text-xs dark:border-blue-500/30 dark:bg-blue-500/10"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <p className="font-semibold text-slate-800 dark:text-slate-100">
+                      Chuẩn bị sẵn {serviceFields.length} thông tin khi đặt:
+                    </p>
+                    {serviceFields.some((f) =>
+                      isSensitiveServiceField(f.id, f.label)
+                    ) && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/35 dark:bg-[#111A2E] dark:text-sky-300">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>Che bảo mật · Không lưu trình duyệt</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {serviceFields.map((field) => {
+                      const sensitive = isSensitiveServiceField(
+                        field.id,
+                        field.label
+                      );
+                      return (
+                        <span
+                          key={field.id}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                            sensitive
+                              ? "border-sky-200 bg-sky-50/90 text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200"
+                              : "border-blue-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-[#161F33] dark:text-slate-200"
+                          }`}
+                        >
+                          {sensitive && (
+                            <Lock
+                              className="h-2.5 w-2.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>{field.label}</span>
+                          {field.required !== false && (
+                            <span
+                              className="text-rose-600"
+                              aria-hidden="true"
+                            >
+                              *
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {isBoostingProduct && (
+                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      Cày thủ công 100% · Hỗ trợ gộp nhiều gói vào Giỏ hàng và điền tài khoản Roblox 1 lần duy nhất.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div
                 data-testid="pdp-cta-trust-strip"
-                className={`grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-[11px] ${
+                className={`grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-[11px] dark:border-[#272D3D] dark:bg-[#0D1321] ${
                   explicitWarranty ? "sm:grid-cols-3" : "sm:grid-cols-2"
                 }`}
               >
@@ -1583,15 +1309,236 @@ async function ProductDetailContent({
               </div>
             </div>
           )}
+
+          {/* Contextual Game Safety & Prerequisite Callout */}
+          {!isFreeMode && gameServiceType !== "other" && (
+            <div
+              data-testid="pdp-game-safety-callout"
+              className={`rounded-xl border p-3 text-xs leading-relaxed sm:p-3.5 ${
+                isBoostingProduct
+                  ? "border-sky-200 bg-sky-50/80 text-sky-900 dark:border-sky-500/35 dark:bg-sky-500/10 dark:text-sky-100"
+                  : isItemProduct
+                    ? "border-blue-200 bg-blue-50/80 text-slate-800 dark:border-blue-500/35 dark:bg-blue-500/10 dark:text-slate-100"
+                    : "border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-100"
+              }`}
+            >
+              {isBoostingProduct ? (
+                <div className="space-y-1.5">
+                  <p className="inline-flex items-center gap-1.5 font-bold text-sky-800 dark:text-sky-200">
+                    <Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Lưu ý an toàn khi đặt Cày thuê</span>
+                  </p>
+                  {servicePrerequisite && (
+                    <p className="font-semibold text-slate-900 dark:text-white">
+                      Điều kiện tiên quyết: {servicePrerequisite}
+                    </p>
+                  )}
+                  <ul className="list-disc space-y-0.5 pl-4 text-[11.5px] opacity-95">
+                    <li>
+                      Nếu tài khoản bật 2FA, hãy điền thêm <strong>Mã dự phòng (Backup Code)</strong> — trường nhập được che bảo mật và không lưu tạm trên trình duyệt.
+                    </li>
+                    <li>
+                      <strong>Không đăng nhập game</strong> trong lúc trạng thái đơn đang là <strong>Đang cày</strong> để tránh văng phiên và chậm tiến độ.
+                    </li>
+                  </ul>
+                </div>
+              ) : isItemProduct ? (
+                <div className="space-y-1">
+                  <p className="inline-flex items-center gap-1.5 font-bold text-[var(--accent-primary)]">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Chỉ cần Username / UID — KHÔNG yêu cầu mật khẩu</span>
+                  </p>
+                  {servicePrerequisite && (
+                    <p className="font-semibold text-slate-900 dark:text-white">
+                      Điều kiện nhận vật phẩm: {servicePrerequisite}
+                    </p>
+                  )}
+                  <p className="text-[11.5px] opacity-90">
+                    Vui lòng kiểm tra thật kỹ Tên nhân vật hoặc Game ID (UID) trước khi xác nhận để tránh gửi nhầm tài khoản.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <p className="inline-flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-200">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {isRandomAcc
+                        ? "Acc Random trả TK | MK tức thì 24/7"
+                        : "Acc tự chọn trả TK | MK tự động 24/7"}
+                    </span>
+                  </p>
+                  <p className="text-[11.5px] opacity-95">
+                    Sau khi đăng nhập thành công, hãy <strong>đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay</strong> để đảm bảo an toàn tài khoản.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {(product.pre_purchase_note || publicDownloadUrl) && (
+            <div className="space-y-2.5 text-xs">
+              {product.pre_purchase_note && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-900">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                  <div>
+                    <p className="font-bold text-amber-900">
+                      Lưu ý trước khi mua
+                    </p>
+                    <p className="mt-0.5 leading-relaxed text-amber-800">
+                      {product.pre_purchase_note}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {publicDownloadUrl && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                  {isExternalPublicDownload ? (
+                    <a
+                      href={publicDownloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tải tệp / Hướng dẫn</span>
+                    </a>
+                  ) : (
+                    <Link
+                      href={publicDownloadUrl}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tải tệp / Hướng dẫn</span>
+                    </Link>
+                  )}
+
+                  <Link
+                    href="/support"
+                    className="inline-flex min-h-9 items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Cần hỗ trợ?</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Instant 3-tile factual summary */}
+          <dl
+            data-testid="pdp-clarity-summary"
+            className="grid grid-cols-3 gap-1.5 sm:gap-2.5"
+          >
+            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
+              <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
+                {isFreeMode ? (
+                  <Gift className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                ) : isServiceMode || isManualMode ? (
+                  <ClipboardCheck className="h-3 w-3 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                ) : isPreorderReady ? (
+                  <Clock className="h-3 w-3 shrink-0 text-amber-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                ) : (
+                  <Zap className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                )}
+                <span className="truncate sm:hidden">Cách nhận</span>
+                <span className="hidden truncate sm:inline">Cách nhận hàng</span>
+              </dt>
+              <dd className="mt-0.5 truncate font-bold text-slate-900 sm:mt-1">
+                {isFreeLink
+                  ? "Vượt link"
+                  : isFreeDirect
+                    ? "Nhận trực tiếp"
+                    : isBoostingProduct
+                      ? "Cày thuê"
+                      : isItemProduct
+                        ? "Gift qua UID"
+                        : isAccProduct
+                          ? "Trả TK|MK < 1s"
+                          : isServiceMode || isManualMode
+                            ? "Xử lý thủ công"
+                            : isPreorderReady
+                              ? "Đặt trước"
+                              : "Giao tự động"}
+              </dd>
+              <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:block">
+                {isFreeMode
+                  ? "Không cần đăng nhập"
+                  : isServiceMode || isManualMode
+                    ? product.sla_label || "Shop xử lý & gửi vào đơn"
+                    : "Nhận ngay trong mục Đơn hàng"}
+              </p>
+            </div>
+
+            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
+              <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
+                <KeyRound className="h-3 w-3 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                <span className="truncate">Tình trạng kho</span>
+              </dt>
+              <dd className="mt-0.5 truncate font-bold text-slate-900 tabular-nums sm:mt-1">
+                {isMaintenance
+                  ? "Đang bảo trì"
+                  : !product.is_on_sale
+                    ? "Tạm ngưng"
+                    : isFreeMode
+                      ? "Mở miễn phí"
+                      : !isAvailable
+                        ? "Tạm hết hàng"
+                        : isServiceMode || isManualMode
+                          ? finiteStock !== null
+                            ? `Còn ${finiteStock} suất`
+                            : "Đang nhận đơn"
+                          : isPreorderReady
+                            ? "Mở đặt trước"
+                            : isFixedAuto
+                              ? finiteStock !== null
+                                ? `Còn ${finiteStock} suất`
+                                : "Sẵn hàng"
+                              : `Còn ${product.available_keys} SP`}
+              </dd>
+              <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:block">
+                {product.sold_count > 0
+                  ? `Đã giao ${product.sold_count.toLocaleString("vi-VN")} lượt`
+                  : "Cập nhật theo kho thực tế"}
+              </p>
+            </div>
+
+            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
+              <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
+                {explicitWarranty && !isFreeMode ? (
+                  <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                ) : (
+                  <Wallet className="h-3 w-3 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                )}
+                <span className="truncate">{explicitWarranty && !isFreeMode ? "Bảo hành" : "Thanh toán"}</span>
+              </dt>
+              <dd className="mt-0.5 truncate font-bold text-slate-900 sm:mt-1">
+                {isFreeMode
+                  ? "Miễn phí"
+                  : explicitWarranty || "Qua số dư Ví"}
+              </dd>
+              <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:block">
+                {isFreeMode
+                  ? "Cần hỏi thêm? Nhắn mục Hỗ trợ"
+                  : explicitWarranty
+                    ? "Thanh toán bằng số dư Ví"
+                    : "Nạp VietQR hoặc thẻ cào"}
+              </p>
+            </div>
+          </dl>
         </div>
       </div>
       </div>
 
+      {/* Quick section jump bar for fast scanning on mobile & desktop */}
+      <ProductDetailSectionNav sections={pdpSectionAnchors} />
+
       {/* Product-specific 3-step fulfillment guide so first-time visitors know exactly how they receive this item */}
       <section
+        id="pdp-steps-section"
         aria-labelledby="pdp-steps-heading"
         data-testid="pdp-buying-steps"
-        className="vault-card rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6"
+        className="vault-card scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6"
       >
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 sm:mb-3.5 sm:pb-3">
           <h2
@@ -1757,9 +1704,10 @@ async function ProductDetailContent({
 
       {configuredSpecs.length > 0 && (
         <section
+          id="pdp-specs-section"
           aria-labelledby="product-specs-heading"
           data-testid="product-specs-matrix"
-          className="vault-card rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
+          className="vault-card scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
         >
           <div className="mb-4 flex items-center gap-2.5 border-b border-slate-200 pb-3">
             <Cpu
@@ -1795,8 +1743,9 @@ async function ProductDetailContent({
       )}
 
       <section
+        id="pdp-description-section"
         aria-labelledby="product-description-heading"
-        className="vault-card rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
+        className="vault-card scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
       >
         <h2
           id="product-description-heading"
@@ -1815,8 +1764,9 @@ async function ProductDetailContent({
       {isFreeMode ? (
         publicReviews.length > 0 ? (
           <section
+            id="pdp-reviews-section"
             aria-labelledby="reviews-heading"
-            className="vault-card space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
+            className="vault-card scroll-mt-24 space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div>
@@ -1891,15 +1841,17 @@ async function ProductDetailContent({
           </section>
         ) : null
       ) : (
-        <ReviewSection
-          productId={product.id}
-          productSlug={product.slug}
-          reviews={publicReviews}
-          eligibleOrderId={eligibleOrderId}
-          hasAlreadyReviewed={hasAlreadyReviewed}
-          ownReview={ownReview}
-          isAuthenticated={Boolean(ctx)}
-        />
+        <div id="pdp-reviews-section" className="scroll-mt-24">
+          <ReviewSection
+            productId={product.id}
+            productSlug={product.slug}
+            reviews={publicReviews}
+            eligibleOrderId={eligibleOrderId}
+            hasAlreadyReviewed={hasAlreadyReviewed}
+            ownReview={ownReview}
+            isAuthenticated={Boolean(ctx)}
+          />
+        </div>
       )}
 
       {snapshot.relatedProducts.length > 0 && (
@@ -1982,6 +1934,7 @@ async function ProductDetailContent({
                       ? "Đặt trước"
                       : "Mua ngay"
           }
+          cartItem={pdpCartItemPayload}
         />
       )}
     </div>

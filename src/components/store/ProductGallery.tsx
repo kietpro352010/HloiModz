@@ -115,8 +115,10 @@ export function ProductGallery({
   return (
     <div className="space-y-2 sm:space-y-3">
       <div
-        className={`vault-card group relative w-full overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] sm:aspect-[16/10] sm:rounded-2xl ${
-          activeItem ? "aspect-[16/9]" : "min-h-[212px]"
+        className={`vault-card group relative w-full overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] sm:rounded-2xl ${
+          activeItem
+            ? "aspect-[16/9] sm:aspect-[16/10]"
+            : "min-h-[212px] sm:min-h-[260px]"
         }`}
       >
         {activeItem ? (

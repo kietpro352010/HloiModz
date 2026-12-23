@@ -4,6 +4,7 @@ import { Calculator, ShoppingBag, Sparkles, Tag } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
+import type { ProductVariantSibling } from "@/lib/catalog/store-catalog";
 import { isSensitiveServiceField } from "@/lib/store/cart";
 import type {
   GameServiceType,
@@ -37,6 +38,7 @@ export interface PurchaseModalProps {
   gameServiceType?: GameServiceType;
   variantLabel?: string | null;
   servicePrerequisite?: string | null;
+  variantSiblings?: ProductVariantSibling[];
   triggerLabel?: string;
   triggerClassName?: string;
 }

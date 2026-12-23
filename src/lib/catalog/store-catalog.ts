@@ -266,6 +266,13 @@ export interface ProductVariantSibling {
   flash_sale_price?: number | null;
   flash_sale_ends_at?: string | null;
   allow_preorder?: boolean;
+  thumbnail_url?: string | null;
+  sla_hours?: number | null;
+  sla_label?: string | null;
+  service_fields?: ProductPublic["service_fields"];
+  volume_tiers?: ProductPublic["volume_tiers"];
+  stock_limit?: number | null;
+  product_specs?: ProductPublic["product_specs"];
 }
 
 export interface ProductDetailSnapshot {
@@ -1514,7 +1521,7 @@ async function getProductDetailBySlugCached(
             ? supabase
                 .from("products_public")
                 .select(
-                  "id, name, slug, price, original_price, product_mode, operational_status, is_on_sale, available_keys, in_stock, variant_label, variant_sort_order, flash_sale_price, flash_sale_ends_at, allow_preorder, stock_limit, product_specs"
+                  "id, name, slug, price, original_price, product_mode, operational_status, is_on_sale, available_keys, in_stock, variant_label, variant_sort_order, flash_sale_price, flash_sale_ends_at, allow_preorder, thumbnail_url, sla_hours, sla_label, service_fields, volume_tiers, stock_limit, product_specs"
                 )
                 .eq("is_visible", true)
                 .eq("variant_group", variantGroup)

@@ -628,6 +628,13 @@ export function removeFromCart(productId: string): void {
   writeCartItems(current.filter((entry) => entry.productId !== productId));
 }
 
+export function removeMultipleFromCart(productIds: readonly string[]): void {
+  if (productIds.length === 0) return;
+  const idSet = new Set(productIds);
+  const current = readCartSnapshot();
+  writeCartItems(current.filter((entry) => !idSet.has(entry.productId)));
+}
+
 export function clearCart(): void {
   writeCartItems([]);
 }

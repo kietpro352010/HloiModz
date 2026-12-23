@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, LifeBuoy, ShoppingBag } from "lucide-react";
+import { ArrowRight, Check, LifeBuoy, ShoppingBag, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
@@ -8,6 +8,8 @@ import {
   PDP_QUANTITY_CHANGE_EVENT,
   PURCHASE_MODAL_OPEN_EVENT,
 } from "@/components/store/PurchaseModal";
+import { dispatchToast } from "@/components/shared/ToastProvider";
+import { addToCart, type AddToCartInput } from "@/lib/store/cart";
 import type { ProductMode, VolumeTierConfig } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
@@ -27,6 +29,7 @@ export interface StickyMobileBuyBarProps {
   isSoldAccount?: boolean;
   similarHref?: string;
   ctaLabel: string;
+  cartItem?: Omit<AddToCartInput, "quantity"> | null;
 }
 
 export function StickyMobileBuyBar({
@@ -42,10 +45,12 @@ export function StickyMobileBuyBar({
   isSoldAccount = false,
   similarHref = "/store?service=acc",
   ctaLabel,
+  cartItem = null,
 }: StickyMobileBuyBarProps) {
   const [visible, setVisible] = useState(false);
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
   const [selectedQty, setSelectedQty] = useState(1);
+  const [justAddedCart, setJustAddedCart] = useState(false);
 
   useEffect(() => {
     const target = document.getElementById(targetElementId);
@@ -56,10 +61,10 @@ export function StickyMobileBuyBar({
         const entry = entries[0];
         if (!entry) return;
         const scrolledPast =
-          !entry.isIntersecting && entry.boundingClientRect.top < 0;
+          !entry.isIntersecting && entry.boundingClientRect.top < 64;
         setVisible(scrolledPast);
       },
-      { threshold: 0 }
+      { rootMargin: "-64px 0px 0px 0px", threshold: 0 }
     );
 
     observer.observe(target);
@@ -150,6 +155,29 @@ export function StickyMobileBuyBar({
     );
   };
 
+  const handleQuickAddCart = () => {
+    if (!cartItem) return;
+    const res = addToCart({
+      ...cartItem,
+      quantity: selectedQty,
+    });
+    if (!res.ok) {
+      dispatchToast({
+        title: "Không thể thêm vào giỏ",
+        description: res.error,
+        tone: "error",
+      });
+      return;
+    }
+    setJustAddedCart(true);
+    dispatchToast({
+      title: `Đã thêm x${selectedQty} vào giỏ`,
+      description: productName,
+      tone: "success",
+    });
+    window.setTimeout(() => setJustAddedCart(false), 1600);
+  };
+
   const buttonLabel =
     selectedQty > 1 ? `${ctaLabel} · x${selectedQty}` : ctaLabel;
 
@@ -158,12 +186,12 @@ export function StickyMobileBuyBar({
       data-testid="sticky-mobile-buy-bar"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-[var(--border-specular,rgba(255,255,255,0.16))] dark:shadow-[0_-12px_32px_rgba(0,0,0,0.68),inset_0_1px_0_0_rgba(255,255,255,0.08)] print:hidden sm:hidden"
     >
-      <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+      <div className="mx-auto flex max-w-lg items-center justify-between gap-2.5">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-slate-800">
+          <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
             {productName}
           </p>
-          <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+          <p className="font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
             {!isAvailable && isSoldAccount
               ? "Đã bán"
               : selectedQty > 1
@@ -173,15 +201,36 @@ export function StickyMobileBuyBar({
         </div>
 
         {isAvailable ? (
-          <button
-            type="button"
-            onClick={handleQuickTrigger}
-            aria-label={`${buttonLabel} ${productName}`}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95 active:scale-[0.97]"
-          >
-            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{buttonLabel}</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {cartItem && (
+              <button
+                type="button"
+                data-testid="sticky-mobile-add-cart"
+                onClick={handleQuickAddCart}
+                aria-label={`Thêm x${selectedQty} ${productName} vào giỏ hàng`}
+                className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.97] ${
+                  justAddedCart
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-300"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:bg-[#161F33] dark:text-slate-100"
+                }`}
+              >
+                {justAddedCart ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleQuickTrigger}
+              aria-label={`${buttonLabel} ${productName}`}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95 active:scale-[0.97]"
+            >
+              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{buttonLabel}</span>
+            </button>
+          </div>
         ) : isSoldAccount ? (
           <Link
             href={similarHref}

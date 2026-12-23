@@ -48,9 +48,26 @@ import {
   PURCHASE_DIALOG_SCROLL_CLASS,
   type PurchaseModalProps,
 } from "@/components/store/PurchaseModal";
-import { isSensitiveServiceField } from "@/lib/store/cart";
-import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
+  isBoostingAccountFieldMatch,
+  isSensitiveServiceField,
+} from "@/lib/store/cart";
+import {
+  getQuickOrderNoteChips,
+  hasQuickNoteChip,
+  readRecentNonSensitiveGameId,
+  saveRecentNonSensitiveGameId,
+  toggleQuickNoteChip,
+} from "@/lib/store/order-customization";
+import {
+  parseServiceFields,
+  parseVolumeTiers,
+  resolveEffectiveUnitPriceClient,
+} from "@/lib/utils/credential-format";
+import {
+  getRemainingStockLimit,
+  isFixedAutoProduct,
+  parseProductSpecs,
   roundUpToDepositStep,
   safeRandomUUID,
 } from "@/lib/utils/product-media";
@@ -112,6 +129,7 @@ export default function PurchaseModalDialog({
   gameServiceType,
   variantLabel = null,
   servicePrerequisite = null,
+  variantSiblings = [],
 }: PurchaseModalDialogProps) {
   const router = useRouter();
   const shouldReduceMotion = useShouldReduceMotion();
@@ -119,10 +137,13 @@ export default function PurchaseModalDialog({
   const titleId = `${baseId}-title`;
   const descriptionId = `${baseId}-desc`;
   const noteId = `${baseId}-note`;
+  const variantSelectId = `${baseId}-variant-select`;
   const couponInputId = `${baseId}-coupon`;
   const couponFeedbackId = `${baseId}-coupon-feedback`;
   const modalErrorId = `${baseId}-modal-error`;
 
+  const [selectedVariantId, setSelectedVariantId] = useState(productId);
+  const [recentGameId, setRecentGameId] = useState("");
   const [liveAuth, setLiveAuth] = useState(isAuthenticated);
   const [liveBalance, setLiveBalance] = useState(currentBalance);
   const [quantity, setQuantity] = useState(initialQuantity);
@@ -160,25 +181,127 @@ export default function PurchaseModalDialog({
   const submitLockRef = useRef(false);
   const couponReqSeqRef = useRef(0);
 
-  const isManualMode = productMode === "paid_manual";
-  const isServiceMode = productMode === "service";
-  const effectiveAllowPreorder = !isFixedAuto && allowPreorder;
+  const switchableSiblings = useMemo(
+    () =>
+      variantSiblings.filter((sib) => {
+        if (
+          sib.product_mode !== "paid_auto" &&
+          sib.product_mode !== "paid_manual" &&
+          sib.product_mode !== "service"
+        ) {
+          return false;
+        }
+        if (sib.id === productId) return true;
+        if (sib.operational_status === "maintenance") return false;
+        if (sib.is_on_sale === false) return false;
+        const sibFixedAuto = isFixedAutoProduct(sib);
+        return (
+          Boolean(sib.in_stock) ||
+          (sib.product_mode === "paid_auto" &&
+            !sibFixedAuto &&
+            Boolean(sib.allow_preorder))
+        );
+      }),
+    [variantSiblings, productId]
+  );
+
+  const activeSibling = useMemo(() => {
+    if (selectedVariantId === productId) return null;
+    return (
+      switchableSiblings.find((sib) => sib.id === selectedVariantId) ?? null
+    );
+  }, [selectedVariantId, productId, switchableSiblings]);
+
+  const activeProductId = activeSibling ? activeSibling.id : productId;
+  const activeProductName = activeSibling ? activeSibling.name : productName;
+  const activeProductSlug = activeSibling ? activeSibling.slug : productSlug;
+  const activeUnitPrice = activeSibling ? activeSibling.price : unitPrice;
+  const activeProductMode: "paid_manual" | "paid_auto" | "service" =
+    activeSibling &&
+    (activeSibling.product_mode === "paid_manual" ||
+      activeSibling.product_mode === "paid_auto" ||
+      activeSibling.product_mode === "service")
+      ? activeSibling.product_mode
+      : productMode;
+  const activeIsFixedAuto = activeSibling
+    ? isFixedAutoProduct(activeSibling)
+    : isFixedAuto;
+  const activeFiniteStock = activeSibling
+    ? getRemainingStockLimit({
+        product_mode: activeSibling.product_mode,
+        stock_limit: activeSibling.stock_limit ?? null,
+        product_specs: activeSibling.product_specs,
+      })
+    : null;
+  const activeHasFiniteStock = activeSibling
+    ? activeFiniteStock !== null
+    : hasFiniteStock;
+  const activeAvailableKeys = activeSibling
+    ? activeFiniteStock !== null
+      ? activeFiniteStock
+      : activeSibling.available_keys
+    : availableKeys;
+  const activeAllowPreorder = activeSibling
+    ? Boolean(activeSibling.allow_preorder)
+    : allowPreorder;
+  const activeFlashSalePrice = activeSibling
+    ? (activeSibling.flash_sale_price ?? null)
+    : flashSalePrice;
+  const activeFlashSaleEndsAt = activeSibling
+    ? (activeSibling.flash_sale_ends_at ?? null)
+    : flashSaleEndsAt;
+  const activeVolumeTiers = useMemo(
+    () =>
+      activeSibling
+        ? parseVolumeTiers(activeSibling.volume_tiers)
+        : volumeTiers,
+    [activeSibling, volumeTiers]
+  );
+  const activeServiceFields = useMemo(
+    () =>
+      activeSibling
+        ? activeSibling.service_fields !== undefined
+          ? parseServiceFields(activeSibling.service_fields)
+          : serviceFields
+        : serviceFields,
+    [activeSibling, serviceFields]
+  );
+  const activeSlaHours = activeSibling
+    ? (activeSibling.sla_hours ?? null)
+    : slaHours;
+  const activeSlaLabel = activeSibling
+    ? (activeSibling.sla_label ?? "")
+    : slaLabel;
+  const activeVariantLabel = activeSibling
+    ? activeSibling.variant_label.trim() || activeSibling.name
+    : variantLabel;
+  const activeServicePrerequisite = activeSibling
+    ? parseProductSpecs(activeSibling.product_specs).service_prerequisite ?? null
+    : servicePrerequisite;
+
+  const isManualMode = activeProductMode === "paid_manual";
+  const isServiceMode = activeProductMode === "service";
+  const effectiveAllowPreorder = !activeIsFixedAuto && activeAllowPreorder;
   const effectiveMax =
-    isManualMode || isServiceMode || isFixedAuto
-      ? hasFiniteStock
-        ? Math.max(0, Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY))
+    isManualMode || isServiceMode || activeIsFixedAuto
+      ? activeHasFiniteStock
+        ? Math.max(
+            0,
+            Math.min(maxPerOrder, activeAvailableKeys, MAX_PURCHASE_QUANTITY)
+          )
         : Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
       : effectiveAllowPreorder
         ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
         : Math.max(
             0,
-            Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY)
+            Math.min(maxPerOrder, activeAvailableKeys, MAX_PURCHASE_QUANTITY)
           );
 
   const initialQuantityRef = useRef(initialQuantity);
   const effectiveMaxRef = useRef(effectiveMax);
   const authPropRef = useRef(isAuthenticated);
   const balancePropRef = useRef(currentBalance);
+  const productIdPropRef = useRef(productId);
 
   const [prevAuthProp, setPrevAuthProp] = useState(isAuthenticated);
   if (prevAuthProp !== isAuthenticated) {
@@ -197,7 +320,8 @@ export default function PurchaseModalDialog({
     effectiveMaxRef.current = effectiveMax;
     authPropRef.current = isAuthenticated;
     balancePropRef.current = currentBalance;
-  }, [initialQuantity, effectiveMax, isAuthenticated, currentBalance]);
+    productIdPropRef.current = productId;
+  }, [initialQuantity, effectiveMax, isAuthenticated, currentBalance, productId]);
 
   // Synchronize wallet balance in real time when the user tops up in another tab
   useEffect(() => {
@@ -219,6 +343,8 @@ export default function PurchaseModalDialog({
         ? Math.min(Math.max(1, initialQuantityRef.current), maxAllowed)
         : 1;
     const resetRaf = requestAnimationFrame(() => {
+      setSelectedVariantId(productIdPropRef.current);
+      setRecentGameId(readRecentNonSensitiveGameId());
       setLiveAuth(authPropRef.current);
       setLiveBalance(balancePropRef.current);
       setQuantity(boundedInitial);
@@ -245,18 +371,23 @@ export default function PurchaseModalDialog({
     effectiveMax > 0 ? Math.min(Math.max(1, quantity), effectiveMax) : 1;
 
   const isPreorderFlow =
-    productMode === "paid_auto" &&
-    !isFixedAuto &&
+    activeProductMode === "paid_auto" &&
+    !activeIsFixedAuto &&
     effectiveAllowPreorder &&
-    clampedQuantity > availableKeys;
+    clampedQuantity > activeAvailableKeys;
   const isDeferredFulfillment =
     isManualMode || isServiceMode || isPreorderFlow;
 
+  const quickNoteChips = useMemo(
+    () => getQuickOrderNoteChips(gameServiceType, activeProductMode),
+    [gameServiceType, activeProductMode]
+  );
+
   const singleUnitResolution = resolveEffectiveUnitPriceClient(
     {
-      price: unitPrice,
-      flash_sale_price: flashSalePrice,
-      flash_sale_ends_at: flashSaleEndsAt,
+      price: activeUnitPrice,
+      flash_sale_price: activeFlashSalePrice,
+      flash_sale_ends_at: activeFlashSaleEndsAt,
       volume_tiers: [],
     },
     1
@@ -264,10 +395,10 @@ export default function PurchaseModalDialog({
 
   const priceResolution = resolveEffectiveUnitPriceClient(
     {
-      price: unitPrice,
-      flash_sale_price: flashSalePrice,
-      flash_sale_ends_at: flashSaleEndsAt,
-      volume_tiers: volumeTiers,
+      price: activeUnitPrice,
+      flash_sale_price: activeFlashSalePrice,
+      flash_sale_ends_at: activeFlashSaleEndsAt,
+      volume_tiers: activeVolumeTiers,
     },
     clampedQuantity
   );
@@ -287,12 +418,12 @@ export default function PurchaseModalDialog({
   const insufficientBalance = liveAuth && remainingBalance < 0;
   const shortfallAbs = Math.max(0, Math.abs(remainingBalance));
   const roundedDepositAmount = roundUpToDepositStep(shortfallAbs, 1_000, 1_000);
-  const depositRedirectHref = `/deposit?amount=${roundedDepositAmount}&shortfall=${shortfallAbs}&returnTo=${encodeURIComponent(`/store/${productSlug}`)}`;
+  const depositRedirectHref = `/deposit?amount=${roundedDepositAmount}&shortfall=${shortfallAbs}&returnTo=${encodeURIComponent(`/store/${activeProductSlug}`)}`;
 
   const serviceValidation = useMemo(
     () =>
-      isServiceMode && serviceFields.length > 0
-        ? validateServiceInputsForProduct(serviceFields, serviceInputs)
+      isServiceMode && activeServiceFields.length > 0
+        ? validateServiceInputsForProduct(activeServiceFields, serviceInputs)
         : {
             ok: true,
             fieldErrors: {},
@@ -300,16 +431,16 @@ export default function PurchaseModalDialog({
             suggestedValues: {},
             firstError: null,
           },
-    [isServiceMode, serviceFields, serviceInputs]
+    [isServiceMode, activeServiceFields, serviceInputs]
   );
 
   const missingRequiredServiceField =
-    isServiceMode && serviceFields.length > 0 && !serviceValidation.ok;
+    isServiceMode && activeServiceFields.length > 0 && !serviceValidation.ok;
   const needsServiceStep2Confirm =
-    isServiceMode && serviceFields.length > 0 && serviceValidation.ok;
+    isServiceMode && activeServiceFields.length > 0 && serviceValidation.ok;
 
   const nextVolumeTierUpsell = useMemo(() => {
-    for (const tier of volumeTiers) {
+    for (const tier of activeVolumeTiers) {
       if (
         tier.min_qty > clampedQuantity &&
         tier.min_qty <= effectiveMax &&
@@ -320,7 +451,7 @@ export default function PurchaseModalDialog({
       }
     }
     return null;
-  }, [volumeTiers, clampedQuantity, effectiveMax, effectiveUnitPrice]);
+  }, [activeVolumeTiers, clampedQuantity, effectiveMax, effectiveUnitPrice]);
 
   const quickQuantityPresets =
     effectiveMax > 1
@@ -332,14 +463,14 @@ export default function PurchaseModalDialog({
               5,
               10,
               ...(effectiveMax <= 20 ? [effectiveMax] : []),
-              ...volumeTiers.map((t) => t.min_qty),
+              ...activeVolumeTiers.map((t) => t.min_qty),
             ].filter((q) => q >= 1 && q <= effectiveMax)
           )
         ).sort((a, b) => a - b)
       : [];
 
   const applyCouponCode = useCallback(
-    async (rawCode: string, qtyOverride?: number) => {
+    async (rawCode: string, qtyOverride?: number, productIdOverride?: string) => {
       const reqSeq = ++couponReqSeqRef.current;
       const cleanCode = rawCode.trim().toUpperCase();
       if (!cleanCode) {
@@ -357,7 +488,7 @@ export default function PurchaseModalDialog({
       try {
         const res = await validateCouponPreviewAction({
           couponCode: cleanCode,
-          productId,
+          productId: productIdOverride ?? activeProductId,
           quantity: qtyOverride ?? clampedQuantity,
         });
         if (couponReqSeqRef.current !== reqSeq) return;
@@ -387,8 +518,23 @@ export default function PurchaseModalDialog({
         }
       }
     },
-    [productId, clampedQuantity]
+    [activeProductId, clampedQuantity]
   );
+
+  const handleSelectInlineVariant = (nextVariantId: string) => {
+    if (isPending || submitLockRef.current || nextVariantId === activeProductId) {
+      return;
+    }
+    setSelectedVariantId(nextVariantId);
+    setQuantity(1);
+    setQtyDraft("1");
+    setServiceConfirmChecked(false);
+    setErrorMsg(null);
+    setIdempotencyKey(createIdempotencyKey());
+    if (appliedCoupon) {
+      void applyCouponCode(appliedCoupon.code, 1, nextVariantId);
+    }
+  };
 
   useEffect(() => {
     if (!open || !priceResolution.isFlashSaleActive) return;
@@ -562,10 +708,27 @@ export default function PurchaseModalDialog({
 
     startTransition(async () => {
       try {
+        if (isServiceMode && activeServiceFields.length > 0) {
+          for (const field of activeServiceFields) {
+            if (isSensitiveServiceField(field.id, field.label)) continue;
+            if (isEmailServiceField(field.id, field.label)) continue;
+            const candidate = (serviceInputs[field.id] ?? "").trim();
+            if (
+              candidate &&
+              (isBoostingAccountFieldMatch(field, "username") ||
+                field.id.toLowerCase().includes("uid") ||
+                field.label.toLowerCase().includes("uid") ||
+                field.label.toLowerCase().includes("tên nhân vật"))
+            ) {
+              saveRecentNonSensitiveGameId(candidate);
+              break;
+            }
+          }
+        }
         const trimmedNote = customerNote.trim();
         const result = await purchaseProductAction({
-          productId,
-          productSlug,
+          productId: activeProductId,
+          productSlug: activeProductSlug,
           quantity: clampedQuantity,
           idempotencyKey: activeKey,
           expectedTotalAmount: totalAmount,
@@ -589,7 +752,7 @@ export default function PurchaseModalDialog({
             const nextRounded = roundUpToDepositStep(actualShortfall, 1_000, 1_000);
             onRequestClose();
             router.push(
-              `/deposit?amount=${nextRounded}&shortfall=${actualShortfall}&returnTo=${encodeURIComponent(`/store/${productSlug}`)}`
+              `/deposit?amount=${nextRounded}&shortfall=${actualShortfall}&returnTo=${encodeURIComponent(`/store/${activeProductSlug}`)}`
             );
             return;
           }
@@ -620,8 +783,9 @@ export default function PurchaseModalDialog({
     baseId,
     idempotencyKey,
     customerNote,
-    productId,
-    productSlug,
+    activeProductId,
+    activeProductSlug,
+    activeServiceFields,
     clampedQuantity,
     totalAmount,
     liveBalance,
@@ -766,7 +930,7 @@ export default function PurchaseModalDialog({
                             ? "Xác nhận đặt mua (Thủ công)"
                             : isPreorderFlow
                               ? "Xác nhận Đặt trước (Pre-order)"
-                              : isFixedAuto
+                              : activeIsFixedAuto
                                 ? "Xác nhận mua & Nhận tự động"
                                 : "Xác nhận mua sản phẩm"}
                 </h2>
@@ -779,14 +943,14 @@ export default function PurchaseModalDialog({
                           gameServiceType === "account_random"
                         ? "Thanh toán bằng Ví để nhận TK | MK tự động ngay lập tức (< 1 giây)."
                         : isServiceMode
-                          ? slaHours || slaLabel
+                          ? activeSlaHours || activeSlaLabel
                             ? "Điền thông tin yêu cầu và thanh toán bằng Ví — cam kết hoàn thành đúng hẹn."
                             : "Điền thông tin cần thiết và thanh toán bằng Ví để shop xử lý."
                           : isManualMode
                             ? "Thanh toán bằng Ví, shop kiểm tra và giao thủ công vào hóa đơn."
                             : isPreorderFlow
                               ? "Đặt trước giữ suất — ưu tiên giao ngay khi kho có hàng."
-                              : isFixedAuto
+                              : activeIsFixedAuto
                                 ? "Thanh toán bằng Ví và nhận nội dung ngay lập tức."
                                 : "Thanh toán bằng Ví và nhận sản phẩm ngay lập tức."}
                 </p>
@@ -816,9 +980,9 @@ export default function PurchaseModalDialog({
                 >
                   {gameServiceType === "boosting" ? (
                     <div className="space-y-1">
-                      {servicePrerequisite && (
+                      {activeServicePrerequisite && (
                         <p className="font-semibold">
-                          Điều kiện: {servicePrerequisite}
+                          Điều kiện: {activeServicePrerequisite}
                         </p>
                       )}
                       <p>
@@ -831,8 +995,8 @@ export default function PurchaseModalDialog({
                       <p className="font-semibold">
                         Gift qua Username / Game ID (UID) — KHÔNG yêu cầu mật khẩu.
                       </p>
-                      {servicePrerequisite && (
-                        <p>Điều kiện: {servicePrerequisite}</p>
+                      {activeServicePrerequisite && (
+                        <p>Điều kiện: {activeServicePrerequisite}</p>
                       )}
                     </div>
                   ) : (
@@ -857,17 +1021,98 @@ export default function PurchaseModalDialog({
                 </div>
               )}
 
-              <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
-                    {productName}
+                    {activeProductName}
                   </p>
-                  {variantLabel?.trim() && (
+                  {activeVariantLabel?.trim() && (
                     <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
-                      Gói: {variantLabel.trim()}
+                      Gói: {activeVariantLabel.trim()}
                     </span>
                   )}
                 </div>
+
+                {switchableSiblings.length >= 2 && (
+                  <div
+                    data-testid="purchase-inline-variant-switcher"
+                    className="space-y-1.5 border-t border-slate-200/80 pt-2 dark:border-[#272D3D]"
+                  >
+                    <label
+                      htmlFor={variantSelectId}
+                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                    >
+                      Đổi nhanh gói cùng nhóm ({switchableSiblings.length} gói):
+                    </label>
+                    {switchableSiblings.length <= 5 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {switchableSiblings.map((sib) => {
+                          const isChosen = sib.id === activeProductId;
+                          const sibPrice = resolveEffectiveUnitPriceClient(
+                            {
+                              price: sib.price,
+                              flash_sale_price: sib.flash_sale_price ?? null,
+                              flash_sale_ends_at:
+                                sib.flash_sale_ends_at ?? null,
+                              volume_tiers: [],
+                            },
+                            1
+                          ).unitPrice;
+                          const sibLabel = sib.variant_label.trim() || sib.name;
+                          return (
+                            <button
+                              key={sib.id}
+                              type="button"
+                              disabled={isPending}
+                              aria-pressed={isChosen}
+                              onClick={() => handleSelectInlineVariant(sib.id)}
+                              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${
+                                isChosen
+                                  ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)] dark:bg-blue-500/20 dark:text-blue-200"
+                                  : "border-slate-200 bg-[var(--bg-secondary)] text-slate-700 hover:border-slate-300 dark:border-[#272D3D] dark:text-slate-200"
+                              }`}
+                            >
+                              <span>{sibLabel}</span>
+                              <span className="font-mono text-[10px] opacity-85 tabular-nums">
+                                {sibPrice.toLocaleString("vi-VN")}₫
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <select
+                        id={variantSelectId}
+                        disabled={isPending}
+                        value={activeProductId}
+                        onChange={(e) =>
+                          handleSelectInlineVariant(e.target.value)
+                        }
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none dark:border-[#272D3D]"
+                      >
+                        {switchableSiblings.map((sib) => {
+                          const sibPrice = resolveEffectiveUnitPriceClient(
+                            {
+                              price: sib.price,
+                              flash_sale_price: sib.flash_sale_price ?? null,
+                              flash_sale_ends_at:
+                                sib.flash_sale_ends_at ?? null,
+                              volume_tiers: [],
+                            },
+                            1
+                          ).unitPrice;
+                          const sibLabel = sib.variant_label.trim() || sib.name;
+                          return (
+                            <option key={sib.id} value={sib.id}>
+                              {sibLabel} — {sibPrice.toLocaleString("vi-VN")} ₫
+                            </option>
+                          );
+                        })}
+                      </select>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <span>Đơn giá áp dụng</span>
@@ -897,20 +1142,20 @@ export default function PurchaseModalDialog({
                     </span>
                     <span className="text-[11px] text-slate-500 tabular-nums">
                       {isServiceMode
-                        ? hasFiniteStock
-                          ? `Kho còn ${availableKeys} suất`
+                        ? activeHasFiniteStock
+                          ? `Kho còn ${activeAvailableKeys} suất`
                           : "Không giới hạn tồn kho"
                         : isManualMode
-                          ? hasFiniteStock
-                            ? `Kho còn ${availableKeys} suất · Giao thủ công`
+                          ? activeHasFiniteStock
+                            ? `Kho còn ${activeAvailableKeys} suất · Giao thủ công`
                             : "Không giới hạn tồn kho (Giao thủ công)"
-                          : isFixedAuto
-                            ? hasFiniteStock
-                              ? `Kho còn ${availableKeys} suất · Giao tự động tức thì`
+                          : activeIsFixedAuto
+                            ? activeHasFiniteStock
+                              ? `Kho còn ${activeAvailableKeys} suất · Giao tự động tức thì`
                               : "Không giới hạn tồn kho (Giao tự động tức thì)"
                             : effectiveAllowPreorder
-                              ? `Kho sẵn ${availableKeys} sản phẩm · Hỗ trợ Đặt trước`
-                              : `Kho còn ${availableKeys} sản phẩm`}
+                              ? `Kho sẵn ${activeAvailableKeys} sản phẩm · Hỗ trợ Đặt trước`
+                              : `Kho còn ${activeAvailableKeys} sản phẩm`}
                     </span>
                   </div>
                   {effectiveMax === 1 ? (
@@ -1033,7 +1278,9 @@ export default function PurchaseModalDialog({
                     </span>
                     {quickQuantityPresets.map((preset) => {
                       const active = clampedQuantity === preset;
-                      const tier = volumeTiers.find((t) => t.min_qty === preset);
+                      const tier = activeVolumeTiers.find(
+                        (t) => t.min_qty === preset
+                      );
                       return (
                         <button
                           key={preset}
@@ -1044,7 +1291,7 @@ export default function PurchaseModalDialog({
                             setQtyDraft(String(preset));
                             updateQuantity(preset);
                           }}
-                          className={`min-h-11 rounded-lg border px-3 py-1 font-mono text-[11px] font-semibold transition active:scale-[0.97] sm:min-h-8 sm:px-2.5 sm:py-0.5 ${
+                          className={`min-h-9 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition active:scale-[0.97] sm:min-h-8 sm:px-2.5 sm:py-0.5 ${
                             active
                               ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
                               : "border-slate-200 bg-[var(--bg-secondary)] text-slate-600 hover:border-slate-200 hover:text-slate-900"
@@ -1071,16 +1318,16 @@ export default function PurchaseModalDialog({
                       <p className="font-semibold">
                         Thông tin cần cung cấp khi đặt đơn
                       </p>
-                      {(slaLabel || slaHours) && (
+                      {(activeSlaLabel || activeSlaHours) && (
                         <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-sky-700">
                           <Clock className="h-3 w-3" aria-hidden="true" />
                           <span>
-                            {slaLabel ||
-                              `Dự kiến xử lý trong ${slaHours} giờ — quá giờ có thể hủy đơn để hoàn tiền về ví`}
+                            {activeSlaLabel ||
+                              `Dự kiến xử lý trong ${activeSlaHours} giờ — quá giờ có thể hủy đơn để hoàn tiền về ví`}
                           </span>
                         </p>
                       )}
-                      {clampedQuantity > 1 && serviceFields.length > 0 && (
+                      {clampedQuantity > 1 && activeServiceFields.length > 0 && (
                         <p className="mt-1 text-[11px] text-sky-700 opacity-90">
                           Bạn đang đặt x{clampedQuantity} suất: nếu mỗi suất áp dụng cho tài khoản khác nhau, hãy ghi rõ danh sách từng suất ở ô Ghi chú bên dưới.
                         </p>
@@ -1088,7 +1335,7 @@ export default function PurchaseModalDialog({
                     </div>
                   </div>
 
-                  {serviceFields.map((field) => {
+                  {activeServiceFields.map((field) => {
                     const fieldInputId = `${baseId}-sf-${field.id}`;
                     const fieldErrId = `${baseId}-sf-err-${field.id}`;
                     const isRevealed = Boolean(revealedServiceFields[field.id]);
@@ -1100,6 +1347,15 @@ export default function PurchaseModalDialog({
                     const isEmailField =
                       !inputAttrs.isSensitive &&
                       isEmailServiceField(field.id, field.label);
+                    const canOfferRecentIdFill =
+                      !inputAttrs.isSensitive &&
+                      !isEmailField &&
+                      recentGameId.length > 0 &&
+                      !(serviceInputs[field.id] ?? "").trim() &&
+                      (isBoostingAccountFieldMatch(field, "username") ||
+                        field.id.toLowerCase().includes("uid") ||
+                        field.label.toLowerCase().includes("uid") ||
+                        field.label.toLowerCase().includes("tên nhân vật"));
                     const fieldVal = serviceInputs[field.id] ?? "";
                     const validationErr = serviceValidation.fieldErrors[field.id];
                     const validationWarn = serviceValidation.fieldWarnings[field.id];
@@ -1113,15 +1369,34 @@ export default function PurchaseModalDialog({
 
                     return (
                       <div key={field.id} className="space-y-1">
-                        <label
-                          htmlFor={fieldInputId}
-                          className="block text-[11px] font-medium text-slate-800"
-                        >
-                          {field.label}{" "}
-                          {field.required !== false && (
-                            <span className="text-rose-600">*</span>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <label
+                            htmlFor={fieldInputId}
+                            className="block text-[11px] font-medium text-slate-800"
+                          >
+                            {field.label}{" "}
+                            {field.required !== false && (
+                              <span className="text-rose-600">*</span>
+                            )}
+                          </label>
+                          {canOfferRecentIdFill && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => {
+                                setServiceInputs((prev) => ({
+                                  ...prev,
+                                  [field.id]: recentGameId,
+                                }));
+                                setServiceConfirmChecked(false);
+                                setErrorMsg(null);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-primary)] hover:bg-blue-100 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300"
+                            >
+                              Điền nhanh: {recentGameId}
+                            </button>
                           )}
-                        </label>
+                        </div>
                         <div className="relative flex items-center">
                           {inputAttrs.isSensitive ? (
                             <input
@@ -1297,7 +1572,7 @@ export default function PurchaseModalDialog({
                       />
                       <span>
                         <strong className="text-slate-900">Bước 2 · Xác nhận:</strong>{" "}
-                        {serviceFields
+                        {activeServiceFields
                           .filter(
                             (f) =>
                               !isSensitiveServiceField(f.id, f.label) &&
@@ -1322,7 +1597,7 @@ export default function PurchaseModalDialog({
               )}
 
               {isDeferredFulfillment && (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor={noteId}
@@ -1336,6 +1611,39 @@ export default function PurchaseModalDialog({
                       {customerNote.length}/500
                     </span>
                   </div>
+                  {quickNoteChips.length > 0 && (
+                    <div
+                      data-testid="purchase-quick-note-chips"
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      {quickNoteChips.map((chip) => {
+                        const active = hasQuickNoteChip(
+                          customerNote,
+                          chip.text
+                        );
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            disabled={isPending}
+                            aria-pressed={active}
+                            onClick={() =>
+                              setCustomerNote((prev) =>
+                                toggleQuickNoteChip(prev, chip.text)
+                              )
+                            }
+                            className={`inline-flex min-h-7 items-center rounded-lg border px-2 py-0.5 text-[11px] font-medium transition active:scale-[0.98] ${
+                              active
+                                ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)] dark:bg-blue-500/20 dark:text-blue-200"
+                                : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-[#272D3D] dark:text-slate-300"
+                            }`}
+                          >
+                            {active ? `✓ ${chip.label}` : `+ ${chip.label}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   <textarea
                     id={noteId}
                     rows={2}
@@ -1343,7 +1651,7 @@ export default function PurchaseModalDialog({
                     disabled={isPending}
                     value={customerNote}
                     onChange={(e) => setCustomerNote(e.target.value)}
-                    placeholder="Nhập UID, tên nhân vật, link hoặc thông tin bạn muốn gửi kèm..."
+                    placeholder="Nhập yêu cầu riêng (hoặc bấm chọn nhanh các gợi ý phía trên)..."
                     className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
                   />
                 </div>
