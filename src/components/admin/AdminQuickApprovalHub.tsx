@@ -680,7 +680,23 @@ export function AdminQuickApprovalHub({
                           )}
                         </div>
                         {isScratchCard && dep.scratchCard && (
-                          <div className="space-y-1 rounded-lg border border-amber-200 bg-white p-2 font-mono text-[11px]">
+                          <div
+                            data-testid={`hub-scratch-card-box-${dep.id}`}
+                            className="space-y-1.5 rounded-lg border border-amber-200 bg-white p-2.5 font-mono text-[11px]"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-amber-100 pb-1 font-sans">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-900">
+                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                                  {dep.scratchCard.telco}
+                                </span>
+                                <span>
+                                  Mệnh giá {dep.scratchCard.card_value.toLocaleString("vi-VN")} ₫
+                                </span>
+                              </span>
+                              <span className="font-mono text-[10.5px] font-bold text-emerald-700 tabular-nums">
+                                Cộng 75%: +{dep.scratchCard.credit_amount.toLocaleString("vi-VN")} ₫
+                              </span>
+                            </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-slate-500">Seri:</span>
                               <span className="font-semibold text-slate-900">
@@ -691,13 +707,13 @@ export function AdminQuickApprovalHub({
                                 onClick={() =>
                                   handleCopy(`seri-${dep.id}`, dep.scratchCard!.serial_number)
                                 }
-                                className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700"
+                                className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 hover:border-blue-300"
                               >
                                 {copiedToken === `seri-${dep.id}` ? "Đã chép" : "Copy"}
                               </button>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-slate-500">PIN:</span>
+                              <span className="text-slate-500">Mã thẻ (PIN):</span>
                               {dep.scratchCard.card_pin ? (
                                 <>
                                   <span className="font-semibold text-slate-900">
@@ -711,7 +727,7 @@ export function AdminQuickApprovalHub({
                                         [`card-pin-${dep.id}`]: !prev[`card-pin-${dep.id}`],
                                       }))
                                     }
-                                    className="inline-flex items-center gap-0.5 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700"
+                                    className="inline-flex items-center gap-0.5 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 hover:border-blue-300"
                                   >
                                     {pinRevealed ? (
                                       <EyeOff className="h-3 w-3" />
@@ -725,7 +741,7 @@ export function AdminQuickApprovalHub({
                                     onClick={() =>
                                       handleCopy(`pin-${dep.id}`, dep.scratchCard!.card_pin!)
                                     }
-                                    className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700"
+                                    className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 hover:border-blue-300"
                                   >
                                     {copiedToken === `pin-${dep.id}` ? "Đã chép" : "Copy"}
                                   </button>
@@ -815,8 +831,8 @@ export function AdminQuickApprovalHub({
                             <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                             <span>
                               {order.status === "pending_approval"
-                                ? "Chờ Admin duyệt"
-                                : "Đang xử lý"}
+                                ? "Đang chờ tiếp nhận"
+                                : "Đang tiến hành"}
                             </span>
                           </span>
                           <span className="font-mono text-slate-500">
@@ -1422,22 +1438,42 @@ export function AdminQuickApprovalHub({
               </p>
               {approveDepositTarget.provider === "scratch_card" &&
               approveDepositTarget.scratchCard ? (
-                <div className="space-y-1 border-t border-slate-200 pt-1.5 font-mono text-[11px]">
+                <div className="space-y-1.5 border-t border-slate-200 pt-2 font-mono text-[11px]">
                   <p className="text-slate-600">
-                    Thẻ cào:{" "}
+                    Nhà mạng &amp; Mệnh giá:{" "}
                     <strong className="text-slate-900">
                       {approveDepositTarget.scratchCard.telco} —{" "}
                       {approveDepositTarget.scratchCard.card_value.toLocaleString("vi-VN")} ₫
                     </strong>
                   </p>
                   <p className="text-slate-600">
-                    Seri:{" "}
-                    <strong className="text-slate-900">
-                      {approveDepositTarget.scratchCard.serial_number}
+                    Thực cộng ví (75%):{" "}
+                    <strong className="text-emerald-700">
+                      +{approveDepositTarget.scratchCard.credit_amount.toLocaleString("vi-VN")} ₫
                     </strong>
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5 text-slate-600">
-                    <span>PIN:</span>
+                    <span>Seri:</span>
+                    <strong className="text-slate-900">
+                      {approveDepositTarget.scratchCard.serial_number}
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          `modal-seri-${approveDepositTarget.id}`,
+                          approveDepositTarget.scratchCard!.serial_number
+                        )
+                      }
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700 hover:border-blue-300"
+                    >
+                      {copiedToken === `modal-seri-${approveDepositTarget.id}`
+                        ? "Đã chép"
+                        : "Copy"}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-slate-600">
+                    <span>Mã thẻ (PIN):</span>
                     {approveDepositTarget.scratchCard.card_pin ? (
                       <>
                         <strong className="text-slate-900">
@@ -1454,7 +1490,7 @@ export function AdminQuickApprovalHub({
                                 !prev[`modal-pin-${approveDepositTarget.id}`],
                             }))
                           }
-                          className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                          className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700 hover:border-blue-300"
                         >
                           {revealedSecrets[`modal-pin-${approveDepositTarget.id}`] ? (
                             <EyeOff className="h-3 w-3" />
@@ -1467,11 +1503,30 @@ export function AdminQuickApprovalHub({
                               : "Hiện"}
                           </span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(
+                              `modal-pin-${approveDepositTarget.id}`,
+                              approveDepositTarget.scratchCard!.card_pin!
+                            )
+                          }
+                          className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700 hover:border-blue-300"
+                        >
+                          {copiedToken === `modal-pin-${approveDepositTarget.id}`
+                            ? "Đã chép"
+                            : "Copy"}
+                        </button>
                       </>
                     ) : (
                       <span className="text-slate-500">Đã ẩn sau khi duyệt</span>
                     )}
                   </div>
+                  {approveDepositTarget.user_note && (
+                    <p className="font-sans text-[11px] text-slate-600">
+                      Ghi chú khách: <strong className="text-slate-900">{approveDepositTarget.user_note}</strong>
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p className="text-slate-600">

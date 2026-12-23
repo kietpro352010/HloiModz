@@ -85,6 +85,28 @@ function buildOrdersHref(
   return query ? `/orders?${query}` : "/orders";
 }
 
+const MEMBER_ORDER_STATUS_DISPLAY: Record<
+  OrderStatus,
+  { label: string; dotClass: string }
+> = {
+  pending_approval: {
+    label: "Đang chờ",
+    dotClass: "bg-amber-500",
+  },
+  in_progress: {
+    label: "Đang tiến hành",
+    dotClass: "bg-sky-500",
+  },
+  completed: {
+    label: "Đã xong",
+    dotClass: "bg-emerald-500",
+  },
+  refunded: {
+    label: "Đã hoàn tiền",
+    dotClass: "bg-blue-500",
+  },
+};
+
 function getOrderStatusBadgeClass(status: OrderStatus): string {
   switch (status) {
     case "pending_approval":
@@ -224,8 +246,9 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     badgeCount?: number;
   }> = [
     { key: "all", label: "Tất cả" },
-    { key: "processing", label: "Đang xử lý" },
-    { key: "completed", label: "Hoàn thành" },
+    { key: "pending_approval", label: "Đang chờ" },
+    { key: "in_progress", label: "Đang tiến hành" },
+    { key: "completed", label: "Đã xong" },
     { key: "refunded", label: "Đã hoàn tiền" },
     ...(pendingDeposits.length > 0 || activeFilter === "awaiting_payment"
       ? [
@@ -310,9 +333,8 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
           {filterChips.map((chip) => {
             const isActive =
               activeFilter === chip.key ||
-              (chip.key === "processing" &&
-                (activeFilter === "pending_approval" ||
-                  activeFilter === "in_progress"));
+              (activeFilter === "processing" &&
+                (chip.key === "pending_approval" || chip.key === "in_progress"));
             return (
               <Link
                 key={chip.key}
@@ -443,9 +465,14 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         {order.order_code}
                       </span>
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${getOrderStatusBadgeClass(order.status)}`}
+                        title={ORDER_STATUS_LABELS[order.status]}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${getOrderStatusBadgeClass(order.status)}`}
                       >
-                        {ORDER_STATUS_LABELS[order.status]}
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${MEMBER_ORDER_STATUS_DISPLAY[order.status].dotClass}`}
+                        />
+                        <span>{MEMBER_ORDER_STATUS_DISPLAY[order.status].label}</span>
                       </span>
                     </div>
 
@@ -570,9 +597,14 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         <td className="py-3 pr-4">
                           <div className="flex flex-col items-start gap-1">
                             <span
-                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getOrderStatusBadgeClass(order.status)}`}
+                              title={ORDER_STATUS_LABELS[order.status]}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${getOrderStatusBadgeClass(order.status)}`}
                             >
-                              {ORDER_STATUS_LABELS[order.status]}
+                              <span
+                                aria-hidden="true"
+                                className={`h-1.5 w-1.5 shrink-0 rounded-full ${MEMBER_ORDER_STATUS_DISPLAY[order.status].dotClass}`}
+                              />
+                              <span>{MEMBER_ORDER_STATUS_DISPLAY[order.status].label}</span>
                             </span>
                             {order.sla_deadline_at &&
                               (order.status === "pending_approval" ||

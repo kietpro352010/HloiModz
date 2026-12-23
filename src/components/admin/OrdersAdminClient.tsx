@@ -103,15 +103,15 @@ const ORDER_STATUS_META: Record<
   { label: string; badgeClass: string }
 > = {
   pending_approval: {
-    label: "Chờ giao tay",
+    label: "Đang chờ",
     badgeClass: "border-amber-200 bg-amber-500/15 text-amber-800",
   },
   in_progress: {
-    label: "Đang xử lý",
+    label: "Đang tiến hành",
     badgeClass: "border-sky-200 bg-cyan-500/15 text-sky-700",
   },
   completed: {
-    label: "Hoàn tất",
+    label: "Đã xong",
     badgeClass: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
   },
   refunded: {
@@ -679,15 +679,12 @@ export function OrdersAdminClient({
           {[
             { value: "", label: "Tất cả" },
             { value: "actionable", label: "Hàng thủ công chờ giao" },
+            { value: "pending_approval", label: "Đang chờ" },
+            { value: "in_progress", label: "Đang tiến hành" },
             { value: "completed", label: "Hoàn tất" },
             { value: "refunded", label: "Đã hoàn tiền" },
           ].map((pill) => {
-            const active =
-              pill.value === "actionable"
-                ? statusFilter === "actionable" ||
-                  statusFilter === "pending_approval" ||
-                  statusFilter === "in_progress"
-                : statusFilter === pill.value;
+            const active = statusFilter === pill.value;
             return (
               <button
                 key={pill.value || "all"}

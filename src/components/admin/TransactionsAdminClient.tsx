@@ -1966,12 +1966,26 @@ export function TransactionsAdminClient({
                         {approveDeposit.scratchCard.card_value.toLocaleString("vi-VN")} ₫
                       </span>
                     </p>
-                    <p className="text-slate-600">
-                      Seri:{" "}
+                    <div className="flex flex-wrap items-center gap-1.5 text-slate-600">
+                      <span>Seri:</span>
                       <span className="font-semibold text-slate-900">
                         {approveDeposit.scratchCard.serial_number}
                       </span>
-                    </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyTransferCode(
+                            approveDeposit.scratchCard!.serial_number
+                          )
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700 hover:border-blue-300"
+                      >
+                        {copiedTransferCode ===
+                        approveDeposit.scratchCard.serial_number
+                          ? "Đã chép"
+                          : "Copy"}
+                      </button>
+                    </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-slate-600">
                       <span>Mã thẻ:</span>
                       {approveDeposit.scratchCard.card_pin ? (
@@ -2022,6 +2036,14 @@ export function TransactionsAdminClient({
                         <span className="text-slate-500">Đã ẩn sau khi duyệt</span>
                       )}
                     </div>
+                    {approveDeposit.user_note && (
+                      <p className="font-sans text-[11px] text-slate-600">
+                        Ghi chú khách:{" "}
+                        <strong className="text-slate-900">
+                          {approveDeposit.user_note}
+                        </strong>
+                      </p>
+                    )}
                   </div>
                 )}
               {approveDeposit.transfer_note &&
