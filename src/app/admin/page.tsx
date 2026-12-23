@@ -473,6 +473,7 @@ async function fetchDashboardSnapshot(
 
   return {
     discrepancies,
+    integrityError: Boolean(integrityRes.error),
     metricsError: Boolean(metricsRes.error),
     openTicketsCount,
     pendingManualOrdersCount,
@@ -1117,6 +1118,7 @@ async function AdminDashboardContent({
 
   const {
     discrepancies,
+    integrityError,
     metricsError,
     openTicketsCount,
     pendingManualOrdersCount,
@@ -1332,6 +1334,7 @@ async function AdminDashboardContent({
   const operationsTabContent = (
     <>
       <AdminQuickApprovalHub
+        key={`${approveDepositParam}|${deliverOrderParam}`}
         pendingOrders={pendingOrders}
         pendingDeposits={pendingDeposits}
         openTickets={openTickets}
@@ -1800,13 +1803,21 @@ async function AdminDashboardContent({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {isOwnerAdmin && discrepancies.length === 0 && (
+          {isOwnerAdmin && !integrityError && discrepancies.length === 0 && (
             <span
               data-testid="wallet-integrity-ok"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/10 px-2.5 text-[11px] font-medium text-emerald-700 sm:h-9 sm:px-3 sm:text-xs"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 sm:h-4 sm:w-4" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 sm:h-4 sm:w-4" />
               <span>Sổ cái ví khớp 100%</span>
+            </span>
+          )}
+          {isOwnerAdmin && integrityError && (
+            <span
+              data-testid="wallet-integrity-error"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 sm:h-9 sm:px-3 sm:text-xs"
+            >
+              <span>Chưa kiểm tra được sổ cái ví</span>
             </span>
           )}
           {canTheme && (

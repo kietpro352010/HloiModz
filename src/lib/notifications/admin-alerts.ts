@@ -112,6 +112,7 @@ async function postDiscordWebhook(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: "KetStore Alerts",
+        allowed_mentions: { parse: [] },
         embeds: [
           {
             title: title.slice(0, 240),

@@ -177,6 +177,7 @@ export function OrderInvoiceClient({
   const [slaActionError, setSlaActionError] = useState<string | null>(null);
   const [slaActionSuccess, setSlaActionSuccess] = useState<string | null>(null);
   const [isSlaOverdue, setIsSlaOverdue] = useState<boolean>(false);
+  const [pollingPaused, setPollingPaused] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   // Default `maskKeys = true` to protect passwords/2FA against shoulder-surfing & accidental screenshots
@@ -260,8 +261,12 @@ export function OrderInvoiceClient({
   const parsedDeliveryNote = parseStructuredDeliveryPayload(adminDeliveryNote);
 
   useEffect(() => {
+    const offset =
+      typeof serverNowMs === "number" && Number.isFinite(serverNowMs)
+        ? serverNowMs - Date.now()
+        : 0;
     const syncTimer = window.setTimeout(() => {
-      setClientNowMs(Date.now());
+      setClientNowMs(Date.now() + offset);
     }, 0);
     return () => {
       window.clearTimeout(syncTimer);
@@ -269,23 +274,38 @@ export function OrderInvoiceClient({
         clearTimeout(copyTimerRef.current);
       }
     };
-  }, []);
+  }, [serverNowMs]);
 
-  // Auto-poll pending/in-progress order status every 20s while tab is visible (max 15m)
+  // Auto-poll pending/in-progress order status every 20s while tab is visible (max 15m) + refresh on return
   useEffect(() => {
     if (!isDeferredOrder) return;
     let pollCount = 0;
+    let lastRefreshAt = Date.now();
     const intervalId = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       pollCount += 1;
       if (pollCount > 45) {
+        setPollingPaused(true);
         window.clearInterval(intervalId);
         return;
       }
+      lastRefreshAt = Date.now();
       router.refresh();
     }, 20_000);
+
+    const handleResumeRefresh = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastRefreshAt < 8_000) return;
+      lastRefreshAt = Date.now();
+      router.refresh();
+    };
+    window.addEventListener("focus", handleResumeRefresh);
+    document.addEventListener("visibilitychange", handleResumeRefresh);
+
     return () => {
       window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleResumeRefresh);
+      document.removeEventListener("visibilitychange", handleResumeRefresh);
     };
   }, [isDeferredOrder, router]);
 
@@ -1023,19 +1043,20 @@ export function OrderInvoiceClient({
                 className="space-y-3 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 print:hidden"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {serviceInputEntries.map(([label]) => {
+                  {serviceInputEntries.map(([label], sIdx) => {
                     const isSensitive = isSensitiveServiceField(label, label);
+                    const fieldId = `edit-svc-${sIdx}`;
                     return (
-                      <div key={label} className="space-y-1">
+                      <div key={`${label}-${sIdx}`} className="space-y-1">
                         <label
-                          htmlFor={`edit-svc-${label}`}
+                          htmlFor={fieldId}
                           className="block text-xs font-medium text-slate-800"
                         >
                           {label}
                         </label>
                         {isSensitive ? (
                           <input
-                            id={`edit-svc-${label}`}
+                            id={fieldId}
                             type="password"
                             required
                             maxLength={500}
@@ -1053,7 +1074,7 @@ export function OrderInvoiceClient({
                           />
                         ) : (
                           <textarea
-                            id={`edit-svc-${label}`}
+                            id={fieldId}
                             rows={2}
                             required
                             maxLength={500}
@@ -1206,11 +1227,12 @@ export function OrderInvoiceClient({
                 <button
                   type="button"
                   disabled={isRefreshing}
-                  onClick={() =>
+                  onClick={() => {
+                    setPollingPaused(false);
                     startRefreshTransition(() => {
                       router.refresh();
-                    })
-                  }
+                    });
+                  }}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-primary)]/70 px-3 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-slate-100/80 disabled:opacity-50 sm:min-h-9"
                 >
                   <RefreshCw
@@ -1222,7 +1244,9 @@ export function OrderInvoiceClient({
                   </span>
                 </button>
                 <span className="text-[11px] text-slate-500">
-                  Tự động cập nhật trạng thái mỗi 20 giây
+                  {pollingPaused
+                    ? "Đã tạm dừng tự cập nhật sau 15 phút — bấm nút trên để kiểm tra"
+                    : "Tự động cập nhật trạng thái mỗi 20 giây"}
                 </span>
               </div>
             </div>
@@ -1258,7 +1282,7 @@ export function OrderInvoiceClient({
                     type="button"
                     disabled={isCancellingSla}
                     onClick={handleCancelOverdueSla}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 print:hidden"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 print:hidden"
                   >
                     {isCancellingSla ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

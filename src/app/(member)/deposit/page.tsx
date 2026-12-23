@@ -169,6 +169,25 @@ async function DepositContent({
     LEDGER_PAGE_SIZE,
     totalLedgerItems
   );
+  let ledgerRows = ledgerRes.data ?? [];
+  let ledgerLoadError = Boolean(ledgerRes.error);
+  if (
+    !ledgerLoadError &&
+    totalLedgerItems > 0 &&
+    ledgerPagination.page < initialTxRange.page
+  ) {
+    const clampedRes = await supabase
+      .from("wallet_transactions")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .order("seq", { ascending: false })
+      .range(ledgerPagination.from, ledgerPagination.to);
+    if (clampedRes.error) {
+      ledgerLoadError = true;
+    } else if (clampedRes.data) {
+      ledgerRows = clampedRes.data;
+    }
+  }
 
   return (
     <div className="space-y-3.5 sm:space-y-6">
@@ -206,19 +225,27 @@ async function DepositContent({
         returnToHref={returnToHref}
       />
 
-      <WalletLedgerSection
-        transactions={ledgerRes.data ?? []}
-        balance={ctx.profile.balance}
-        bonusBalance={ctx.profile.bonus_balance ?? 0}
-      />
+      {ledgerLoadError ? (
+        <ErrorState
+          title="Không thể tải biến động số dư ví"
+          message="Hệ thống không thể truy vấn lịch sử giao dịch ví lúc này. Vui lòng tải lại trang."
+        />
+      ) : (
+        <WalletLedgerSection
+          transactions={ledgerRows}
+          balance={ctx.profile.balance}
+          bonusBalance={ctx.profile.bonus_balance ?? 0}
+        />
+      )}
 
-      {totalLedgerItems > LEDGER_PAGE_SIZE && (
+      {!ledgerLoadError && totalLedgerItems > LEDGER_PAGE_SIZE && (
         <PaginationBar
           currentPage={ledgerPagination.page}
           totalPages={ledgerPagination.totalPages ?? 1}
           totalItems={totalLedgerItems}
           pageSize={LEDGER_PAGE_SIZE}
           basePath="/deposit"
+          hash="lich-su-vi"
           queryParams={{
             tab: initialWalletSection !== "deposit" ? initialWalletSection : undefined,
             amount: sp.amount,

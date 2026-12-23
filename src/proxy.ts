@@ -386,6 +386,23 @@ function areForwardedHeadersTrusted(): boolean {
   return Number.isFinite(hops) && hops > 0;
 }
 
+function resolveTrustedForwardedProto(rawHeader: string | null): string | undefined {
+  if (!rawHeader) return undefined;
+  const hops = rawHeader
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (hops.length === 0) return undefined;
+  const rawTrusted = process.env.TRUSTED_PROXY_HOPS?.trim();
+  const parsed =
+    rawTrusted !== undefined && rawTrusted !== ""
+      ? Number.parseInt(rawTrusted, 10)
+      : 1;
+  const trustedCount = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+  const idx = Math.max(0, hops.length - trustedCount);
+  return hops[idx];
+}
+
 function applyRuntimeHttpsSecurityHeaders(
   request: NextRequest,
   response: NextResponse
@@ -395,11 +412,7 @@ function applyRuntimeHttpsSecurityHeaders(
   }
 
   const forwardedProto = areForwardedHeadersTrusted()
-    ? request.headers
-        .get("x-forwarded-proto")
-        ?.split(",")[0]
-        ?.trim()
-        .toLowerCase()
+    ? resolveTrustedForwardedProto(request.headers.get("x-forwarded-proto"))
     : undefined;
 
   if (forwardedProto === "https" || request.nextUrl.protocol === "https:") {

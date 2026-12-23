@@ -387,7 +387,7 @@ export function AdminNav({
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-slate-200 bg-slate-50">
         <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
-          <Link href="/admin" className="flex items-center gap-2.5">
+          <Link href={effectiveIsSeller ? "/seller" : "/admin"} className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#1447E6]/35 bg-[#1447E6]/15">
               <ShieldCheck className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
             </span>
@@ -430,7 +430,7 @@ export function AdminNav({
                 </span>
               )}
             </button>
-            <Link href="/admin" className="flex items-center gap-2">
+            <Link href={effectiveIsSeller ? "/seller" : "/admin"} className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
               <span className="text-sm font-bold text-slate-900">
                 {brandLabel}

@@ -30,6 +30,7 @@ import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import {
   buildStoreSearchOrFilter,
   escapeIlikePattern,
+  escapePostgrestQuotedIlikePattern,
 } from "@/lib/utils/store-search";
 
 export const metadata: Metadata = {
@@ -286,11 +287,28 @@ async function ProductsAdminContent({
       } else if (modeFilter === "inactive") {
         query = query.or("is_visible.eq.false,is_on_sale.eq.false");
       } else if (modeFilter === "stock_alert") {
-        let appFilterQuery = db
-          .from("products_public")
-          .select("*")
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: false });
+        let appFilterQuery = db.from("products_public").select("*");
+        if (sortFilter === "price_asc") {
+          appFilterQuery = appFilterQuery
+            .order("price", { ascending: true })
+            .order("created_at", { ascending: false });
+        } else if (sortFilter === "price_desc") {
+          appFilterQuery = appFilterQuery
+            .order("price", { ascending: false })
+            .order("created_at", { ascending: false });
+        } else if (sortFilter === "best_selling") {
+          appFilterQuery = appFilterQuery
+            .order("sold_count", { ascending: false })
+            .order("created_at", { ascending: false });
+        } else if (sortFilter === "newest") {
+          appFilterQuery = appFilterQuery.order("created_at", {
+            ascending: false,
+          });
+        } else {
+          appFilterQuery = appFilterQuery
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false });
+        }
         if (effectiveSellerScopeId) {
           appFilterQuery = appFilterQuery.contains("product_specs", {
             seller_id: effectiveSellerScopeId,
@@ -351,7 +369,7 @@ async function ProductsAdminContent({
         .order("sort_order", { ascending: true });
 
       if (q) {
-        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         query = query.or(`name.ilike.${escaped},slug.ilike.${escaped}`);
       }
       return query.range(from, to);

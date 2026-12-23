@@ -41,10 +41,10 @@ export interface SePayApiV2ListResponse {
 
 const SEPAY_API_PROD_BASE_URL = "https://userapi.sepay.vn/v2";
 const SEPAY_API_SANDBOX_BASE_URL = "https://userapi-sandbox.sepay.vn/v2";
-const SEPAY_API_TIMEOUT_MS = 10_000;
+const SEPAY_API_TIMEOUT_MS = 7_000;
 const SEPAY_API_MAX_RESPONSE_BYTES = 262_144;
 const SEPAY_API_PAGE_DELAY_MS = 380; // Respects SePay's 3 requests/sec IP rate limit
-const SEPAY_API_MAX_RETRIES_ON_429 = 2;
+const SEPAY_API_MAX_RETRIES_ON_429 = 1;
 
 export function getSePayApiBaseUrl(): string {
   return isSePaySandboxMode()

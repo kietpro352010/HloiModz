@@ -32,7 +32,7 @@ import type {
   WalletTransactionType,
 } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
-import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { escapePostgrestQuotedIlikePattern } from "@/lib/utils/store-search";
 import { WALLET_TRANSACTION_TYPES } from "@/lib/validation/payment";
 
 export const metadata: Metadata = {
@@ -226,7 +226,7 @@ async function TransactionsAdminContent({
       : Promise.resolve(null),
     userNeedle.length > 0
       ? (() => {
-          const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
+          const userEscaped = `"%${escapePostgrestQuotedIlikePattern(userNeedle)}%"`;
           return db
             .from("profiles")
             .select("id")
@@ -277,7 +277,7 @@ async function TransactionsAdminContent({
         }
 
         if (q) {
-          const escaped = `"%${escapeIlikePattern(q)}%"`;
+          const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
           const orParts = [
             `order_code.ilike.${escaped}`,
             `batch_code.ilike.${escaped}`,
@@ -348,6 +348,14 @@ async function TransactionsAdminContent({
 
         return {
           ...row,
+          ...(isSeller
+            ? {
+                idempotency_key: "",
+                cash_paid: 0,
+                bonus_paid: 0,
+                coupon_id: null,
+              }
+            : {}),
           buyerEmail: emailMap.get(row.user_id) ?? row.user_id,
           productName: prod?.name ?? snapName ?? row.product_id,
           sellerId: sellerSettlement?.seller_id ?? sellerInfo.sellerId,
@@ -364,7 +372,7 @@ async function TransactionsAdminContent({
         .order("created_at", { ascending: false });
 
       if (q) {
-        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [
           `app_trans_id.ilike.${escaped}`,
           `zp_trans_id.ilike.${escaped}`,
@@ -460,7 +468,7 @@ async function TransactionsAdminContent({
         .order("created_at", { ascending: false });
 
       if (q) {
-        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [
           `bank_ref.ilike.${escaped}`,
           `transfer_content.ilike.${escaped}`,
@@ -524,7 +532,7 @@ async function TransactionsAdminContent({
         .order("seq", { ascending: false });
 
       if (q) {
-        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [`note.ilike.${escaped}`];
         if (matchedUserIds.length > 0) {
           orParts.push(
@@ -582,7 +590,7 @@ async function TransactionsAdminContent({
         .order("created_at", { ascending: false });
 
       if (q) {
-        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [
           `action.ilike.${escaped}`,
           `target_type.ilike.${escaped}`,

@@ -11,7 +11,7 @@ import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/gu
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
-import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { escapePostgrestQuotedIlikePattern } from "@/lib/utils/store-search";
 
 export const metadata: Metadata = {
   title: "Thành viên & Phân quyền | Admin",
@@ -70,13 +70,13 @@ async function UsersAdminContent({
     let query = supabase
       .from("profiles")
       .select("*", withCount ? { count: "exact" } : undefined)
-      .not("username", "like", "deleted_%")
+      .not("username", "like", "deleted\\_%")
       .order("created_at", { ascending: false });
 
     if (q) {
       const needle = q.startsWith("@") ? q.slice(1).trim() : q;
       if (needle.length > 0) {
-        const escaped = `"%${escapeIlikePattern(needle)}%"`;
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(needle)}%"`;
         query = query.or(
           `username.ilike.${escaped},full_name.ilike.${escaped},email.ilike.${escaped}`
         );

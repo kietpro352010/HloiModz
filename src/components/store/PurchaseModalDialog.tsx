@@ -1244,7 +1244,7 @@ export default function PurchaseModalDialog({
                   <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-700">
                     <span className="inline-flex items-center gap-1.5">
                       <Sparkles
-                        className="h-3.5 w-3.5 shrink-0 text-emerald-400"
+                        className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
                         aria-hidden="true"
                       />
                       <span>

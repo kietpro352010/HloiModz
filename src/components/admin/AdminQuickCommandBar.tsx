@@ -303,16 +303,23 @@ export function AdminQuickCommandBar({
   useEffect(() => {
     const handleGlobalKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        // AdminLayout mounts a desktop instance (lg:flex) and AdminNav mounts a mobile instance (lg:hidden).
+        // Gate the shortcut to whichever instance matches the active viewport so only one <dialog> opens.
+        if (typeof window.matchMedia === "function") {
+          const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
+          if (compactTrigger && isDesktop) return;
+          if (!compactTrigger && !isDesktop) return;
+        }
         e.preventDefault();
         setOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", handleGlobalKey);
     return () => window.removeEventListener("keydown", handleGlobalKey);
-  }, []);
+  }, [compactTrigger]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.nativeEvent.isComposing || e.key === "Process") return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (filteredItems.length > 0) {

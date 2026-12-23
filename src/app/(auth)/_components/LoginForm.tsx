@@ -112,7 +112,9 @@ export function LoginForm() {
           );
           return;
         }
-        throw err;
+        setServerError(
+          "Không thể kết nối máy chủ đăng nhập lúc này. Vui lòng thử lại."
+        );
       }
     });
   };

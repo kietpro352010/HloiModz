@@ -267,7 +267,7 @@ export function SellerNav({
       {!isOwnerAdmin && (
         <div className="space-y-1.5">
           <Link
-            href="/transactions"
+            href="/deposit#lich-su-vi"
             onClick={() => setMobileMenuOpen(false)}
             className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900"
           >

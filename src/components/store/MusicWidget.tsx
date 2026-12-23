@@ -388,8 +388,8 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
         isHiddenRoute
           ? "hidden"
           : `fixed right-3 ${
-              isProductDetailRoute ? "bottom-32" : "bottom-16"
-            } z-30 max-w-[calc(100vw-1.5rem)] pb-[env(safe-area-inset-bottom)] text-[var(--text-primary)] print:hidden sm:right-4 sm:bottom-[68px]`
+              isProductDetailRoute ? "bottom-[8.25rem]" : "bottom-[7.75rem]"
+            } z-30 max-w-[calc(100vw-1.5rem)] pb-[env(safe-area-inset-bottom)] text-[var(--text-primary)] print:hidden lg:right-4 lg:bottom-[68px]`
       } ${isMinimized ? "w-auto" : "w-[300px]"}`}
     >
       <audio

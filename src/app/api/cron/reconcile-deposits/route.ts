@@ -204,8 +204,10 @@ async function handleReconcile(request: NextRequest) {
   let expired = 0;
   let sepayReconciled: {
     configured: boolean;
+    ok: boolean;
     fetched: number;
     credited: number;
+    error?: string;
   } | null = null;
   const admin = tryCreateAdminClient();
   if (admin && typeof admin.rpc === "function") {
@@ -220,12 +222,23 @@ async function handleReconcile(request: NextRequest) {
         if (sync.configured) {
           sepayReconciled = {
             configured: true,
+            ok: sync.ok,
             fetched: sync.fetched,
             credited: sync.credited,
+            ...(sync.error ? { error: sync.error } : {}),
           };
         }
-      } catch {
-        // Non-fatal SePay API v2 safety-net reconciliation
+      } catch (syncErr) {
+        sepayReconciled = {
+          configured: true,
+          ok: false,
+          fetched: 0,
+          credited: 0,
+          error:
+            syncErr instanceof Error
+              ? syncErr.message
+              : "Lỗi không xác định khi đối soát SePay API.",
+        };
       }
 
       try {

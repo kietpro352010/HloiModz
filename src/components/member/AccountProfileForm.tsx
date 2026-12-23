@@ -42,21 +42,28 @@ export function AccountProfileForm({
   const onSubmit = (values: ProfileUpdateOutput) => {
     setStatusMessage(null);
     startTransition(async () => {
-      const result = await updateProfileAction({
-        full_name: values.full_name,
-        avatar_url: values.avatar_url,
-      });
+      try {
+        const result = await updateProfileAction({
+          full_name: values.full_name,
+          avatar_url: values.avatar_url,
+        });
 
-      if (!result.ok) {
-        setStatusMessage({ type: "error", text: result.message });
-        return;
+        if (!result.ok) {
+          setStatusMessage({ type: "error", text: result.message });
+          return;
+        }
+
+        reset({
+          full_name: result.profile?.full_name ?? values.full_name,
+          avatar_url: result.profile?.avatar_url ?? "",
+        });
+        setStatusMessage({ type: "success", text: result.message });
+      } catch {
+        setStatusMessage({
+          type: "error",
+          text: "Không thể kết nối máy chủ cập nhật hồ sơ. Vui lòng thử lại.",
+        });
       }
-
-      reset({
-        full_name: result.profile?.full_name ?? values.full_name,
-        avatar_url: result.profile?.avatar_url ?? "",
-      });
-      setStatusMessage({ type: "success", text: result.message });
     });
   };
 
@@ -72,9 +79,9 @@ export function AccountProfileForm({
           }`}
         >
           {statusMessage.type === "error" ? (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
           ) : (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           )}
           <span>{statusMessage.text}</span>
         </div>
@@ -99,7 +106,7 @@ export function AccountProfileForm({
           />
         </div>
         {errors.full_name && (
-          <p className="text-xs text-red-400">{errors.full_name.message}</p>
+          <p className="text-xs text-rose-700 dark:text-rose-400">{errors.full_name.message}</p>
         )}
       </div>
 
@@ -122,7 +129,7 @@ export function AccountProfileForm({
           />
         </div>
         {errors.avatar_url && (
-          <p className="text-xs text-red-400">{errors.avatar_url.message}</p>
+          <p className="text-xs text-rose-700 dark:text-rose-400">{errors.avatar_url.message}</p>
         )}
         <p className="text-xs text-slate-500">
           Để trống nếu muốn dùng ảnh đại diện mặc định.

@@ -57,7 +57,7 @@ export function SupportBankCopyButton({
         copied={copied}
         idleIcon={<Copy className="h-3 w-3" aria-hidden="true" />}
         copiedIcon={
-          <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+          <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
         }
       />
       <span>{copied ? "Đã chép STK" : "Sao chép STK"}</span>

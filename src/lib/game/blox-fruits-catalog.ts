@@ -1693,7 +1693,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
     // 9. NHIỆM VỤ - VẬT PHẨM (5 gói)
     {
       id: "bf_nhiem_vu_vat_pham",
-      variantGroup: "bf-nhiem_vu_vat_pham".replace(/_/g, "-"),
+      variantGroup: "bf-nhiem-vu-vat-pham",
       title: "Nhiệm Vụ Võ & Săn Tim Leviathan",
       shortTitle: "Võ & Vật Phẩm",
       icon: "items_martial",

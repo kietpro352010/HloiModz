@@ -474,7 +474,7 @@ function HeroUnifiedCarousel({
           onClick={() => goToSlide(safeIndex - 1)}
           aria-label="Ảnh trước"
           data-testid="hero-carousel-prev"
-          className="absolute top-1/2 left-1.5 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] active:scale-95 sm:left-2"
+          className="absolute top-1/2 left-1.5 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] active:scale-95 sm:left-2 sm:h-8 sm:w-8"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -484,7 +484,7 @@ function HeroUnifiedCarousel({
           onClick={() => goToSlide(safeIndex + 1)}
           aria-label="Ảnh tiếp theo"
           data-testid="hero-carousel-next"
-          className="absolute top-1/2 right-1.5 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] active:scale-95 sm:right-2"
+          className="absolute top-1/2 right-1.5 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] active:scale-95 sm:right-2 sm:h-8 sm:w-8"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -524,7 +524,7 @@ function HeroUnifiedCarousel({
                 aria-label={`Xem ảnh ${idx + 1}: ${slide.title}`}
                 aria-current={isActive ? "true" : undefined}
                 data-testid={`hero-carousel-dot-${idx + 1}`}
-                className="inline-flex h-7 min-w-4 items-center justify-center rounded-full px-0.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:min-w-0 sm:px-1"
+                className="inline-flex h-8 min-w-7 items-center justify-center rounded-full px-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-7 sm:min-w-0"
               >
                 <span
                   aria-hidden="true"

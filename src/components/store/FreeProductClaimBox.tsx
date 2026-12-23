@@ -267,7 +267,7 @@ export function FreeProductClaimBox({
           )}
 
           <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>Hoàn toàn ẩn danh, không yêu cầu tài khoản và không ghi nhật ký đơn hàng.</span>
           </p>
         </>

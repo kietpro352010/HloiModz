@@ -581,43 +581,80 @@ export async function adminDeleteUserAction(
 
     if (ownedSellerProducts.length > 0) {
       const ownedProductIds = ownedSellerProducts.map((p) => p.id);
-      const { data: sellerOrders } = await adminClient
-        .from("orders")
-        .select("id, status, product_snapshot")
-        .in("product_id", ownedProductIds)
-        .limit(500);
-
-      const sellerOrderList = sellerOrders ?? [];
-      sellerProductOrderHistoryCount = sellerOrderList.length;
-
-      const hasPendingSellerOrder = sellerOrderList.some(
-        (ord) => ord.status === "pending_approval" || ord.status === "in_progress"
-      );
-      if (hasPendingSellerOrder) {
-        return {
-          ok: false,
-          message:
-            "Đối tác Seller này vẫn còn đơn hàng của khách đang chờ giao/đang xử lý. Vui lòng hoàn tất hoặc hoàn tiền đơn trước khi xóa.",
-        };
+      const idChunks: string[][] = [];
+      for (let i = 0; i < ownedProductIds.length; i += 100) {
+        idChunks.push(ownedProductIds.slice(i, i + 100));
       }
 
-      const hasUnsettledSellerOrder = sellerOrderList.some((ord) => {
-        if (ord.status !== "completed") return false;
-        const settlement = parseOrderSellerSettlement(ord.product_snapshot);
-        return settlement?.status !== "settled";
-      });
-      if (hasUnsettledSellerOrder) {
-        return {
-          ok: false,
-          message:
-            "Đối tác Seller này vẫn còn đơn hàng hoàn tất chưa quyết toán cộng tiền. Vui lòng quyết toán xong trước khi xóa tài khoản.",
-        };
+      const BATCH_SIZE = 500;
+      for (const chunk of idChunks) {
+        let offset = 0;
+        while (true) {
+          const baseQuery = adminClient
+            .from("orders")
+            .select("id, status, product_snapshot")
+            .in("product_id", chunk);
+          const pagedQuery =
+            typeof (baseQuery as { order?: unknown }).order === "function" &&
+            typeof (baseQuery as { range?: unknown }).range === "function"
+              ? baseQuery
+                  .order("created_at", { ascending: false })
+                  .range(offset, offset + BATCH_SIZE - 1)
+              : baseQuery.limit(BATCH_SIZE);
+
+          const { data: sellerOrders, error: sellerOrdersErr } = await pagedQuery;
+          if (sellerOrdersErr) {
+            return {
+              ok: false,
+              message:
+                "Không thể kiểm tra đơn hàng của đối tác Seller trước khi xóa. Vui lòng thử lại.",
+            };
+          }
+
+          const batchRows = sellerOrders ?? [];
+          sellerProductOrderHistoryCount += batchRows.length;
+
+          const hasPendingSellerOrder = batchRows.some(
+            (ord) =>
+              ord.status === "pending_approval" || ord.status === "in_progress"
+          );
+          if (hasPendingSellerOrder) {
+            return {
+              ok: false,
+              message:
+                "Đối tác Seller này vẫn còn đơn hàng của khách đang chờ giao/đang xử lý. Vui lòng hoàn tất hoặc hoàn tiền đơn trước khi xóa.",
+            };
+          }
+
+          const hasUnsettledSellerOrder = batchRows.some((ord) => {
+            if (ord.status !== "completed") return false;
+            const settlement = parseOrderSellerSettlement(ord.product_snapshot);
+            return settlement?.status !== "settled";
+          });
+          if (hasUnsettledSellerOrder) {
+            return {
+              ok: false,
+              message:
+                "Đối tác Seller này vẫn còn đơn hàng hoàn tất chưa quyết toán cộng tiền. Vui lòng quyết toán xong trước khi xóa tài khoản.",
+            };
+          }
+
+          if (
+            batchRows.length < BATCH_SIZE ||
+            typeof (baseQuery as { range?: unknown }).range !== "function"
+          ) {
+            break;
+          }
+          offset += BATCH_SIZE;
+        }
       }
 
-      await adminClient
-        .from("products")
-        .update({ is_visible: false, is_on_sale: false })
-        .in("id", ownedProductIds);
+      for (const chunk of idChunks) {
+        await adminClient
+          .from("products")
+          .update({ is_visible: false, is_on_sale: false })
+          .in("id", chunk);
+      }
     }
 
     const hasImmutableReferences =

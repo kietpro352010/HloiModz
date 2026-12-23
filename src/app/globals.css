@@ -820,6 +820,85 @@ html.dark dialog:modal[open]::backdrop {
   }
 }
 
+/* Static geometry & resting frames preserved under prefers-reduced-motion: reduce */
+.home-cta-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.home-orbit-frame {
+  position: relative;
+  padding: 1.5px;
+  border-radius: 1.1rem;
+  background: conic-gradient(
+    from var(--home-orbit-angle, 0deg),
+    rgba(20, 71, 230, 0.65) 0deg,
+    rgba(56, 189, 248, 0.72) 72deg,
+    rgba(16, 185, 129, 0.55) 144deg,
+    rgba(15, 23, 42, 0.25) 216deg,
+    rgba(20, 71, 230, 0.65) 360deg
+  );
+}
+
+html.dark .home-orbit-frame,
+[data-theme="dark"] .home-orbit-frame {
+  background: conic-gradient(
+    from var(--home-orbit-angle, 0deg),
+    rgba(59, 130, 246, 0.78) 0deg,
+    rgba(56, 189, 248, 0.72) 75deg,
+    rgba(16, 185, 129, 0.52) 150deg,
+    rgba(36, 48, 71, 0.65) 235deg,
+    rgba(59, 130, 246, 0.78) 360deg
+  );
+}
+
+.home-slide-progress-fill {
+  transform-origin: left center;
+}
+
+.home-shimmer-line {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(20, 71, 230, 0.28) 25%,
+    rgba(56, 189, 248, 0.55) 50%,
+    rgba(16, 185, 129, 0.35) 75%,
+    transparent 100%
+  );
+}
+
+html.dark .home-shimmer-line,
+[data-theme="dark"] .home-shimmer-line {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(59, 130, 246, 0.35) 25%,
+    rgba(56, 189, 248, 0.6) 50%,
+    rgba(52, 211, 153, 0.4) 75%,
+    transparent 100%
+  );
+}
+
+.home-flow-dash {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(20, 71, 230, 0.5) 0 8px,
+    transparent 8px 16px
+  );
+  background-size: 32px 2px;
+}
+
+html.dark .home-flow-dash,
+[data-theme="dark"] .home-flow-dash {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(96, 165, 250, 0.65) 0 8px,
+    transparent 8px 16px
+  );
+}
+
 /* === v11 Homepage Motion, Loop Ticker & Scroll Reveal === */
 @media (prefers-reduced-motion: no-preference) {
   .home-scroll-progress {
@@ -1015,11 +1094,6 @@ html.dark dialog:modal[open]::backdrop {
   }
 
   /* Infinite diagonal sheen sweep on flagship Primary CTA */
-  .home-cta-sheen {
-    position: relative;
-    overflow: hidden;
-  }
-
   .home-cta-sheen::after {
     content: "";
     position: absolute;
@@ -1054,29 +1128,7 @@ html.dark dialog:modal[open]::backdrop {
 
   /* Infinite rotating specular border frame around Hero Carousel */
   .home-orbit-frame {
-    position: relative;
-    padding: 1.5px;
-    border-radius: 1.1rem;
-    background: conic-gradient(
-      from var(--home-orbit-angle, 0deg),
-      rgba(20, 71, 230, 0.65) 0deg,
-      rgba(56, 189, 248, 0.72) 72deg,
-      rgba(16, 185, 129, 0.55) 144deg,
-      rgba(15, 23, 42, 0.25) 216deg,
-      rgba(20, 71, 230, 0.65) 360deg
-    );
     animation: homeOrbitBorder 9s linear infinite;
-  }
-
-  html.dark .home-orbit-frame {
-    background: conic-gradient(
-      from var(--home-orbit-angle, 0deg),
-      rgba(59, 130, 246, 0.78) 0deg,
-      rgba(56, 189, 248, 0.72) 75deg,
-      rgba(16, 185, 129, 0.52) 150deg,
-      rgba(36, 48, 71, 0.65) 235deg,
-      rgba(59, 130, 246, 0.78) 360deg
-    );
   }
 
   @keyframes homeOrbitBorder {
@@ -1087,7 +1139,6 @@ html.dark dialog:modal[open]::backdrop {
 
   /* Hero Carousel live auto-advance bar, floating cards, QR scanner & ticket gloss */
   .home-slide-progress-fill {
-    transform-origin: left center;
     animation: homeSlideProgress 4.5s linear forwards;
   }
 
@@ -1169,38 +1220,41 @@ html.dark dialog:modal[open]::backdrop {
     }
   }
 
-  /* Flowing accent ribbons & animated connector dash for Game Hub, Trending & Safety Handbook */
-  .home-shimmer-line {
+  /* Flowing accent ribbons (GPU compositor transform only) & animated connector dash */
+  .home-shimmer-line::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    pointer-events: none;
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(20, 71, 230, 0.2) 18%,
-      rgba(56, 189, 248, 0.85) 50%,
-      rgba(16, 185, 129, 0.55) 75%,
+      rgba(56, 189, 248, 0.9) 50%,
       transparent 100%
     );
-    background-size: 220% 100%;
-    animation: homeRibbonFlow 5.6s linear infinite;
+    transform: translate3d(-110%, 0, 0);
+    animation: homeRibbonFlow 4.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    will-change: transform;
   }
 
-  html.dark .home-shimmer-line {
+  html.dark .home-shimmer-line::after,
+  [data-theme="dark"] .home-shimmer-line::after {
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(59, 130, 246, 0.3) 18%,
-      rgba(56, 189, 248, 0.92) 50%,
-      rgba(52, 211, 153, 0.65) 75%,
+      rgba(56, 189, 248, 0.95) 45%,
+      rgba(52, 211, 153, 0.85) 65%,
       transparent 100%
     );
-    background-size: 220% 100%;
   }
 
   @keyframes homeRibbonFlow {
     from {
-      background-position: 200% 0;
+      transform: translate3d(-110%, 0, 0);
     }
     to {
-      background-position: -20% 0;
+      transform: translate3d(260%, 0, 0);
     }
   }
 
@@ -1236,21 +1290,7 @@ html.dark dialog:modal[open]::backdrop {
   }
 
   .home-flow-dash {
-    background-image: repeating-linear-gradient(
-      90deg,
-      rgba(20, 71, 230, 0.5) 0 8px,
-      transparent 8px 16px
-    );
-    background-size: 32px 2px;
     animation: homeDashFlow 1.4s linear infinite;
-  }
-
-  html.dark .home-flow-dash {
-    background-image: repeating-linear-gradient(
-      90deg,
-      rgba(96, 165, 250, 0.65) 0 8px,
-      transparent 8px 16px
-    );
   }
 
   @keyframes homeDashFlow {

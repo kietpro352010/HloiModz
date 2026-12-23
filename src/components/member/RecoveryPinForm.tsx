@@ -68,29 +68,35 @@ export function RecoveryPinForm({
     setSuccessMessage(null);
 
     startTransition(async () => {
-      const result = await updateRecoveryPinAction(values);
-      if (result.ok) {
-        setConfigured(true);
-        if (result.updatedAt) {
-          setLastUpdatedIso(result.updatedAt);
-        }
-        setSuccessMessage(result.message);
-        reset();
-      } else {
-        setServerError(result.message);
-        if (result.fieldErrors) {
-          for (const [field, messages] of Object.entries(result.fieldErrors)) {
-            const firstMsg = messages[0];
-            if (
-              firstMsg &&
-              (field === "currentPassword" ||
-                field === "recoveryPin" ||
-                field === "confirmRecoveryPin")
-            ) {
-              setError(field, { message: firstMsg });
+      try {
+        const result = await updateRecoveryPinAction(values);
+        if (result.ok) {
+          setConfigured(true);
+          if (result.updatedAt) {
+            setLastUpdatedIso(result.updatedAt);
+          }
+          setSuccessMessage(result.message);
+          reset();
+        } else {
+          setServerError(result.message);
+          if (result.fieldErrors) {
+            for (const [field, messages] of Object.entries(result.fieldErrors)) {
+              const firstMsg = messages[0];
+              if (
+                firstMsg &&
+                (field === "currentPassword" ||
+                  field === "recoveryPin" ||
+                  field === "confirmRecoveryPin")
+              ) {
+                setError(field, { message: firstMsg });
+              }
             }
           }
         }
+      } catch {
+        setServerError(
+          "Không thể kết nối máy chủ cập nhật Mã PIN. Vui lòng thử lại."
+        );
       }
     });
   };
@@ -108,7 +114,7 @@ export function RecoveryPinForm({
           {configured ? (
             <>
               <ShieldCheck
-                className="h-4 w-4 shrink-0 text-emerald-400"
+                className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
                 aria-hidden="true"
               />
               <span>Đã thiết lập Mã PIN khôi phục 6 số</span>
@@ -139,7 +145,7 @@ export function RecoveryPinForm({
           className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-red-500/10 p-3 text-sm text-rose-700"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
           <span>{serverError}</span>
@@ -152,7 +158,7 @@ export function RecoveryPinForm({
           className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-sm text-emerald-700"
         >
           <CheckCircle2
-            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
             aria-hidden="true"
           />
           <span>{successMessage}</span>
@@ -194,7 +200,7 @@ export function RecoveryPinForm({
             <p
               id="recovery-pin-current-password-error"
               role="alert"
-              className="text-xs text-red-400"
+              className="text-xs text-rose-700 dark:text-rose-400"
             >
               {errors.currentPassword.message}
             </p>
@@ -239,7 +245,7 @@ export function RecoveryPinForm({
               <p
                 id="recovery-pin-new-error"
                 role="alert"
-                className="text-xs text-red-400"
+                className="text-xs text-rose-700 dark:text-rose-400"
               >
                 {errors.recoveryPin.message}
               </p>
@@ -283,7 +289,7 @@ export function RecoveryPinForm({
               <p
                 id="recovery-pin-confirm-error"
                 role="alert"
-                className="text-xs text-red-400"
+                className="text-xs text-rose-700 dark:text-rose-400"
               >
                 {errors.confirmRecoveryPin.message}
               </p>

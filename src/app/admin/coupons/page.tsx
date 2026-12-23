@@ -12,7 +12,7 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Coupon } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
-import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { escapePostgrestQuotedIlikePattern } from "@/lib/utils/store-search";
 
 export const metadata: Metadata = {
   title: "Mã giảm giá & Khuyến mãi | Admin",
@@ -76,7 +76,7 @@ async function CouponsAdminContent({
     }
 
     if (q) {
-      const escaped = `"%${escapeIlikePattern(q)}%"`;
+      const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
       query = query.or(`code.ilike.${escaped},title.ilike.${escaped}`);
     }
     return query;

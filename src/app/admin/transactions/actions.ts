@@ -21,7 +21,10 @@ import type {
 } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
-import { escapeIlikePattern } from "@/lib/utils/store-search";
+import {
+  escapeIlikePattern,
+  escapePostgrestQuotedIlikePattern,
+} from "@/lib/utils/store-search";
 import {
   adminWithdrawalReviewSchema,
   approveManualDepositSchema,
@@ -571,7 +574,7 @@ export async function exportAdminRecordsCsvAction(input: {
     if (q && !isSeller && !looksLikeSystemCode) {
       const needle = q.startsWith("@") ? q.slice(1).trim() : q;
       if (needle) {
-        const esc = `"%${escapeIlikePattern(needle)}%"`;
+        const esc = `"%${escapePostgrestQuotedIlikePattern(needle)}%"`;
         const { data: uRows } = await db
           .from("profiles")
           .select("id")
@@ -651,7 +654,7 @@ export async function exportAdminRecordsCsvAction(input: {
       }
 
       if (q) {
-        const esc = `"%${escapeIlikePattern(q)}%"`;
+        const esc = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [
           `order_code.ilike.${esc}`,
           `batch_code.ilike.${esc}`,
@@ -724,7 +727,7 @@ export async function exportAdminRecordsCsvAction(input: {
         .limit(2000);
 
       if (q) {
-        const esc = `"%${escapeIlikePattern(q)}%"`;
+        const esc = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [
           `app_trans_id.ilike.${esc}`,
           `zp_trans_id.ilike.${esc}`,
@@ -792,7 +795,7 @@ export async function exportAdminRecordsCsvAction(input: {
         .limit(2000);
 
       if (q) {
-        const esc = `"%${escapeIlikePattern(q)}%"`;
+        const esc = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [
           `bank_name.ilike.${esc}`,
           `account_number.ilike.${esc}`,
@@ -853,7 +856,7 @@ export async function exportAdminRecordsCsvAction(input: {
         .limit(2000);
 
       if (q) {
-        const esc = `"%${escapeIlikePattern(q)}%"`;
+        const esc = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
         const orParts = [
           `bank_ref.ilike.${esc}`,
           `transfer_content.ilike.${esc}`,
@@ -928,7 +931,7 @@ export async function exportAdminRecordsCsvAction(input: {
       .limit(2000);
 
     if (q) {
-      const esc = `"%${escapeIlikePattern(q)}%"`;
+      const esc = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
       const orParts = [`note.ilike.${esc}`];
       if (matchedUserIds.length > 0) {
         orParts.push(

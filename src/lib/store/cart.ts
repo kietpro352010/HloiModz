@@ -382,6 +382,8 @@ export type AddToCartInput = Omit<
 > & {
   customerNote?: string;
   serviceInputs?: Record<string, string>;
+  /** When true, sets the exact requested quantity if the product already exists in cart instead of incrementing. */
+  replaceQuantity?: boolean;
 };
 
 export interface AddToCartResult {
@@ -417,7 +419,7 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
 
   if (existingIdx >= 0) {
     const existing = current[existingIdx];
-    if (existing && existing.quantity >= maxAllowed) {
+    if (existing && !input.replaceQuantity && existing.quantity >= maxAllowed) {
       const stockLimited = maxAllowed < MAX_PURCHASE_QUANTITY;
       return {
         ok: false,
@@ -453,7 +455,9 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
               input.servicePrerequisite ?? entry.servicePrerequisite ?? null,
             isAvailable: true,
             unavailableReason: null,
-            quantity: Math.min(maxAllowed, entry.quantity + qtyToAdd),
+            quantity: input.replaceQuantity
+              ? qtyToAdd
+              : Math.min(maxAllowed, entry.quantity + qtyToAdd),
             customerNote: input.customerNote ?? entry.customerNote,
             serviceInputs:
               input.serviceInputs && Object.keys(input.serviceInputs).length > 0
@@ -466,8 +470,10 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
     return { ok: true };
   }
 
+  const { replaceQuantity: _replaceQuantity, ...cartPayload } = input;
+  void _replaceQuantity;
   const nextItem: CartItem = {
-    ...input,
+    ...cartPayload,
     quantity: qtyToAdd,
     customerNote: input.customerNote ?? "",
     serviceInputs: input.serviceInputs ?? {},

@@ -21,7 +21,7 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { getRemainingStockLimit, isFixedAutoProduct } from "@/lib/utils/product-media";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { escapePostgrestQuotedIlikePattern } from "@/lib/utils/store-search";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
 export interface MemberSellerCandidate {
@@ -144,7 +144,7 @@ export async function searchMembersForSellerAction(query: string): Promise<{
       .limit(20);
 
     if (cleanQuery) {
-      const escaped = `"%${escapeIlikePattern(cleanQuery)}%"`;
+      const escaped = `"%${escapePostgrestQuotedIlikePattern(cleanQuery)}%"`;
       q = q.or(`username.ilike.${escaped},full_name.ilike.${escaped}`);
     }
 

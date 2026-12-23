@@ -21,7 +21,7 @@ import {
   extractPrivateVaultObjectPath,
   signPrivateVaultBatchUrls,
 } from "@/lib/utils/private-vault";
-import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { escapePostgrestQuotedIlikePattern } from "@/lib/utils/store-search";
 import { isTrustedTicketStorageUrl } from "@/lib/utils/ticket-image";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
@@ -80,7 +80,7 @@ async function TicketsAdminContent({
   if (q) {
     const userNeedle = q.startsWith("@") ? q.slice(1).trim() : q;
     if (userNeedle.length > 0) {
-      const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
+      const userEscaped = `"%${escapePostgrestQuotedIlikePattern(userNeedle)}%"`;
       const { data: matchedUsers } = await supabase
         .from("profiles")
         .select("id")
@@ -111,7 +111,7 @@ async function TicketsAdminContent({
     }
 
     if (q) {
-      const escaped = `"%${escapeIlikePattern(q)}%"`;
+      const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
       const orParts = [`ticket_code.ilike.${escaped}`, `subject.ilike.${escaped}`];
       if (matchedUserIds.length > 0) {
         orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);

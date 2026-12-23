@@ -396,7 +396,7 @@ export function ProductCard({
 
         {hasDiscount && discountPercent > 0 && (
           <div className="absolute top-2 right-2 z-20 flex items-center gap-1 sm:top-3 sm:right-3 sm:gap-1.5">
-            <span className="pointer-events-none rounded-md bg-rose-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs tabular-nums sm:px-2 sm:py-1 sm:text-[11px]">
+            <span className="pointer-events-none rounded-md bg-rose-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs tabular-nums sm:px-2 sm:py-1 sm:text-[11px]">
               -{discountPercent}%
             </span>
           </div>
@@ -615,7 +615,9 @@ export function ProductCard({
 
           {(hasReviews || hasSales) && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-slate-500 tabular-nums sm:text-[11px]">
-              {hasReviews && (
+              {hasReviews &&
+                Number.isFinite(Number(product.avg_rating)) &&
+                Number(product.avg_rating) >= 1 && (
                 <span className="inline-flex items-center gap-0.5 text-amber-600">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-400 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                   <span className="font-mono font-semibold text-slate-800">

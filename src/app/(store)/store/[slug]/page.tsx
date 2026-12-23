@@ -1826,10 +1826,14 @@ async function ProductDetailContent({
                       dateTime={review.created_at}
                       className="font-mono text-[11px] text-slate-500"
                     >
-                      {new Intl.DateTimeFormat("vi-VN", {
-                        dateStyle: "medium",
-                        timeZone: "Asia/Ho_Chi_Minh",
-                      }).format(new Date(review.created_at))}
+                      {(() => {
+                        const d = new Date(review.created_at);
+                        if (Number.isNaN(d.getTime())) return "—";
+                        return new Intl.DateTimeFormat("vi-VN", {
+                          dateStyle: "medium",
+                          timeZone: "Asia/Ho_Chi_Minh",
+                        }).format(d);
+                      })()}
                     </time>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-slate-700">

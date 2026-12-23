@@ -168,7 +168,9 @@ export function ForgotPasswordForm({
           );
           return;
         }
-        throw err;
+        setServerError(
+          "Không thể kết nối máy chủ đặt lại mật khẩu lúc này. Vui lòng thử lại."
+        );
       }
     });
   };

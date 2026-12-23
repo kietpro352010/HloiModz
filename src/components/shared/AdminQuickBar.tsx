@@ -159,8 +159,8 @@ export function AdminQuickBar({
     <aside
       aria-label="Thanh công cụ nhanh quản trị viên"
       className={`fixed left-4 ${
-        isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-4"
-      } z-40 max-w-[calc(100vw-2rem)] sm:bottom-4 print:hidden`}
+        isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-[4.35rem]"
+      } z-40 max-w-[calc(100vw-2rem)] lg:bottom-4 print:hidden`}
     >
       {/* Mobile expanded drawer */}
       {mobileExpanded && (

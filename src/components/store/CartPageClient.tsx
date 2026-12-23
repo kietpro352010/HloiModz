@@ -72,6 +72,10 @@ import {
   saveRecentNonSensitiveGameId,
   toggleQuickNoteChip,
 } from "@/lib/store/order-customization";
+import {
+  classifySingleDeliveredItem,
+  parseStructuredDeliveryPayload,
+} from "@/lib/utils/delivery-payload";
 import type { PublicHintCoupon } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
@@ -443,12 +447,14 @@ export function CartPageClient({
     if (completedIds.length === 0) return;
 
     let active = true;
-    void getCompletedOrdersKeysBatchAction(completedIds).then((res) => {
-      if (!active || !res.ok) return;
-      setDeliveredKeysByOrder(res.keysByOrderId);
-      setDeliveredNotesByOrder(res.notesByOrderId);
-      setDeliveredDownloadUrlsByOrder(res.downloadUrlsByOrderId);
-    });
+    void getCompletedOrdersKeysBatchAction(completedIds)
+      .then((res) => {
+        if (!active || !res.ok) return;
+        setDeliveredKeysByOrder(res.keysByOrderId);
+        setDeliveredNotesByOrder(res.notesByOrderId);
+        setDeliveredDownloadUrlsByOrder(res.downloadUrlsByOrderId);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -966,6 +972,49 @@ export function CartPageClient({
 
                       {keys.map((keyVal, idx) => {
                         const tokenId = `${ord.orderId}-k-${idx}`;
+                        const classified = classifySingleDeliveredItem(keyVal);
+                        if (classified.kind === "file") {
+                          return (
+                            <div
+                              key={tokenId}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-500/10 px-2.5 py-1.5"
+                            >
+                              <span className="min-w-0 flex-1 truncate font-mono text-[11px] font-medium text-sky-800 dark:text-sky-300">
+                                {classified.fileName || "Tệp đính kèm"}
+                              </span>
+                              <a
+                                href={classified.value}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-sky-500"
+                              >
+                                <Download className="h-3 w-3" aria-hidden="true" />
+                                <span>Tải tệp</span>
+                              </a>
+                            </div>
+                          );
+                        }
+                        if (classified.kind === "image") {
+                          return (
+                            <div
+                              key={tokenId}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5"
+                            >
+                              <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                                Ảnh bàn giao đơn hàng #{idx + 1}
+                              </span>
+                              <a
+                                href={classified.value}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/30"
+                              >
+                                <Eye className="h-3 w-3" aria-hidden="true" />
+                                <span>Xem ảnh</span>
+                              </a>
+                            </div>
+                          );
+                        }
                         return (
                           <div
                             key={tokenId}
@@ -973,12 +1022,12 @@ export function CartPageClient({
                           >
                             <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-emerald-700">
                               {isRevealed
-                                ? keyVal
-                                : `${keyVal.slice(0, 4)}••••••••••••`}
+                                ? classified.value
+                                : `${classified.value.slice(0, 4)}••••••••••••`}
                             </code>
                             <button
                               type="button"
-                              onClick={() => void copyText(tokenId, keyVal)}
+                              onClick={() => void copyText(tokenId, classified.value)}
                               className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/30 active:scale-[0.97]"
                             >
                               <TactileCopyIcon
@@ -998,37 +1047,72 @@ export function CartPageClient({
                         );
                       })}
 
-                      {deliveryNote && (
-                        <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-2">
-                          <p className="min-w-0 flex-1 break-all font-mono text-[11px] text-slate-800">
-                            {isRevealed
-                              ? deliveryNote
-                              : "Nội dung bàn giao đang được che bảo vệ — bấm Hiện mã hoặc Sao chép."}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyText(`${ord.orderId}-note`, deliveryNote)
-                            }
-                            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/30 active:scale-[0.97]"
-                          >
-                            <TactileCopyIcon
-                              copied={copiedToken === `${ord.orderId}-note`}
-                              idleIcon={
-                                <Copy className="h-3 w-3" aria-hidden="true" />
-                              }
-                              copiedIcon={
-                                <Check className="h-3 w-3" aria-hidden="true" />
-                              }
-                            />
-                            <span>
-                              {copiedToken === `${ord.orderId}-note`
-                                ? "Đã chép"
-                                : "Sao chép"}
-                            </span>
-                          </button>
-                        </div>
-                      )}
+                      {deliveryNote && (() => {
+                        const parsedPayload =
+                          parseStructuredDeliveryPayload(deliveryNote);
+                        return (
+                          <div className="space-y-1.5">
+                            {parsedPayload.text && (
+                              <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-2">
+                                <p className="min-w-0 flex-1 break-all font-mono text-[11px] text-slate-800">
+                                  {isRevealed
+                                    ? parsedPayload.text
+                                    : "Nội dung bàn giao đang được che bảo vệ — bấm Hiện mã hoặc Sao chép."}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void copyText(
+                                      `${ord.orderId}-note`,
+                                      parsedPayload.text
+                                    )
+                                  }
+                                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/30 active:scale-[0.97]"
+                                >
+                                  <TactileCopyIcon
+                                    copied={copiedToken === `${ord.orderId}-note`}
+                                    idleIcon={
+                                      <Copy className="h-3 w-3" aria-hidden="true" />
+                                    }
+                                    copiedIcon={
+                                      <Check className="h-3 w-3" aria-hidden="true" />
+                                    }
+                                  />
+                                  <span>
+                                    {copiedToken === `${ord.orderId}-note`
+                                      ? "Đã chép"
+                                      : "Sao chép"}
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+                            {parsedPayload.files.map((f, fIdx) => (
+                              <div
+                                key={`${ord.orderId}-file-${fIdx}`}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-500/10 px-2.5 py-1.5"
+                              >
+                                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-sky-800 dark:text-sky-300">
+                                  {f.name}
+                                </span>
+                                <a
+                                  href={f.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-sky-500"
+                                >
+                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  <span>Tải tệp</span>
+                                </a>
+                              </div>
+                            ))}
+                            {parsedPayload.images.length > 0 && (
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                                Kèm {parsedPayload.images.length} ảnh bàn giao — xem chi tiết trong hóa đơn đơn hàng.
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {downloadUrl && (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-200 bg-cyan-500/10 px-2.5 py-2">
@@ -1604,7 +1688,7 @@ export function CartPageClient({
                           onClick={() => handleQtyStep(nextLineTier.min_qty)}
                           className="mt-1 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20"
                         >
-                          <Sparkles className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                          <Sparkles className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                           <span>
                             Tăng lên x{nextLineTier.min_qty} giảm còn{" "}
                             {nextLineTier.unit_price.toLocaleString("vi-VN")} ₫/gói

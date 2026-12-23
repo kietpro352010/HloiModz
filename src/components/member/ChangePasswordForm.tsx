@@ -149,12 +149,12 @@ export function ChangePasswordForm() {
         >
           {statusMessage.type === "error" ? (
             <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
               aria-hidden="true"
             />
           ) : (
             <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
               aria-hidden="true"
             />
           )}
@@ -216,7 +216,7 @@ export function ChangePasswordForm() {
           <p
             id="account-current-password-error"
             role="alert"
-            className="text-xs text-red-400"
+            className="text-xs text-rose-700 dark:text-rose-400"
           >
             {errors.currentPassword.message}
           </p>
@@ -274,7 +274,7 @@ export function ChangePasswordForm() {
             <p
               id="account-new-password-error"
               role="alert"
-              className="text-xs text-red-400"
+              className="text-xs text-rose-700 dark:text-rose-400"
             >
               {errors.newPassword.message}
             </p>
@@ -337,7 +337,7 @@ export function ChangePasswordForm() {
             <p
               id="account-confirm-password-error"
               role="alert"
-              className="text-xs text-red-400"
+              className="text-xs text-rose-700 dark:text-rose-400"
             >
               {errors.confirmPassword.message}
             </p>

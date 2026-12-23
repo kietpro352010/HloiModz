@@ -221,6 +221,7 @@ async function recordUnmatchedTransferAndAlert(
 interface ClaimEventResult {
   supported: boolean;
   claimed: boolean;
+  transientError?: boolean;
   eventRowId?: string;
   existingVerdict?: boolean | null;
   existingOutcome?: string | null;
@@ -253,7 +254,7 @@ async function tryClaimWebhookEvent(
       if (isMissingRpcError(res.error)) {
         return { supported: false, claimed: true };
       }
-      return { supported: false, claimed: true };
+      return { supported: true, claimed: false, transientError: true };
     }
 
     const rec =
@@ -376,11 +377,14 @@ export async function processNormalizedBankTransfers(
         .map((e) => e.bankRef)
     )
   );
-  const paidDepositIdByBankRef = new Map<string, string>();
+  const paidDepositByBankRef = new Map<
+    string,
+    { id: string; transfer_note: string | null; amount: number }
+  >();
   if (candidateBankRefs.length > 0) {
     const { data: existingPaidRefs } = await admin
       .from("deposits")
-      .select("id, zp_trans_id")
+      .select("id, zp_trans_id, transfer_note, amount")
       .eq("provider", "manual_bank")
       .eq("status", "paid")
       .in("zp_trans_id", candidateBankRefs)
@@ -388,7 +392,11 @@ export async function processNormalizedBankTransfers(
 
     for (const row of existingPaidRefs ?? []) {
       if (typeof row.zp_trans_id === "string" && row.zp_trans_id) {
-        paidDepositIdByBankRef.set(row.zp_trans_id, row.id);
+        paidDepositByBankRef.set(row.zp_trans_id, {
+          id: row.id,
+          transfer_note: row.transfer_note ?? null,
+          amount: row.amount,
+        });
       }
     }
   }
@@ -397,6 +405,19 @@ export async function processNormalizedBankTransfers(
     const claim = recordWebhookEvent
       ? await tryClaimWebhookEvent(admin, event)
       : { supported: false, claimed: true };
+
+    if (claim.transientError) {
+      retryableUpstreamError = true;
+      results.push({
+        bankRef: event.bankRef,
+        provider: event.provider,
+        amount: event.amount,
+        codes: event.codes,
+        outcome: "error",
+        verdict: false,
+      });
+      continue;
+    }
 
     // Exact replay of an already-stored webhook `id` -> repeat first stored verdict (never double-credit, never flip Thành công -> Thất bại)
     // Exception: if a prior attempt was left in `received` (e.g. transient 503 during high-value API check), allow retry!
@@ -473,13 +494,19 @@ export async function processNormalizedBankTransfers(
     }
 
     // Guard 4: Fast-path duplicate bank reference check (for zero-migration / legacy DBs without 0029)
-    const existingPaidDepositId = paidDepositIdByBankRef.get(event.bankRef);
-    if (existingPaidDepositId) {
+    const existingPaidDeposit = paidDepositByBankRef.get(event.bankRef);
+    if (existingPaidDeposit) {
+      const normalizedCodes = new Set(event.codes.map((c) => c.toUpperCase()));
+      const noteMatches =
+        typeof existingPaidDeposit.transfer_note === "string" &&
+        normalizedCodes.has(existingPaidDeposit.transfer_note.toUpperCase());
+      const amountMatches = existingPaidDeposit.amount === event.amount;
+      const exactMatch = noteMatches && amountMatches;
       await finalize(
-        "processed",
+        exactMatch ? "processed" : "unmatched",
         "duplicate_bank_ref",
-        true,
-        existingPaidDepositId
+        exactMatch,
+        existingPaidDeposit.id
       );
       continue;
     }
@@ -799,7 +826,11 @@ export async function processNormalizedBankTransfers(
 
     creditedCount += 1;
     if (event.bankRef) {
-      paidDepositIdByBankRef.set(event.bankRef, pendingDeposit.id);
+      paidDepositByBankRef.set(event.bankRef, {
+        id: pendingDeposit.id,
+        transfer_note: pendingDeposit.transfer_note ?? null,
+        amount: pendingDeposit.amount,
+      });
     }
 
     try {

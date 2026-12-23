@@ -306,6 +306,7 @@ export function ProductVariantPicker({
         variantLabel: sibling.variant_label.trim() || null,
         servicePrerequisite: parsedSpecs.service_prerequisite ?? null,
         quantity: qty,
+        replaceQuantity: true,
       });
 
       if (res.ok) {

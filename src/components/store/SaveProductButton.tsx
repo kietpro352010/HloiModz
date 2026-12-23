@@ -99,16 +99,19 @@ export function CopyProductLinkButton({
 
   const handleCopy = () => {
     if (typeof window === "undefined") return;
-    void navigator.clipboard?.writeText(window.location.href).then(() => {
-      setCopied(true);
-      dispatchToast({
-        title: "Đã sao chép liên kết chia sẻ",
-        description: productName,
-        tone: "success",
-      });
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 1800);
-    });
+    void navigator.clipboard
+      ?.writeText(window.location.href)
+      .then(() => {
+        setCopied(true);
+        dispatchToast({
+          title: "Đã sao chép liên kết chia sẻ",
+          description: productName,
+          tone: "success",
+        });
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setCopied(false), 1800);
+      })
+      .catch(() => {});
   };
 
   return (
@@ -122,7 +125,7 @@ export function CopyProductLinkButton({
         copied={copied}
         idleIcon={<Share2 className="h-3.5 w-3.5" aria-hidden="true" />}
         copiedIcon={
-          <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+          <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
         }
       />
       <span className={copied ? "text-emerald-700" : undefined}>
@@ -144,16 +147,19 @@ export function CopyAccountCodePill({ code }: { code: string }) {
 
   const handleCopy = () => {
     if (typeof window === "undefined") return;
-    void navigator.clipboard?.writeText(code).then(() => {
-      setCopied(true);
-      dispatchToast({
-        title: `Đã sao chép mã ${code}`,
-        tone: "success",
-        durationMs: 1800,
-      });
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 1800);
-    });
+    void navigator.clipboard
+      ?.writeText(code)
+      .then(() => {
+        setCopied(true);
+        dispatchToast({
+          title: `Đã sao chép mã ${code}`,
+          tone: "success",
+          durationMs: 1800,
+        });
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setCopied(false), 1800);
+      })
+      .catch(() => {});
   };
 
   return (

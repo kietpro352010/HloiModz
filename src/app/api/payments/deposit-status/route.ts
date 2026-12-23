@@ -104,6 +104,18 @@ export async function GET(request: NextRequest) {
             // Best-effort cleanup; next submission also purges expired secrets atomically
           }
         }
+      } else {
+        // Conditional UPDATE matched 0 rows (e.g. SePay webhook concurrently transitioned deposit to 'paid'):
+        // re-SELECT so caller sees the fresh terminal status instead of stale 'pending'.
+        const { data: freshDeposit } = await admin
+          .from("deposits")
+          .select(DEPOSIT_STATUS_SELECT_COLUMNS)
+          .eq("id", currentDeposit.id)
+          .eq("user_id", ctx.userId)
+          .maybeSingle();
+        if (freshDeposit) {
+          currentDeposit = freshDeposit;
+        }
       }
     }
 

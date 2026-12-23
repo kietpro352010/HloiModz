@@ -318,6 +318,13 @@ export function DepositClient({
   const [walletTab, setWalletTab] = useState<"deposit" | "card">(
     initialWalletSection === "card" ? "card" : "deposit"
   );
+  const prevWalletSectionRef = useRef(initialWalletSection);
+  useEffect(() => {
+    if (prevWalletSectionRef.current !== initialWalletSection) {
+      prevWalletSectionRef.current = initialWalletSection;
+      setWalletTab(initialWalletSection === "card" ? "card" : "deposit");
+    }
+  }, [initialWalletSection]);
   const [balance, setBalance] = useState(initialBalance);
   const [bonusBalance, setBonusBalance] = useState(initialBonusBalance);
   const [deposits, setDeposits] = useState<Deposit[]>(initialDeposits);
@@ -1121,6 +1128,20 @@ export function DepositClient({
         </div>
       )}
 
+      {pendingCount >= MAX_PENDING_DEPOSITS_PER_USER && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-xs text-amber-800 dark:border-amber-500/35 dark:text-amber-300"
+        >
+          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <span>
+            Bạn đang có {pendingCount}/{MAX_PENDING_DEPOSITS_PER_USER} đơn nạp
+            chờ xử lý. Vui lòng hoàn tất hoặc hủy bớt đơn cũ trước khi tạo yêu
+            cầu nạp mới.
+          </span>
+        </div>
+      )}
+
       {walletTab === "card" ? (
         <ScratchCardDepositSection
           balance={balance}
@@ -1233,17 +1254,6 @@ export function DepositClient({
                 </div>
               ) : null}
 
-              {pendingCount >= MAX_PENDING_DEPOSITS_PER_USER && (
-                <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-xs text-amber-800">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                  <span>
-                    Bạn đang có {pendingCount}/{MAX_PENDING_DEPOSITS_PER_USER} đơn
-                    nạp chờ xử lý. Vui lòng hoàn tất hoặc hủy bớt đơn cũ trước khi
-                    tạo mới.
-                  </span>
-                </div>
-              )}
-
               {statusNotice && (
                 <div
                   role={statusNotice.type === "error" ? "alert" : "status"}
@@ -1256,11 +1266,11 @@ export function DepositClient({
                   }`}
                 >
                   {statusNotice.type === "success" ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   ) : statusNotice.type === "error" ? (
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   ) : (
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
                   )}
                   <span>{statusNotice.text}</span>
                 </div>
@@ -1511,7 +1521,7 @@ export function DepositClient({
                                 pendingManualDeposit.id
                               )
                             }
-                            className="inline-flex min-h-9 items-center rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+                            className="inline-flex min-h-9 items-center rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
                           >
                             Xác nhận vẫn hủy đơn
                           </button>
@@ -2227,7 +2237,7 @@ export function DepositClient({
                                     activeDeposit.id
                                   )
                                 }
-                                className="inline-flex min-h-9 items-center rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+                                className="inline-flex min-h-9 items-center rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
                               >
                                 Xác nhận vẫn hủy đơn
                               </button>
@@ -2412,7 +2422,8 @@ export function DepositClient({
                                 : "Đã tự mua đơn →"}
                             </span>
                           </Link>
-                        ) : dep.user_note ? (
+                        ) : dep.user_note &&
+                          dep.user_note.trim() !== (dep.transfer_note ?? "").trim() ? (
                           <p className="rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] text-slate-600">
                             Ghi chú: {dep.user_note}
                           </p>
@@ -2467,7 +2478,7 @@ export function DepositClient({
                                     onClick={() =>
                                       void handleCancelPendingDeposit(dep.id)
                                     }
-                                    className="min-h-9 rounded-lg bg-rose-500 px-2.5 py-1 font-bold text-white disabled:opacity-50"
+                                    className="min-h-9 rounded-lg bg-rose-600 px-2.5 py-1 font-bold text-white disabled:opacity-50"
                                   >
                                     Xác nhận vẫn hủy
                                   </button>
@@ -2619,7 +2630,7 @@ export function DepositClient({
                                       onClick={() =>
                                         void handleCancelPendingDeposit(dep.id)
                                       }
-                                      className="min-h-9 rounded-lg bg-rose-500 px-2.5 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+                                      className="min-h-9 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
                                     >
                                       Xác nhận vẫn hủy
                                     </button>

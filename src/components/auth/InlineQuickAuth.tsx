@@ -101,7 +101,9 @@ export function InlineQuickAuth({
           );
           return;
         }
-        throw err;
+        setErrorMsg(
+          "Không thể kết nối máy chủ xác thực lúc này. Vui lòng thử lại."
+        );
       }
     });
   };
@@ -160,7 +162,7 @@ export function InlineQuickAuth({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-2.5">
+      <form noValidate onSubmit={handleSubmit} className="space-y-2.5">
         <div>
           <label
             htmlFor={usernameInputId}

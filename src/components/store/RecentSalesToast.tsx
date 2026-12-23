@@ -82,7 +82,9 @@ export function RecentSalesToast({
       aria-live="polite"
       aria-label="Đơn hàng gần đây"
       className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2.5 text-xs shadow-lg transition-opacity duration-200 sm:flex print:hidden ${
-        offsetForAdminBar ? "bottom-16" : "bottom-4"
+        offsetForAdminBar
+          ? "bottom-[7.5rem] lg:bottom-16"
+          : "bottom-[4.35rem] lg:bottom-4"
       }`}
     >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-500/15 text-emerald-700">
@@ -98,7 +100,7 @@ export function RecentSalesToast({
             </p>
             {current.product_slug ? (
               <Link
-                href={`/store/${current.product_slug}`}
+                href={`/store/${encodeURIComponent(current.product_slug)}`}
                 className="block truncate text-[11px] text-[var(--accent-text)] hover:underline"
               >
                 {current.product_name}

@@ -150,6 +150,8 @@ export function MemberTicketsClient({
     messageTextareaRef.current?.focus();
   }
 
+  const subjectTouchedRef = useRef(false);
+
   function handleSelectOrderChange(nextOrderId: string) {
     if (nextOrderId === orderId) return;
     const prevKeyId = boundKeyId;
@@ -157,17 +159,19 @@ export function MemberTicketsClient({
     setBoundKeyId("");
 
     const nextOrder = orders.find((o) => o.id === nextOrderId);
-    if (!nextOrder) {
-      setSubject("");
-    } else if (
-      category === "warranty" ||
-      category === "key_issue" ||
-      isReportIssueIntent ||
-      isWarrantyIntent
-    ) {
-      setSubject(`Báo lỗi / Bảo hành đơn ${nextOrder.order_code}`);
-    } else {
-      setSubject(`Hỗ trợ đơn ${nextOrder.order_code}`);
+    if (!subjectTouchedRef.current) {
+      if (!nextOrder) {
+        setSubject("");
+      } else if (
+        category === "warranty" ||
+        category === "key_issue" ||
+        isReportIssueIntent ||
+        isWarrantyIntent
+      ) {
+        setSubject(`Báo lỗi / Bảo hành đơn ${nextOrder.order_code}`);
+      } else {
+        setSubject(`Hỗ trợ đơn ${nextOrder.order_code}`);
+      }
     }
 
     setMessage((prevMsg) => {
@@ -251,11 +255,16 @@ export function MemberTicketsClient({
       return;
     }
 
+    const firstLine = actualDescription.split(/\r?\n/)[0]?.trim() ?? "";
+    const normalizedFlat = actualDescription.replace(/\s+/g, " ").trim();
     const resolvedSubject =
       subject.trim().length >= 3
         ? subject.trim()
-        : actualDescription.split(/\r?\n/)[0]?.trim().slice(0, 80) ||
-          "Yêu cầu hỗ trợ";
+        : firstLine.length >= 3
+          ? firstLine.slice(0, 80)
+          : normalizedFlat.length >= 3
+            ? normalizedFlat.slice(0, 80)
+            : "Yêu cầu hỗ trợ";
 
     startTransition(async () => {
       const res = await createTicketAction({
@@ -316,6 +325,7 @@ export function MemberTicketsClient({
 
       {showCreateForm && (
         <form
+          noValidate
           onSubmit={handleSubmit}
           className="vault-card ket-fade-up space-y-2.5 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] p-3 sm:space-y-3.5 sm:p-5"
         >
@@ -332,7 +342,10 @@ export function MemberTicketsClient({
               maxLength={160}
               disabled={isPending}
               value={subject}
-              onChange={(e) => setSubject(e.target.value)}
+              onChange={(e) => {
+                subjectTouchedRef.current = e.target.value.trim().length > 0;
+                setSubject(e.target.value);
+              }}
               placeholder="Ví dụ: Hỗ trợ đơn hàng / Chưa nhận tiền nạp..."
               className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />

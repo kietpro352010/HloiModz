@@ -483,6 +483,7 @@ export function AppearanceAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
+        setSavedSnapshotJson(currentSnapshotJson);
         router.refresh();
       }
     });
@@ -3304,6 +3305,7 @@ export function AppearanceAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
+        setSavedSnapshotJson(currentSnapshotJson);
         router.refresh();
       }
     });

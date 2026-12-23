@@ -1912,7 +1912,6 @@ export function OrdersAdminClient({
             </div>
 
             <details
-              open={Boolean(approveRawKeys.trim())}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
             >
               <summary className="cursor-pointer font-medium text-slate-700 select-none">

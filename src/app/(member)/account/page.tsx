@@ -18,6 +18,7 @@ import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
 import { RecoveryPinForm } from "@/components/member/RecoveryPinForm";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 
 export const metadata: Metadata = {
   title: "Tài khoản & Bảo mật",
@@ -37,7 +38,10 @@ const VN_JOIN_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
 });
 
 async function AccountContent() {
-  const ctx = await requireUserOrRedirect("/account");
+  const [ctx, settings] = await Promise.all([
+    requireUserOrRedirect("/account"),
+    getLiveSiteSettings(),
+  ]);
   const bonusBalance = ctx.profile.bonus_balance ?? 0;
   const withdrawableCash = Math.max(0, ctx.profile.balance - bonusBalance);
   const hasRecoveryPin = Boolean(ctx.hasRecoveryPin);
@@ -62,7 +66,7 @@ async function AccountContent() {
               <p className="text-[11px] text-slate-500 sm:text-xs">
                 {ctx.profile.full_name?.trim()
                   ? `${ctx.profile.full_name} · Tài khoản thành viên`
-                  : "Tài khoản thành viên KetStore"}
+                  : `Tài khoản thành viên ${settings.store_name}`}
               </p>
             </div>
           </div>

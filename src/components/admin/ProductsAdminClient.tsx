@@ -2190,6 +2190,7 @@ export function ProductsAdminClient({
                       <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5">
                         <input
                           type="number"
+                          step={1}
                           min={-80}
                           max={200}
                           value={bulkPercentDraft}
@@ -2202,12 +2203,14 @@ export function ProductsAdminClient({
                           type="button"
                           disabled={
                             isPending ||
-                            !bulkPercentDraft.trim() ||
-                            Number.parseInt(bulkPercentDraft, 10) === 0
+                            !/^-?\d+$/.test(bulkPercentDraft.trim()) ||
+                            Number(bulkPercentDraft.trim()) === 0
                           }
                           onClick={() => {
-                            const pct = Number.parseInt(bulkPercentDraft, 10);
-                            if (Number.isFinite(pct) && pct !== 0) {
+                            const raw = bulkPercentDraft.trim();
+                            if (!/^-?\d+$/.test(raw)) return;
+                            const pct = Number.parseInt(raw, 10);
+                            if (Number.isInteger(pct) && pct !== 0) {
                               handleBulkProductOp("adjust_price_percent", pct);
                             }
                           }}
@@ -5129,10 +5132,6 @@ export function ProductsAdminClient({
                           )}
 
                           <details
-                            open={Boolean(
-                              productForm.allow_preorder ||
-                                productForm.download_url.trim()
-                            )}
                             className="rounded-xl border border-slate-200 bg-white px-3 py-2"
                           >
                             <summary className="cursor-pointer font-medium text-slate-700 select-none">
@@ -5222,7 +5221,6 @@ export function ProductsAdminClient({
                       />
                     </div>
                     <details
-                      open={productForm.allow_preorder}
                       className="rounded-xl border border-amber-200/70 bg-white px-3 py-2"
                     >
                       <summary className="cursor-pointer font-medium text-amber-800 select-none">

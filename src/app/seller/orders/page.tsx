@@ -19,7 +19,7 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { OrderStatus } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
-import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { escapePostgrestQuotedIlikePattern } from "@/lib/utils/store-search";
 
 export const metadata: Metadata = {
   title: "Đơn hàng Seller | Kênh Đối tác",
@@ -123,7 +123,7 @@ async function SellerOrdersContent({
       }
 
       if (searchQuery) {
-        const escaped = `"%${escapeIlikePattern(searchQuery)}%"`;
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(searchQuery)}%"`;
         query = query.or(
           `order_code.ilike.${escaped},batch_code.ilike.${escaped}`
         );

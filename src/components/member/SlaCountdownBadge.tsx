@@ -48,7 +48,7 @@ export const SlaCountdownBadge = memo(function SlaCountdownBadge({
       const current = Date.now() + clockOffsetRef.current;
       setNowMs(current);
       onOverdueChange?.(
-        status === "pending_approval" && current > deadlineMs
+        status === "pending_approval" && current >= deadlineMs
       );
     };
 

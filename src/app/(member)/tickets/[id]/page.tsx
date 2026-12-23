@@ -96,6 +96,15 @@ async function TicketDetailContent({
       : Promise.resolve({ data: null, error: null }),
   ]);
 
+  if (messagesRes.error) {
+    return (
+      <ErrorState
+        title="Không thể tải nội dung hội thoại"
+        message="Đã xảy ra lỗi khi truy vấn tin nhắn của ticket. Vui lòng thử lại."
+      />
+    );
+  }
+
   const chronologicalMessages = [...(messagesRes.data ?? [])].reverse();
   const validatedMessages = chronologicalMessages.map((msg) => {
     if (!msg.attachment_url) return msg;

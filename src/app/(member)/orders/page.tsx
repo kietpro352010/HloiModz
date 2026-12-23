@@ -19,6 +19,7 @@ import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { OrderStatus } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
+import { escapePostgrestQuotedIlikePattern } from "@/lib/utils/store-search";
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_VALUES,
@@ -64,12 +65,9 @@ function parseOrderStatusFilter(raw: string | undefined): OrderFilterValue {
 }
 
 function sanitizePostgrestOrSearchLiteral(input: string): string {
-  return input
-    .replace(/^#+/, "")
-    .replace(/[(),\\"%_]/g, (ch) =>
-      ch === "%" || ch === "_" || ch === "\\" ? `\\${ch}` : " "
-    )
-    .trim();
+  const cleaned = input.replace(/^#+/, "").trim();
+  if (!cleaned) return "";
+  return `"%${escapePostgrestQuotedIlikePattern(cleaned)}%"`;
 }
 
 function buildOrdersHref(
@@ -174,7 +172,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     }
     if (safeOrPattern) {
       query = query.or(
-        `order_code.ilike.%${safeOrPattern}%,batch_code.ilike.%${safeOrPattern}%,product_snapshot->>name.ilike.%${safeOrPattern}%`
+        `order_code.ilike.${safeOrPattern},batch_code.ilike.${safeOrPattern},product_snapshot->>name.ilike.${safeOrPattern}`
       );
     }
     return query;
@@ -494,7 +492,10 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
                     {order.status === "in_progress" && (
                       <p className="rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/10 dark:text-sky-200">
-                        Đang thực hiện — không đăng nhập game trong lúc thợ đang cày.
+                        {snapshot.game_service_type === "boosting" ||
+                        snapshot.product_mode === "service"
+                          ? "Đang thực hiện — không đăng nhập game trong lúc thợ đang cày."
+                          : "Đang thực hiện — Shop đang xử lý đơn hàng của bạn."}
                       </p>
                     )}
 

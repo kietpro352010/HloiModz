@@ -83,6 +83,26 @@ async function SellerProductsContent({
     100
   );
   const modeFilter = readParam(rawParams, "mode");
+  const rawCategoryFilter = readParam(rawParams, "category");
+  const categoryFilter =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      rawCategoryFilter
+    )
+      ? rawCategoryFilter
+      : "";
+  const rawGridFilter = readParam(rawParams, "grid");
+  const gridFilter =
+    rawGridFilter === "primary" || rawGridFilter === "variant"
+      ? rawGridFilter
+      : "";
+  const rawSortFilter = readParam(rawParams, "sort");
+  const sortFilter =
+    rawSortFilter === "price_asc" ||
+    rawSortFilter === "price_desc" ||
+    rawSortFilter === "best_selling" ||
+    rawSortFilter === "newest"
+      ? rawSortFilter
+      : "";
   const selectedProductId = readParam(rawParams, "productId");
   const rawPoolId = readParam(rawParams, "poolId");
   const selectedPoolId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -201,6 +221,16 @@ async function SellerProductsContent({
         return false;
       }
 
+      if (categoryFilter && p.category_id !== categoryFilter) {
+        return false;
+      }
+      if (gridFilter === "primary" && p.hide_from_store_grid) {
+        return false;
+      }
+      if (gridFilter === "variant" && !p.hide_from_store_grid) {
+        return false;
+      }
+
       if (!normalizedQuery) return true;
       const accountCode = (extractAccountCode(p) ?? "").toLowerCase();
       const strippedCodeQuery = stripAccountCodePrefix(searchQuery).toLowerCase();
@@ -213,6 +243,24 @@ async function SellerProductsContent({
               accountCode.includes(strippedCodeQuery))))
       );
     });
+
+    if (sortFilter === "price_asc") {
+      filtered.sort(
+        (a, b) => a.price - b.price || b.created_at.localeCompare(a.created_at)
+      );
+    } else if (sortFilter === "price_desc") {
+      filtered.sort(
+        (a, b) => b.price - a.price || b.created_at.localeCompare(a.created_at)
+      );
+    } else if (sortFilter === "best_selling") {
+      filtered.sort(
+        (a, b) =>
+          (b.sold_count ?? 0) - (a.sold_count ?? 0) ||
+          b.created_at.localeCompare(a.created_at)
+      );
+    } else if (sortFilter === "newest") {
+      filtered.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    }
 
     totalItems = filtered.length;
     const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalItems);
@@ -341,10 +389,13 @@ async function SellerProductsContent({
 
   return (
     <ProductsAdminClient
-      key={`${activeTab}|${searchQuery}|${modeFilter}|${selectedProductId}|${selectedPoolId}|${keyStatusFilter}|${validSellerId}|${currentPage}`}
+      key={`${activeTab}|${searchQuery}|${modeFilter}|${categoryFilter}|${gridFilter}|${sortFilter}|${selectedProductId}|${selectedPoolId}|${keyStatusFilter}|${validSellerId}|${currentPage}`}
       activeTab={activeTab}
       searchQuery={searchQuery}
       modeFilter={modeFilter}
+      categoryFilter={categoryFilter}
+      gridFilter={gridFilter}
+      sortFilter={sortFilter}
       selectedProductId={selectedProductId}
       selectedPoolId={selectedPoolId}
       keyStatusFilter={keyStatusFilter}

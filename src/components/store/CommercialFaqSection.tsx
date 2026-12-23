@@ -82,7 +82,7 @@ export function CommercialFaqSection({
 
           <div className="vault-surface space-y-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/85 p-3 text-[11.5px] sm:space-y-2 sm:p-4 sm:text-xs">
             <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span>Gặp vấn đề? Nhắn kèm mã đơn để shop kiểm tra nhanh</span>
             </div>
             {supportEmail && (

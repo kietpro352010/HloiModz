@@ -9,12 +9,14 @@ interface PaginationBarProps {
   pageSize?: number;
   basePath: string;
   queryParams?: Record<string, string | undefined>;
+  hash?: string;
 }
 
 function buildHref(
   basePath: string,
   page: number,
-  queryParams?: Record<string, string | undefined>
+  queryParams?: Record<string, string | undefined>,
+  hash?: string
 ): string {
   const params = new URLSearchParams();
   if (queryParams) {
@@ -28,7 +30,8 @@ function buildHref(
     params.set("page", String(page));
   }
   const qs = params.toString();
-  return qs ? `${basePath}?${qs}` : basePath;
+  const cleanHash = hash ? `#${hash.replace(/^#/, "")}` : "";
+  return qs ? `${basePath}?${qs}${cleanHash}` : `${basePath}${cleanHash}`;
 }
 
 function getVisiblePages(currentPage: number, totalPages: number): (number | "ellipsis")[] {
@@ -63,6 +66,7 @@ export function PaginationBar({
   pageSize = 20,
   basePath,
   queryParams,
+  hash,
 }: PaginationBarProps) {
   if (totalItems === 0 || totalPages <= 1) {
     return null;
@@ -83,7 +87,7 @@ export function PaginationBar({
       <nav aria-label="Phân trang" className="flex flex-wrap items-center gap-1.5">
         {currentPage > 1 ? (
           <Link
-            href={buildHref(basePath, currentPage - 1, queryParams)}
+            href={buildHref(basePath, currentPage - 1, queryParams, hash)}
             aria-label="Trang trước"
             className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-slate-800 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
           >
@@ -112,7 +116,7 @@ export function PaginationBar({
           ) : (
             <Link
               key={entry}
-              href={buildHref(basePath, entry, queryParams)}
+              href={buildHref(basePath, entry, queryParams, hash)}
               aria-current={entry === currentPage ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border px-3 text-xs font-medium tabular-nums transition-colors",
@@ -128,7 +132,7 @@ export function PaginationBar({
 
         {currentPage < totalPages ? (
           <Link
-            href={buildHref(basePath, currentPage + 1, queryParams)}
+            href={buildHref(basePath, currentPage + 1, queryParams, hash)}
             aria-label="Trang sau"
             className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-slate-800 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
           >

@@ -122,7 +122,7 @@ export function AddToCartButton({
           feedback === "added"
             ? "Đã thêm vào giỏ hàng"
             : feedback === "out_of_stock"
-              ? "Đã đạt giới hạn key còn lại trong kho"
+              ? "Đã đạt giới hạn số lượng còn lại trong kho"
               : feedback === "max_qty"
                 ? `Mỗi sản phẩm tối đa ${MAX_PURCHASE_QUANTITY.toLocaleString("vi-VN")} đơn vị`
                 : feedback === "cart_full"

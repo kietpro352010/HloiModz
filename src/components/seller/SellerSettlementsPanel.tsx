@@ -58,7 +58,7 @@ function formatShortVnTime(iso: string | null | undefined): string {
 
 function escapeCsvCell(raw: string | number): string {
   const str = String(raw);
-  const formulaUnsafe = /^[\s]*[=+\-@\t\r]/.test(str);
+  const formulaUnsafe = /^[\s]*[=+\-@|\t\r]/.test(str);
   const safe = formulaUnsafe ? `'${str}` : str;
   if (/[",\r\n]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
@@ -223,7 +223,7 @@ export function SellerSettlementsPanel({
           {!isOwnerInspecting && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Link
-                href="/transactions"
+                href="/deposit#lich-su-vi"
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-800 hover:border-blue-300"
               >
                 <Wallet className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />

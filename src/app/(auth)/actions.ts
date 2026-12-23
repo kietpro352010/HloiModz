@@ -87,7 +87,7 @@ async function consumePinRecoveryQuota(
   acctIdentifier: string,
   adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>
 ): Promise<{ allowed: boolean; remaining: number; resetAt: Date }> {
-  const cachedLockout = await peekRateLimit("auth", acctIdentifier);
+  const cachedLockout = await peekRateLimit("withdraw_pin", acctIdentifier);
   if (!cachedLockout.allowed) {
     return {
       allowed: false,
@@ -126,7 +126,7 @@ async function consumePinRecoveryQuota(
             ? parsedReset
             : defaultLockoutResetAt;
           if (!rec.allowed) {
-            markRateLimitBlocked("auth", acctIdentifier, resetAt);
+            markRateLimitBlocked("withdraw_pin", acctIdentifier, resetAt);
           }
           return { allowed: rec.allowed, remaining, resetAt };
         }
@@ -136,13 +136,13 @@ async function consumePinRecoveryQuota(
     }
   }
 
-  const rl = await checkRateLimit("auth", acctIdentifier);
+  const rl = await checkRateLimit("withdraw_pin", acctIdentifier);
   if (!rl.allowed) {
     const extendedResetAt =
       rl.resetAt.getTime() > nowMs + 60_000
         ? rl.resetAt
         : defaultLockoutResetAt;
-    markRateLimitBlocked("auth", acctIdentifier, extendedResetAt);
+    markRateLimitBlocked("withdraw_pin", acctIdentifier, extendedResetAt);
     return { allowed: false, remaining: 0, resetAt: extendedResetAt };
   }
 

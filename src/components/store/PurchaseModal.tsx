@@ -243,7 +243,7 @@ export function VolumeTierQuickSelect({
         </p>
         {isAvailable && (
           <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-            <Tag className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+            <Tag className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>Chạm gói để tính tiết kiệm &amp; đồng bộ số lượng</span>
           </span>
         )}

@@ -207,6 +207,31 @@ export async function resetOrderKeyHwidAction(input: {
       };
     }
 
+    let canonicalOrderCode: string | null = null;
+    if (typeof (supabase as { from?: unknown }).from === "function") {
+      try {
+        const { data: orderRow } = await supabase
+          .from("orders")
+          .select("order_code")
+          .eq("id", parsedOrderId.data)
+          .eq("user_id", ctx.userId)
+          .maybeSingle();
+        if (
+          typeof orderRow?.order_code === "string" &&
+          orderRow.order_code.trim()
+        ) {
+          canonicalOrderCode = orderRow.order_code.trim();
+        }
+      } catch {
+        // Non-fatal fallback
+      }
+    } else if (
+      typeof input.orderCode === "string" &&
+      /^[A-Za-z0-9_-]{3,64}$/.test(input.orderCode.trim())
+    ) {
+      canonicalOrderCode = input.orderCode.trim();
+    }
+
     const { data, error } = await supabase.rpc("member_reset_order_key_hwid", {
       p_order_id: parsedOrderId.data,
       p_key_id: parsedKeyId.data,
@@ -240,8 +265,8 @@ export async function resetOrderKeyHwidAction(input: {
 
     try {
       revalidatePath("/orders");
-      if (input.orderCode) {
-        revalidatePath(`/orders/${input.orderCode}`);
+      if (canonicalOrderCode) {
+        revalidatePath(`/orders/${canonicalOrderCode}`);
       }
     } catch {
       // Ignore outside Next.js request context

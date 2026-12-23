@@ -90,12 +90,17 @@ export function RegisterForm() {
   const pwHasLetter = /\p{L}/u.test(watchedPassword);
   const pwHasDigit = /[0-9]/.test(watchedPassword);
   const pwNotCommon = watchedPassword.length > 0 && !isWeakCommonPassword(watchedPassword);
+  const pwMeetsAllRules = pwHasMinLen && pwHasLetter && pwHasDigit && pwNotCommon;
   const pwScore =
     watchedPassword.length === 0
       ? 0
-      : !pwNotCommon
+      : !pwNotCommon || (!pwHasLetter && !pwHasDigit)
         ? 1
-        : [pwHasMinLen, pwHasLetter, pwHasDigit].filter(Boolean).length;
+        : pwMeetsAllRules
+          ? 3
+          : pwHasLetter && pwHasDigit
+            ? 2
+            : 1;
   const pwStrengthLabel =
     pwScore === 0
       ? ""
@@ -111,6 +116,21 @@ export function RegisterForm() {
   const pinDigitsCount = watchedPin.replace(/[^\d]/g, "").length;
   const effectivePinOpen =
     pinDetailsOpen || Boolean(errors.recoveryPin) || pinDigitsCount > 0;
+  const [pendingRedirectUrl, setPendingRedirectUrl] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!pendingRedirectUrl) return;
+    const timer = window.setTimeout(() => {
+      if (window.location.pathname === "/register") {
+        window.location.assign(pendingRedirectUrl);
+      }
+    }, 600);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [pendingRedirectUrl]);
 
   useEffect(() => {
     const resetTimer = window.setTimeout(() => {
@@ -157,13 +177,9 @@ export function RegisterForm() {
           setTurnstileResetKey((prev) => prev + 1);
           if (result.redirectTo) {
             const target = result.redirectTo;
+            setPendingRedirectUrl(target);
             router.replace(target);
             router.refresh();
-            window.setTimeout(() => {
-              if (window.location.pathname === "/register") {
-                window.location.assign(target);
-              }
-            }, 600);
           }
         } else {
           setServerError(result.message ?? "Không thể hoàn tất đăng ký.");
@@ -186,7 +202,9 @@ export function RegisterForm() {
           );
           return;
         }
-        throw err;
+        setServerError(
+          "Không thể kết nối máy chủ đăng ký lúc này. Vui lòng thử lại."
+        );
       }
     });
   };

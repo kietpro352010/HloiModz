@@ -148,7 +148,7 @@ export function RecentlyViewedSection({
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
                     {isFree ? (
                       <Gift
-                        className="h-3.5 w-3.5 text-emerald-400"
+                        className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
                         aria-hidden="true"
                       />
                     ) : isService ? (
@@ -181,7 +181,7 @@ export function RecentlyViewedSection({
               <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
                 <span
                   className={`font-mono text-xs font-bold tabular-nums ${
-                    isFree ? "text-emerald-400" : "text-[var(--text-primary)]"
+                    isFree ? "text-emerald-700 dark:text-emerald-400" : "text-[var(--text-primary)]"
                   }`}
                 >
                   {isFree ? "MIỄN PHÍ" : `${item.price.toLocaleString("vi-VN")} ₫`}
