@@ -156,7 +156,7 @@ async function CouponsAdminContent({
   );
   const creatorHandles: Record<string, string> = {};
   if (!isSeller && creatorIds.length > 0) {
-    const { data: creatorProfiles } = await db
+    const { data: creatorProfiles } = await adminDb
       .from("profiles")
       .select("id, username, email, role, staff_permissions")
       .in("id", creatorIds);

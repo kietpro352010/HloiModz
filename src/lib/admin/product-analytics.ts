@@ -14,6 +14,7 @@ export type ProductStockHealth =
 
 export interface ProductStockInput {
   id?: string;
+  key_pool_id?: string | null;
   product_mode?: ProductMode | null;
   available_keys?: number | null;
   stock_limit?: number | null;
@@ -123,7 +124,8 @@ export function classifyProductStockHealth(
 }
 
 export function computeProductCatalogSummary(
-  products: readonly ProductStockInput[]
+  products: readonly ProductStockInput[],
+  productPoolMap?: Readonly<Record<string, string | null | undefined>>
 ): ProductCatalogSummary {
   let active = 0;
   let inactive = 0;
@@ -138,6 +140,7 @@ export function computeProductCatalogSummary(
   let sellerApprovedCount = 0;
   let sellerPendingCount = 0;
   let sellerRejectedCount = 0;
+  const countedPoolIds = new Set<string>();
 
   for (const prod of products) {
     const isActive = Boolean(prod.is_visible) && Boolean(prod.is_on_sale);
@@ -164,7 +167,19 @@ export function computeProductCatalogSummary(
 
     const stock = classifyProductStockHealth(prod);
     if (stock.isKeyPool) {
-      totalAvailableKeys += stock.remaining ?? 0;
+      const poolId =
+        (typeof prod.key_pool_id === "string" && prod.key_pool_id.trim()) ||
+        (prod.id && productPoolMap?.[prod.id]
+          ? String(productPoolMap[prod.id]).trim()
+          : "");
+      if (poolId) {
+        if (!countedPoolIds.has(poolId)) {
+          countedPoolIds.add(poolId);
+          totalAvailableKeys += stock.remaining ?? 0;
+        }
+      } else {
+        totalAvailableKeys += stock.remaining ?? 0;
+      }
     }
 
     const approval = getProductSellerApproval(prod);

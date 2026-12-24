@@ -370,8 +370,34 @@ export function SettingsAdminClient({
     e.preventDefault();
     setFeedback(null);
 
-    const parsedMin = Number.parseInt(depositMin, 10);
-    const parsedMax = Number.parseInt(depositMax, 10);
+    const trimmedMin = depositMin.trim();
+    const trimmedMax = depositMax.trim();
+    const parsedMin = Number.parseInt(trimmedMin, 10);
+    const parsedMax = Number.parseInt(trimmedMax, 10);
+
+    if (isOwnerAdmin) {
+      if (!trimmedMin || !Number.isFinite(parsedMin) || parsedMin < 1000) {
+        setFeedback({
+          type: "error",
+          text: "Vui lòng nhập hạn mức nạp tối thiểu hợp lệ (từ 1.000 ₫ trở lên).",
+        });
+        return;
+      }
+      if (!trimmedMax || !Number.isFinite(parsedMax) || parsedMax < 1000) {
+        setFeedback({
+          type: "error",
+          text: "Vui lòng nhập hạn mức nạp tối đa hợp lệ (từ 1.000 ₫ trở lên).",
+        });
+        return;
+      }
+      if (parsedMax < parsedMin) {
+        setFeedback({
+          type: "error",
+          text: "Hạn mức nạp tối đa phải lớn hơn hoặc bằng hạn mức tối thiểu.",
+        });
+        return;
+      }
+    }
 
     startTransition(async () => {
       const res = await saveGeneralSettingsAction({
@@ -381,13 +407,9 @@ export function SettingsAdminClient({
         favicon_url: faviconUrl.trim() || null,
         og_image_url: ogImageUrl.trim() || null,
         deposit_min_vnd:
-          isOwnerAdmin && Number.isFinite(parsedMin)
-            ? parsedMin
-            : initialSettings.deposit_min_vnd,
+          isOwnerAdmin ? parsedMin : initialSettings.deposit_min_vnd,
         deposit_max_vnd:
-          isOwnerAdmin && Number.isFinite(parsedMax)
-            ? parsedMax
-            : initialSettings.deposit_max_vnd,
+          isOwnerAdmin ? parsedMax : initialSettings.deposit_max_vnd,
         maintenance_mode: maintenanceMode,
         maintenance_message: maintenanceMessage,
         ...(isOwnerAdmin

@@ -17,6 +17,7 @@ import {
   Wand2,
   Zap,
 } from "lucide-react";
+import { useState } from "react";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import {
   BLOX_FRUITS_ALL_PACKAGES,
@@ -74,6 +75,9 @@ export function BloxFruitsTemplateModal({
   onToggleGroups,
   onInspectGroup,
 }: BloxFruitsTemplateModalProps) {
+  const [confirmResetGroupId, setConfirmResetGroupId] = useState<string | null>(
+    null
+  );
   const totalTemplates = BLOX_FRUITS_ALL_PACKAGES.length;
   const totalInstalled = Object.values(statuses).reduce(
     (sum, s) => sum + s.installedCount,
@@ -88,7 +92,10 @@ export function BloxFruitsTemplateModal({
   return (
     <AdminDialog
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        setConfirmResetGroupId(null);
+        onClose();
+      }}
       title="Bộ mẫu Cày Thuê Blox Fruits (10 nhóm · 63 gói)"
       maxWidthClassName="max-w-4xl"
     >
@@ -268,24 +275,48 @@ export function BloxFruitsTemplateModal({
                       </button>
                     )}
 
-                    {st.installedCount > 0 && (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        title="Đặt lại giá & nội dung nhóm này về mẫu chuẩn (chỉ tác động các gói mẫu)"
-                        onClick={() =>
-                          onInstallGroups({
-                            groupIds: [group.id],
-                            activateImmediately: isGroupOn,
-                            resetExisting: true,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
-                      >
-                        <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                        <span>Về mẫu gốc</span>
-                      </button>
-                    )}
+                    {st.installedCount > 0 &&
+                      (confirmResetGroupId === group.id ? (
+                        <div className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-1.5 py-1">
+                          <span className="text-[10.5px] font-semibold text-amber-900">
+                            Đặt lại giá &amp; mô tả?
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => {
+                              setConfirmResetGroupId(null);
+                              onInstallGroups({
+                                groupIds: [group.id],
+                                activateImmediately: isGroupOn,
+                                resetExisting: true,
+                              });
+                            }}
+                            className="rounded bg-amber-600 px-2 py-0.5 text-[10.5px] font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                          >
+                            Xác nhận
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => setConfirmResetGroupId(null)}
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-slate-600 hover:bg-slate-50"
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          title="Đặt lại giá & nội dung nhóm này về mẫu chuẩn (giữ nguyên ảnh đã tải lên)"
+                          onClick={() => setConfirmResetGroupId(group.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                        >
+                          <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                          <span>Về mẫu gốc</span>
+                        </button>
+                      ))}
                   </div>
 
                   {st.installedCount > 0 && (

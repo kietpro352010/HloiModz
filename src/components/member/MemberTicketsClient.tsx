@@ -30,7 +30,7 @@ import { ORDER_STATUS_LABELS } from "@/lib/constants/order";
 import {
   TICKET_CATEGORY_LABELS,
   TICKET_CATEGORY_VALUES,
-} from "@/lib/validation/ticket";
+} from "@/lib/constants/ticket";
 
 export interface MemberTicketOrderOption {
   id: string;

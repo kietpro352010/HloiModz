@@ -606,7 +606,12 @@ export function OrdersAdminClient({
   const openSellerPayoutModal = (order: AdminOrderListItem) => {
     setFeedback(null);
     setPayoutOrder(order);
-    setPayoutAmountInput(String(order.total_amount));
+    const hasBonusPaid = (order.bonus_paid ?? 0) > 0;
+    const defaultPayout =
+      hasBonusPaid && typeof order.cash_paid === "number"
+        ? Math.max(0, order.cash_paid)
+        : order.total_amount;
+    setPayoutAmountInput(String(defaultPayout));
     setPayoutIsBonus(false);
     setPayoutNote(`Xác nhận cộng tiền đơn Seller ${order.order_code}`);
   };
@@ -1218,7 +1223,7 @@ export function OrdersAdminClient({
                         )}
                       </td>
 
-                      <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums">
+                      <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums whitespace-nowrap">
                         <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
                         {!isSeller && (order.bonus_paid ?? 0) > 0 && (
                           <div className="mt-0.5 text-[10px] font-normal text-amber-800">
@@ -1229,7 +1234,7 @@ export function OrdersAdminClient({
 
                       <td className="py-3 pr-4 align-top">
                         <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
+                          className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
                         >
                           {statusMeta.label}
                         </span>
@@ -2152,12 +2157,61 @@ export function OrdersAdminClient({
                   {payoutOrder.total_amount.toLocaleString("vi-VN")} ₫
                 </strong>
               </p>
+              {(payoutOrder.bonus_paid ?? 0) > 0 && (
+                <p className="mt-1.5 rounded-lg border border-amber-300 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                  Lưu ý đối soát: Khách dùng{" "}
+                  <strong className="font-mono">
+                    {(payoutOrder.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
+                  </strong>{" "}
+                  ví Khuyến mãi và{" "}
+                  <strong className="font-mono">
+                    {(
+                      payoutOrder.cash_paid ??
+                      Math.max(0, payoutOrder.total_amount - (payoutOrder.bonus_paid ?? 0))
+                    ).toLocaleString("vi-VN")}{" "}
+                    ₫
+                  </strong>{" "}
+                  tiền nạp thật. Mặc định gợi ý cộng phần tiền nạp thật để tránh chi nhầm tiền thưởng.
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-600">
-                Số tiền cộng vào ví Seller (VND)
-              </label>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-slate-600">
+                  Số tiền cộng vào ví Seller (VND)
+                </label>
+                {(payoutOrder.bonus_paid ?? 0) > 0 && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPayoutAmountInput(
+                          String(
+                            Math.max(
+                              0,
+                              payoutOrder.cash_paid ??
+                                payoutOrder.total_amount - (payoutOrder.bonus_paid ?? 0)
+                            )
+                          )
+                        )
+                      }
+                      className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Tiền thật
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPayoutAmountInput(String(payoutOrder.total_amount))
+                      }
+                      className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 hover:border-blue-300 hover:text-[#1447E6]"
+                    >
+                      100% đơn
+                    </button>
+                  </div>
+                )}
+              </div>
               <input
                 type="number"
                 min={0}
@@ -2169,7 +2223,9 @@ export function OrdersAdminClient({
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
               />
               <p className="mt-1 text-[11px] text-slate-500">
-                Gợi ý mặc định bằng 100% giá trị đơn. Bạn có thể tự trừ % hoa hồng sàn trước khi xác nhận.
+                {(payoutOrder.bonus_paid ?? 0) > 0
+                  ? "Gợi ý mặc định bằng tiền nạp thật. Bạn có thể điều chỉnh lại trước khi xác nhận."
+                  : "Gợi ý mặc định bằng 100% giá trị đơn. Bạn có thể tự trừ % hoa hồng sàn trước khi xác nhận."}
               </p>
             </div>
 

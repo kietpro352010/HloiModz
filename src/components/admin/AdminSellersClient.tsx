@@ -47,6 +47,7 @@ export interface AdminSellerDirectoryRow {
   handle: string;
   fullName: string | null;
   isBanned: boolean;
+  isActiveSellerRole?: boolean;
   walletBalance: number;
   totalProducts: number;
   approvedProducts: number;
@@ -567,13 +568,19 @@ export function AdminSellersClient({
                     )}
                   </div>
                   <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap ${
                       s.isBanned
                         ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                        : "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : s.isActiveSellerRole === false
+                          ? "border-slate-300 bg-slate-100 text-slate-600"
+                          : "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                     }`}
                   >
-                    {s.isBanned ? "Đang khóa" : "Hoạt động"}
+                    {s.isBanned
+                      ? "Đang khóa"
+                      : s.isActiveSellerRole === false
+                        ? "Đã thu hồi quyền"
+                        : "Hoạt động"}
                   </span>
                 </div>
 
@@ -710,11 +717,15 @@ export function AdminSellersClient({
                         <span className="font-mono font-semibold text-slate-900">
                           @{s.handle}
                         </span>
-                        {s.isBanned && (
-                          <span className="rounded-full border border-rose-200 bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-700">
+                        {s.isBanned ? (
+                          <span className="rounded-full border border-rose-200 bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-700 whitespace-nowrap">
                             Đã khóa
                           </span>
-                        )}
+                        ) : s.isActiveSellerRole === false ? (
+                          <span className="rounded-full border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 whitespace-nowrap">
+                            Đã thu hồi quyền
+                          </span>
+                        ) : null}
                       </div>
                       {s.fullName && (
                         <p className="mt-0.5 text-[11px] text-slate-500">{s.fullName}</p>
@@ -724,7 +735,7 @@ export function AdminSellersClient({
                       </p>
                     </td>
 
-                    <td className="py-3 pr-4 align-top font-mono tabular-nums">
+                    <td className="py-3 pr-4 align-top font-mono tabular-nums whitespace-nowrap">
                       <p className="text-slate-900">
                         {s.approvedProducts}/{s.totalProducts} đã duyệt
                       </p>
@@ -740,7 +751,7 @@ export function AdminSellersClient({
                       )}
                     </td>
 
-                    <td className="py-3 pr-4 align-top font-mono tabular-nums">
+                    <td className="py-3 pr-4 align-top font-mono tabular-nums whitespace-nowrap">
                       <p className="text-slate-900">
                         {s.completedOrders}/{s.totalOrders} hoàn tất
                       </p>
@@ -753,7 +764,7 @@ export function AdminSellersClient({
 
                     {isOwnerAdmin && (
                       <>
-                        <td className="py-3 pr-4 align-top font-mono tabular-nums">
+                        <td className="py-3 pr-4 align-top font-mono tabular-nums whitespace-nowrap">
                           <p className="font-semibold text-[#1447E6]">
                             {s.totalRevenue.toLocaleString("vi-VN")} ₫
                           </p>
@@ -767,7 +778,7 @@ export function AdminSellersClient({
                           )}
                         </td>
 
-                        <td className="py-3 pr-4 align-top font-mono font-semibold text-slate-900 tabular-nums">
+                        <td className="py-3 pr-4 align-top font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                           {s.walletBalance.toLocaleString("vi-VN")} ₫
                         </td>
                       </>
@@ -997,7 +1008,31 @@ export function AdminSellersClient({
                 </div>
 
                 {/* Tab 1: Overview & Owner Controls */}
-                {detailTab === "overview" && (
+                {detailTab === "overview" && (() => {
+                  const liveTotalProducts = detailData.products.length;
+                  const liveApprovedProducts = detailData.products.filter(
+                    (p) => p.approvalStatus === "approved"
+                  ).length;
+                  const livePendingProducts = detailData.products.filter(
+                    (p) => p.approvalStatus === "pending"
+                  ).length;
+                  const liveRejectedProducts = detailData.products.filter(
+                    (p) => p.approvalStatus === "rejected"
+                  ).length;
+                  const liveTotalOrders = detailData.orders.length;
+                  const liveCompletedOrders = detailData.orders.filter(
+                    (o) => o.status === "completed"
+                  ).length;
+                  const livePendingManualOrders = detailData.orders.filter(
+                    (o) =>
+                      o.fulfillmentMode === "manual" &&
+                      (o.status === "pending_approval" || o.status === "in_progress")
+                  ).length;
+                  const livePendingSettlementAmount = detailData.orders
+                    .filter((o) => o.settlementStatus === "pending_admin_review")
+                    .reduce((sum, o) => sum + o.totalAmount, 0);
+
+                  return (
                   <div className="space-y-4">
                     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -1006,10 +1041,16 @@ export function AdminSellersClient({
                           className={`mt-1 font-semibold ${
                             detailData.seller.isBanned
                               ? "text-rose-700"
-                              : "text-emerald-700"
+                              : detailData.seller.isActiveSellerRole
+                                ? "text-emerald-700"
+                                : "text-slate-600"
                           }`}
                         >
-                          {detailData.seller.isBanned ? "Đang bị khóa" : "Đang hoạt động"}
+                          {detailData.seller.isBanned
+                            ? "Đang bị khóa"
+                            : detailData.seller.isActiveSellerRole
+                              ? "Đang hoạt động"
+                              : "Đã thu hồi Seller"}
                         </p>
                         <p className="mt-0.5 text-[10px] text-slate-500">
                           {detailData.seller.isActiveSellerRole
@@ -1019,21 +1060,21 @@ export function AdminSellersClient({
                       </div>
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                         <p className="text-[11px] text-slate-500">Sản phẩm</p>
-                        <p className="mt-1 font-mono font-bold text-slate-900">
-                          {detailTarget.approvedProducts}/{detailTarget.totalProducts} duyệt
+                        <p className="mt-1 font-mono font-bold text-slate-900 tabular-nums">
+                          {liveApprovedProducts}/{liveTotalProducts} duyệt
                         </p>
-                        <p className="mt-0.5 text-[10px] text-amber-800">
-                          {detailTarget.pendingApprovalProducts} chờ duyệt ·{" "}
-                          {detailTarget.rejectedProducts} từ chối
+                        <p className="mt-0.5 text-[10px] text-amber-800 tabular-nums">
+                          {livePendingProducts} chờ duyệt ·{" "}
+                          {liveRejectedProducts} từ chối
                         </p>
                       </div>
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                         <p className="text-[11px] text-slate-500">Đơn hàng</p>
-                        <p className="mt-1 font-mono font-bold text-slate-900">
-                          {detailTarget.completedOrders}/{detailTarget.totalOrders} xong
+                        <p className="mt-1 font-mono font-bold text-slate-900 tabular-nums">
+                          {liveCompletedOrders}/{liveTotalOrders} xong
                         </p>
-                        <p className="mt-0.5 text-[10px] text-sky-700">
-                          {detailTarget.pendingManualOrders} đơn thủ công chờ giao
+                        <p className="mt-0.5 text-[10px] text-sky-700 tabular-nums">
+                          {livePendingManualOrders} đơn thủ công chờ giao
                         </p>
                       </div>
                       {isOwnerAdmin && (
@@ -1043,7 +1084,7 @@ export function AdminSellersClient({
                             {detailData.seller.walletBalance.toLocaleString("vi-VN")} ₫
                           </p>
                           <p className="mt-0.5 font-mono text-[10px] text-slate-600 tabular-nums">
-                            Chờ cộng: {detailTarget.pendingSettlementAmount.toLocaleString("vi-VN")} ₫
+                            Chờ cộng: {livePendingSettlementAmount.toLocaleString("vi-VN")} ₫
                           </p>
                         </div>
                       )}
@@ -1193,7 +1234,8 @@ export function AdminSellersClient({
                       </>
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Tab 2: Seller Products + Inline Approve/Reject */}
                 {detailTab === "products" && (

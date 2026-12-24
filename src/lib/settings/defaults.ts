@@ -3,6 +3,8 @@
  * Safe to import inside Client Components without pulling Zod (~380 KB raw) into First-Load JS.
  */
 
+export const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+
 export interface CharacterSlotLike {
   enabled?: boolean;
   label?: string;
@@ -64,4 +66,110 @@ export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
   show_date_badge: true,
   cta_label: "Vào Shop Game",
   cta_href: "/store",
+};
+
+export interface NavLinkItem {
+  label: string;
+  href: string;
+}
+
+export interface TrustItemDefault {
+  title: string;
+  description: string;
+}
+
+export interface HowItWorksStepDefault {
+  title: string;
+  description: string;
+}
+
+export interface BottomCtaDefault {
+  eyebrow: string;
+  title: string;
+  description: string;
+  primary_cta_label: string;
+  primary_cta_href: string;
+  secondary_cta_label: string;
+  secondary_cta_href: string;
+}
+
+export const DEFAULT_TRUST_ITEMS: TrustItemDefault[] = [
+  {
+    title: "Bán Acc Tự Động 24/7",
+    description:
+      "Acc tự chọn theo mã #MS và Acc Random trả TK | MK tức thì sau khi thanh toán; vật phẩm & cày thuê xử lý 08:00–23:00.",
+  },
+  {
+    title: "Nạp Ví VietQR & Thẻ Cào",
+    description:
+      "Nạp ví VietQR tự động cộng số dư hoặc nạp thẻ cào duyệt nhanh khung 08:00–23:00 (GMT+7).",
+  },
+  {
+    title: "An Toàn Tài Khoản Game",
+    description:
+      "Gift vật phẩm chỉ cần Username/UID (không cần mật khẩu); thông tin cày thuê được che kín và bảo mật.",
+  },
+  {
+    title: "Theo Dõi Tiến Độ Trực Tiếp",
+    description:
+      "Xem trạng thái đơn hàng, nhận ảnh bàn giao cày thuê và nhắn hỗ trợ ngay trên web mỗi ngày.",
+  },
+];
+
+export const DEFAULT_HOW_IT_WORKS_STEPS: HowItWorksStepDefault[] = [
+  {
+    title: "Đăng ký & Nạp số dư ví",
+    description:
+      "Tạo tài khoản nhanh, nạp ví bằng VietQR ngân hàng tự động hoặc thẻ cào điện thoại.",
+  },
+  {
+    title: "Chọn Tựa Game & Loại dịch vụ",
+    description:
+      "Chọn Roblox / Blox Fruits, Free Fire, Liên Quân rồi lọc theo Bán Acc, Vật phẩm Ingame hoặc Cày thuê.",
+  },
+  {
+    title: "Nhận Acc TK|MK hoặc Tiến độ cày",
+    description:
+      "Đơn Acc tự động trả TK | MK ngay (< 1s); đơn Vật phẩm & Cày thuê cập nhật tiến độ và ảnh bàn giao ngay tại Đơn hàng.",
+  },
+];
+
+export const DEFAULT_BOTTOM_CTA: BottomCtaDefault = {
+  eyebrow: "Sẵn sàng vào trận",
+  title: "Chọn Acc Ưng Ý, Vật Phẩm Hoặc Gói Cày Thuê Ngay Hôm Nay",
+  description:
+    "Nạp số dư ví nhanh qua VietQR hoặc thẻ cào, thanh toán an toàn và theo dõi bàn giao rõ ràng tại Đơn hàng.",
+  primary_cta_label: "Xem cửa hàng",
+  primary_cta_href: "/store",
+  secondary_cta_label: "Nạp ví",
+  secondary_cta_href: "/deposit",
+};
+
+export const DEFAULT_STOREFRONT_CONTENT = {
+  trust_items: DEFAULT_TRUST_ITEMS,
+  showcase_eyebrow: "Dịch vụ trọng tâm",
+  showcase_title: "Bán Acc, Vật Phẩm Ingame & Cày Thuê",
+  showcase_description:
+    "Chọn nhanh tựa game Roblox / Blox Fruits, Free Fire, Liên Quân với kho Acc giao tự động 24/7 và dịch vụ cày thuê uy tín.",
+  featured_eyebrow: "Sản phẩm nổi bật",
+  featured_title: "Acc & Dịch Vụ Game Được Quan Tâm Nhất",
+  free_eyebrow: "Miễn phí · Không cần đăng nhập",
+  free_title: "Kho Quà Tặng Miễn Phí",
+  free_subtitle: "Nhận mã nhanh · Không cần đăng nhập",
+  newest_eyebrow: "Mới cập nhật",
+  newest_title: "Acc & Gói Dịch Vụ Mới Lên Kệ",
+  reviews_eyebrow: "Phản hồi thực tế",
+  reviews_title: "Đánh Giá Từ Khách Hàng Đã Mua",
+  how_it_works_eyebrow: "Quy trình 3 bước",
+  how_it_works_title: "Mua Acc, Vật Phẩm & Đặt Cày Thuê Trong 3 Bước",
+  how_it_works_steps: DEFAULT_HOW_IT_WORKS_STEPS,
+  faq_eyebrow: "Hỏi đáp nhanh",
+  faq_title: "Câu Hỏi Thường Gặp",
+  faq_description:
+    "Giải đáp nhanh về cách mua Acc, nhận vật phẩm Gift, đặt cày thuê an toàn và nạp ví.",
+  store_title: "Cửa hàng dịch vụ Game",
+  store_subtitle:
+    "Lọc theo tựa game, Bán Acc / Vật phẩm / Cày thuê, tìm theo mã #MS và khoảng giá.",
+  custom_nav_links: [] as NavLinkItem[],
+  bottom_cta: DEFAULT_BOTTOM_CTA,
 };

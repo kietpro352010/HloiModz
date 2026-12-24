@@ -138,6 +138,7 @@ async function AdminSellersContent() {
       handle: prof ? formatAccountHandle(prof) : fallbackHandle || "seller",
       fullName: prof?.full_name ?? null,
       isBanned: Boolean(prof?.is_banned),
+      isActiveSellerRole: Boolean(prof && isSellerProfile(prof)),
       walletBalance:
         isOwnerAdmin && prof ? Number(prof.balance ?? 0) : 0,
       totalProducts: 0,
@@ -242,6 +243,8 @@ async function AdminSellersContent() {
     product_id: string;
     quantity: number;
     total_amount: number;
+    cash_paid?: number | null;
+    bonus_paid?: number | null;
     fulfillment_mode: "auto" | "manual";
     status: string;
     created_at: string;
@@ -259,7 +262,7 @@ async function AdminSellersContent() {
         db
           .from("orders")
           .select(
-            "id, order_code, user_id, product_id, quantity, total_amount, fulfillment_mode, status, created_at, approved_at, product_snapshot"
+            "id, order_code, user_id, product_id, quantity, total_amount, cash_paid, bonus_paid, fulfillment_mode, status, created_at, approved_at, product_snapshot"
           )
           .in("product_id", chunk)
           .order("created_at", { ascending: false })
@@ -337,6 +340,8 @@ async function AdminSellersContent() {
           productName: owner.productName || snapName || ord.product_id,
           quantity: ord.quantity,
           totalAmount: ord.total_amount,
+          cashPaid: ord.cash_paid ?? ord.total_amount,
+          bonusPaid: ord.bonus_paid ?? 0,
           buyerHandle: buyerHandleMap.get(ord.user_id) ?? "member",
           sellerId: owner.sellerId,
           sellerHandle: entry.handle,

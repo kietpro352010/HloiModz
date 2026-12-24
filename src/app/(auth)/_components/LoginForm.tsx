@@ -207,7 +207,7 @@ export function LoginForm() {
             </label>
             <Link
               href="/forgot-password"
-              className="text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:underline sm:text-xs"
+              className="inline-flex min-h-8 items-center py-1 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:underline sm:text-xs"
             >
               Quên mật khẩu?
             </Link>

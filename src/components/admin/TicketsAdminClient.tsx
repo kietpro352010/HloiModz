@@ -50,7 +50,7 @@ import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
 import {
   TICKET_STATUS_LABELS,
   TICKET_STATUS_VALUES,
-} from "@/lib/validation/ticket";
+} from "@/lib/constants/ticket";
 
 const MAX_RAW_CLIPBOARD_IMAGE_BYTES = 15 * 1024 * 1024;
 

@@ -154,7 +154,7 @@ import {
 import {
   measureStructuredDeliveryBudget,
   validateProductImageFile,
-} from "@/lib/validation/admin";
+} from "@/lib/constants/admin-upload";
 
 export type ProductsAdminTab = "products" | "categories" | "keys" | "reviews";
 export type { AdminKeyPoolSummary };
@@ -205,6 +205,7 @@ interface ProductsAdminClientProps {
     name: string;
     product_mode?: ProductMode;
     is_fixed_auto?: boolean;
+    seller_id?: string | null;
   }[];
   keyPools?: AdminKeyPoolSummary[];
   productPoolMap?: Record<string, string | null>;
@@ -269,6 +270,7 @@ interface ProductFormState {
   sort_order: string;
   rawInitialKeys: string;
   existingAvailableKeys?: number;
+  ownerSellerId?: string | null;
   sellerApprovalStatus?: SellerProductApprovalStatus;
   sellerRejectionReason?: string | null;
 }
@@ -852,6 +854,13 @@ export function ProductsAdminClient({
     setProductModalOpen(false);
   }, [cleanupDraftVaultAssets, draftVaultUrls]);
 
+  const closeQuickKeyModalWithCleanup = useCallback(() => {
+    cleanupDraftVaultAssets(draftVaultUrls);
+    setDraftVaultUrls([]);
+    setQuickKeyTarget(null);
+    setFeedback((prev) => (prev?.type === "error" ? null : prev));
+  }, [cleanupDraftVaultAssets, draftVaultUrls]);
+
   const openCreateProduct = () => {
     setFeedback(null);
     setProductModalTab("edit");
@@ -1001,6 +1010,7 @@ export function ProductsAdminClient({
       sort_order: String(product.sort_order),
       rawInitialKeys: "",
       existingAvailableKeys: product.available_keys,
+      ownerSellerId: getProductSellerInfo(product.product_specs).sellerId,
       sellerApprovalStatus: approval.status,
       sellerRejectionReason: approval.rejectionReason,
     });
@@ -1466,6 +1476,7 @@ export function ProductsAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
+        setDraftVaultUrls([]);
         setQuickRawKeys("");
         setQuickKeyTarget(null);
         router.refresh();
@@ -2846,8 +2857,8 @@ export function ProductsAdminClient({
                                 </button>
                               </form>
                             ) : (
-                              <div className="flex items-center gap-1">
-                                <p className="font-mono font-semibold text-[#1447E6] tabular-nums">
+                              <div className="flex items-center gap-1 whitespace-nowrap">
+                                <p className="font-mono font-semibold text-[#1447E6] tabular-nums whitespace-nowrap">
                                   {p.price.toLocaleString("vi-VN")} ₫
                                 </p>
                                 {permissions.canProducts &&
@@ -3112,8 +3123,11 @@ export function ProductsAdminClient({
                       pool.linkedProducts.length === 0 &&
                       pool.soldCount === 0 &&
                       pool.revokedCount === 0;
+                    const poolOwnerId = pool.owner_id ?? null;
                     const linkableProducts = autoProductOptions.filter(
-                      (opt) => productPoolMap[opt.id] !== pool.id
+                      (opt) =>
+                        productPoolMap[opt.id] !== pool.id &&
+                        (opt.seller_id ?? null) === poolOwnerId
                     );
                     const isSelectedPool = selectedPoolId === pool.id;
 
@@ -3165,9 +3179,16 @@ export function ProductsAdminClient({
                           ) : (
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="truncate font-semibold text-slate-900">
-                                  {pool.name}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="truncate font-semibold text-slate-900">
+                                    {pool.name}
+                                  </p>
+                                  {isOwnerAdmin && !filterSellerId && pool.owner_id && (
+                                    <span className="shrink-0 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1447E6]">
+                                      Kho Seller
+                                    </span>
+                                  )}
+                                </div>
                                 {pool.description && (
                                   <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-500">
                                     {pool.description}
@@ -5113,12 +5134,19 @@ export function ProductsAdminClient({
                               <option value="">
                                 Kho riêng của sản phẩm này (mặc định)
                               </option>
-                              {keyPools.map((pool) => (
-                                <option key={pool.id} value={pool.id}>
-                                  Kho tạo sẵn: {pool.name} (còn {pool.availableCount} key
-                                  {pool.is_active ? "" : " · Tạm tắt"})
-                                </option>
-                              ))}
+                              {keyPools
+                                .filter((pool) =>
+                                  isSeller
+                                    ? true
+                                    : (pool.owner_id ?? null) ===
+                                      (productForm.ownerSellerId ?? null)
+                                )
+                                .map((pool) => (
+                                  <option key={pool.id} value={pool.id}>
+                                    Kho tạo sẵn: {pool.name} (còn {pool.availableCount} key
+                                    {pool.is_active ? "" : " · Tạm tắt"})
+                                  </option>
+                                ))}
                             </select>
                             <p className="text-[11px] text-slate-500">
                               {keyPools.length > 0
@@ -6304,10 +6332,7 @@ export function ProductsAdminClient({
       {/* Quick Key Import Modal */}
       <AdminDialog
         open={Boolean(quickKeyTarget)}
-        onClose={() => {
-          setQuickKeyTarget(null);
-          setFeedback((prev) => (prev?.type === "error" ? null : prev));
-        }}
+        onClose={closeQuickKeyModalWithCleanup}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-lg"
         title={quickKeyTarget ? `Nạp kho · ${quickKeyTarget.name}` : "Nạp kho"}
@@ -6384,10 +6409,7 @@ export function ProductsAdminClient({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setQuickKeyTarget(null);
-                    setFeedback((prev) => (prev?.type === "error" ? null : prev));
-                  }}
+                  onClick={closeQuickKeyModalWithCleanup}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
                 >
                   Đóng
@@ -6692,7 +6714,13 @@ export function ProductsAdminClient({
           onToggleGroups={handleToggleBloxFruitsGroups}
           onInspectGroup={(groupQuery) => {
             setSearchInput(groupQuery);
-            pushFilters({ tab: "products", q: groupQuery, mode: "" });
+            pushFilters({
+              tab: "products",
+              q: groupQuery,
+              mode: "",
+              category: "",
+              grid: "",
+            });
           }}
         />
       )}

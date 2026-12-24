@@ -160,7 +160,10 @@ async function SellerProductsContent({
 
   const ownedProductMap = new Map(ownedPublicProducts.map((p) => [p.id, p]));
   const ownedProductIds = ownedPublicProducts.map((p) => p.id);
-  const catalogSummary = computeProductCatalogSummary(ownedPublicProducts);
+  const catalogSummary = computeProductCatalogSummary(
+    ownedPublicProducts,
+    keyPoolsCtx.productPoolMap
+  );
 
   const categoryProductCounts: Record<string, number> = {};
   for (const prod of ownedPublicProducts) {
@@ -177,6 +180,7 @@ async function SellerProductsContent({
       name: p.name,
       product_mode: p.product_mode,
       is_fixed_auto: isFixedAutoProduct(p),
+      seller_id: getProductSellerInfo(p.product_specs).sellerId,
     }));
 
   let pagedProducts: ProductPublic[] = [];

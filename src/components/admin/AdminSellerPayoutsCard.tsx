@@ -19,6 +19,8 @@ export interface AdminSellerPayoutRow {
   productName: string;
   quantity: number;
   totalAmount: number;
+  cashPaid?: number;
+  bonusPaid?: number;
   buyerHandle: string;
   sellerId: string;
   sellerHandle: string;
@@ -123,7 +125,12 @@ export function AdminSellerPayoutsCard({
   const openConfirmModal = (row: AdminSellerPayoutRow) => {
     setFeedback(null);
     setSelectedRow(row);
-    setPayoutAmountInput(String(row.totalAmount));
+    const hasBonusPaid = (row.bonusPaid ?? 0) > 0;
+    const defaultPayout =
+      hasBonusPaid && typeof row.cashPaid === "number"
+        ? Math.max(0, row.cashPaid)
+        : row.totalAmount;
+    setPayoutAmountInput(String(defaultPayout));
     setIsBonus(false);
     setNote(`Xác nhận cộng tiền đơn Seller ${row.orderCode}`);
   };
@@ -153,6 +160,11 @@ export function AdminSellerPayoutsCard({
     (sum, r) => sum + r.totalAmount,
     0
   );
+  const batchBonusTotal = batchEligibleRows.reduce(
+    (sum, r) => sum + Math.max(0, r.bonusPaid ?? 0),
+    0
+  );
+  const batchCashTotal = Math.max(0, batchGrossTotal - batchBonusTotal);
   const batchNetTotal = batchEligibleRows.reduce(
     (sum, r) => sum + Math.round((r.totalAmount * batchPercent) / 100),
     0
@@ -325,9 +337,16 @@ export function AdminSellerPayoutsCard({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500">
                   <span>Khách: @{row.buyerHandle}</span>
-                  <span className="font-mono font-semibold text-[#1447E6] tabular-nums">
-                    {row.totalAmount.toLocaleString("vi-VN")} ₫
-                  </span>
+                  <div className="text-right font-mono tabular-nums">
+                    <div className="font-semibold text-[#1447E6] whitespace-nowrap">
+                      {row.totalAmount.toLocaleString("vi-VN")} ₫
+                    </div>
+                    {(row.bonusPaid ?? 0) > 0 && (
+                      <div className="text-[10px] font-semibold text-amber-800 whitespace-nowrap">
+                        Gồm {(row.bonusPaid ?? 0).toLocaleString("vi-VN")} ₫ thưởng
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-zinc-500">
@@ -393,8 +412,13 @@ export function AdminSellerPayoutsCard({
                           : "Giao thủ công"}
                       </p>
                     </td>
-                    <td className="py-2.5 pr-4 font-mono font-semibold text-[#1447E6] tabular-nums">
-                      {row.totalAmount.toLocaleString("vi-VN")} ₫
+                    <td className="py-2.5 pr-4 font-mono font-semibold text-[#1447E6] tabular-nums whitespace-nowrap">
+                      <div>{row.totalAmount.toLocaleString("vi-VN")} ₫</div>
+                      {(row.bonusPaid ?? 0) > 0 && (
+                        <div className="mt-0.5 text-[10px] font-semibold text-amber-800">
+                          Thưởng: {(row.bonusPaid ?? 0).toLocaleString("vi-VN")} ₫
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 pr-4 text-[11px] text-slate-500">
                       {formatShortVnTime(row.completedAt)}
@@ -484,6 +508,23 @@ export function AdminSellerPayoutsCard({
                   {selectedRow.totalAmount.toLocaleString("vi-VN")} ₫
                 </strong>
               </p>
+              {(selectedRow.bonusPaid ?? 0) > 0 && (
+                <p className="mt-1.5 rounded-lg border border-amber-300 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                  Lưu ý đối soát: Khách dùng{" "}
+                  <strong className="font-mono">
+                    {(selectedRow.bonusPaid ?? 0).toLocaleString("vi-VN")} ₫
+                  </strong>{" "}
+                  ví Khuyến mãi và{" "}
+                  <strong className="font-mono">
+                    {(
+                      selectedRow.cashPaid ??
+                      Math.max(0, selectedRow.totalAmount - (selectedRow.bonusPaid ?? 0))
+                    ).toLocaleString("vi-VN")}{" "}
+                    ₫
+                  </strong>{" "}
+                  tiền nạp thật. Mặc định gợi ý cộng phần tiền nạp thật để tránh chi nhầm tiền thưởng.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -492,6 +533,25 @@ export function AdminSellerPayoutsCard({
                   Số tiền cộng vào ví Seller (VND)
                 </label>
                 <div className="flex flex-wrap items-center gap-1">
+                  {(selectedRow.bonusPaid ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPayoutAmountInput(
+                          String(
+                            Math.max(
+                              0,
+                              selectedRow.cashPaid ??
+                                selectedRow.totalAmount - (selectedRow.bonusPaid ?? 0)
+                            )
+                          )
+                        )
+                      }
+                      className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Tiền thật
+                    </button>
+                  )}
                   {PAYOUT_SHARE_PRESETS.map((pct) => {
                     const computed = Math.round((selectedRow.totalAmount * pct) / 100);
                     return (
@@ -641,25 +701,40 @@ export function AdminSellerPayoutsCard({
           </div>
 
           {activeBatchGroup && (
-            <div className="grid grid-cols-3 gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-[11px]">
-              <div>
-                <p className="text-slate-600">Tổng {batchEligibleRows.length} đơn</p>
-                <p className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
-                  {batchGrossTotal.toLocaleString("vi-VN")} ₫
-                </p>
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-[11px]">
+                <div>
+                  <p className="text-slate-600">Tổng {batchEligibleRows.length} đơn</p>
+                  <p className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                    {batchGrossTotal.toLocaleString("vi-VN")} ₫
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-600">Phí sàn ({100 - batchPercent}%)</p>
+                  <p className="mt-0.5 font-mono font-bold text-slate-700 tabular-nums">
+                    {batchPlatformFee.toLocaleString("vi-VN")} ₫
+                  </p>
+                </div>
+                <div>
+                  <p className="text-emerald-800 dark:text-emerald-300">Thực cộng ví</p>
+                  <p className="mt-0.5 font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                    +{batchNetTotal.toLocaleString("vi-VN")} ₫
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-slate-600">Phí sàn ({100 - batchPercent}%)</p>
-                <p className="mt-0.5 font-mono font-bold text-slate-700 tabular-nums">
-                  {batchPlatformFee.toLocaleString("vi-VN")} ₫
-                </p>
-              </div>
-              <div>
-                <p className="text-emerald-800 dark:text-emerald-300">Thực cộng ví</p>
-                <p className="mt-0.5 font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                  +{batchNetTotal.toLocaleString("vi-VN")} ₫
-                </p>
-              </div>
+              {batchBonusTotal > 0 && (
+                <div className="rounded-xl border border-amber-300 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-900">
+                  Cảnh báo đối soát: Trong đợt này có{" "}
+                  <strong className="font-mono">
+                    {batchBonusTotal.toLocaleString("vi-VN")} ₫
+                  </strong>{" "}
+                  khách trả bằng ví Khuyến mãi (tiền nạp thật:{" "}
+                  <strong className="font-mono">
+                    {batchCashTotal.toLocaleString("vi-VN")} ₫
+                  </strong>
+                  ). Hãy cân nhắc duyệt lẻ từng đơn có tiền thưởng nếu muốn trừ riêng phần khuyến mãi.
+                </div>
+              )}
             </div>
           )}
 

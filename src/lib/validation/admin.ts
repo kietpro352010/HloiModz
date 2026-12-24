@@ -1,10 +1,14 @@
 import {
   ALLOWED_HERO_VIDEO_OR_LOTTIE_MIME_TYPES,
   ALLOWED_IMAGE_MIME_TYPES,
+  ALLOWED_MUSIC_AUDIO_MIME_TYPES,
   MAX_HERO_MEDIA_BYTES,
+  MAX_LOTTIE_JSON_BYTES,
   MAX_MUSIC_AUDIO_BYTES,
   MAX_PRODUCT_IMAGE_BYTES,
   measureStructuredDeliveryBudget,
+  validateHeroMediaFile,
+  validateMusicAudioFile,
   validateProductImageFile,
   type UploadValidationFile,
   type UploadValidationResult,
@@ -40,26 +44,20 @@ import {
 export {
   ALLOWED_HERO_VIDEO_OR_LOTTIE_MIME_TYPES,
   ALLOWED_IMAGE_MIME_TYPES,
+  ALLOWED_MUSIC_AUDIO_MIME_TYPES,
   MAX_HERO_MEDIA_BYTES,
+  MAX_LOTTIE_JSON_BYTES,
   MAX_MUSIC_AUDIO_BYTES,
   MAX_PRODUCT_IMAGE_BYTES,
   measureStructuredDeliveryBudget,
+  validateHeroMediaFile,
+  validateMusicAudioFile,
   validateProductImageFile,
   type UploadValidationFile,
   type UploadValidationResult,
 };
 
 export const KEBAB_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-export const ALLOWED_MUSIC_AUDIO_MIME_TYPES = [
-  "audio/mpeg",
-  "audio/mp3",
-  "audio/wav",
-  "audio/ogg",
-  "audio/aac",
-  "audio/mp4",
-  "audio/webm",
-] as const;
 
 export const STAFF_PERMISSION_LABELS: Record<StaffPermissionKey, string> = {
   manage_products: "Quản lý sản phẩm & Mã giảm giá",
@@ -899,85 +897,6 @@ export const generalSettingsSchema = z
     message: "Hạn mức nạp tối đa phải lớn hơn hoặc bằng hạn mức tối thiểu.",
     path: ["deposit_max_vnd"],
   });
-
-export function validateHeroMediaFile(
-  file: UploadValidationFile
-): UploadValidationResult {
-  let mime = file.type.trim().toLowerCase();
-  if (!mime && file.name.trim().toLowerCase().endsWith(".json")) {
-    mime = "application/json";
-  }
-
-  if ((ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(mime)) {
-    if (file.size <= 0 || file.size > MAX_PRODUCT_IMAGE_BYTES) {
-      return {
-        ok: false,
-        error: "Dung lượng ảnh Hero slot tối đa 5 MB.",
-      };
-    }
-    return { ok: true, contentType: mime, detectedKind: "image" };
-  }
-
-  if (
-    (ALLOWED_HERO_VIDEO_OR_LOTTIE_MIME_TYPES as readonly string[]).includes(
-      mime
-    )
-  ) {
-    if (file.size <= 0 || file.size > MAX_HERO_MEDIA_BYTES) {
-      return {
-        ok: false,
-        error: "Dung lượng video MP4/WebM hoặc Lottie JSON tối đa 15 MB.",
-      };
-    }
-    return {
-      ok: true,
-      contentType: mime,
-      detectedKind: mime === "application/json" ? "lottie" : "video",
-    };
-  }
-
-  if ((ALLOWED_MUSIC_AUDIO_MIME_TYPES as readonly string[]).includes(mime)) {
-    if (file.size <= 0 || file.size > MAX_HERO_MEDIA_BYTES) {
-      return {
-        ok: false,
-        error: "Dung lượng tệp nhạc Showcase tối đa 15 MB (giới hạn kho public-media).",
-      };
-    }
-    return {
-      ok: true,
-      contentType: mime,
-      detectedKind: "audio",
-    };
-  }
-
-  return {
-    ok: false,
-    error:
-      "Định dạng không hỗ trợ. Chấp nhận ảnh (JPEG/PNG/WebP/GIF <= 5MB), video (MP4/WebM <= 15MB), nhạc (MP3/WAV/OGG/AAC <= 15MB) hoặc Lottie JSON (<= 15MB).",
-  };
-}
-
-export function validateMusicAudioFile(
-  file: UploadValidationFile
-): UploadValidationResult {
-  const mime = file.type.trim().toLowerCase();
-  if (
-    !(ALLOWED_MUSIC_AUDIO_MIME_TYPES as readonly string[]).includes(mime)
-  ) {
-    return {
-      ok: false,
-      error:
-        "Chỉ chấp nhận tệp âm thanh MP3, WAV, OGG, AAC, MP4 hoặc WebM.",
-    };
-  }
-  if (file.size <= 0 || file.size > MAX_MUSIC_AUDIO_BYTES) {
-    return {
-      ok: false,
-      error: "Dung lượng tệp nhạc tối đa 15 MB.",
-    };
-  }
-  return { ok: true, contentType: mime, detectedKind: "audio" };
-}
 
 const BLOCKED_STORAGE_EXTENSIONS = new Set([
   "html",

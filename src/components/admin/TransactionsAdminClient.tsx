@@ -1174,7 +1174,7 @@ export function TransactionsAdminClient({
                               </td>
                               <td className="py-3 pr-4 align-top">
                                 <span
-                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                                     isScratchCard
                                       ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
                                       : isManual
@@ -1214,11 +1214,11 @@ export function TransactionsAdminClient({
                                   dep.userEmail
                                 )}
                               </td>
-                              <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums">
+                              <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums whitespace-nowrap">
                                 <div>{dep.amount.toLocaleString("vi-VN")} ₫</div>
                                 {dep.requested_amount !== null &&
                                   dep.requested_amount !== dep.amount && (
-                                    <div className="mt-0.5 text-[10px] font-normal text-amber-800">
+                                    <div className="mt-0.5 text-[10px] font-normal text-amber-800 whitespace-normal">
                                       {isScratchCard
                                         ? `Mệnh giá thẻ: ${dep.requested_amount.toLocaleString("vi-VN")} ₫ (nhận 75%)`
                                         : `Lệnh gốc: ${dep.requested_amount.toLocaleString("vi-VN")} ₫`}
@@ -1227,7 +1227,7 @@ export function TransactionsAdminClient({
                               </td>
                               <td className="py-3 pr-4 align-top">
                                 <span
-                                  className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
+                                  className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] ${
                                     dep.status === "paid"
                                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                       : dep.status === "pending"

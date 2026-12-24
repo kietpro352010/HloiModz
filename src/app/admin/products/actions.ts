@@ -944,22 +944,23 @@ export async function deleteProductAction(
       return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
     }
 
-    let oldRes = isSeller
-      ? await db
-          .from("products")
-          .select(PRODUCT_ADMIN_SELECT)
-          .eq("id", validId.data)
-          .maybeSingle()
-      : await db
-          .from("products")
-          .select(LEGACY_PRODUCT_ADMIN_SELECT as unknown as typeof PRODUCT_ADMIN_SELECT)
-          .eq("id", validId.data)
-          .maybeSingle();
+    let oldRes = await db
+      .from("products")
+      .select(PRODUCT_ADMIN_SELECT)
+      .eq("id", validId.data)
+      .maybeSingle();
 
-    if (isSeller && oldRes.error && isMissingProductColumnError(oldRes.error, "key_pool_id")) {
+    if (oldRes.error && isMissingProductColumnError(oldRes.error, "key_pool_id")) {
       oldRes = await db
         .from("products")
         .select(PRODUCT_ADMIN_SELECT_NO_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .eq("id", validId.data)
+        .maybeSingle();
+    }
+    if (oldRes.error) {
+      oldRes = await db
+        .from("products")
+        .select(LEGACY_PRODUCT_ADMIN_SELECT as unknown as typeof PRODUCT_ADMIN_SELECT)
         .eq("id", validId.data)
         .maybeSingle();
     }
@@ -1291,10 +1292,11 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
     if (parsed.data.resetExisting && existingTargets.length > 0) {
       for (const pkg of existingTargets) {
         const existingId = existingIdBySlug.get(pkg.slug.toLowerCase())!;
-        const payload = toPayload(pkg);
+        const { gallery_urls: _preserveGallery, ...resetPayload } = toPayload(pkg);
+        void _preserveGallery;
         const { error: updErr } = await db
           .from("products")
-          .update(payload)
+          .update(resetPayload)
           .eq("id", existingId);
         if (updErr) {
           return {

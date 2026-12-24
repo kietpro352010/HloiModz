@@ -19,6 +19,7 @@ import { computeBloxFruitsTemplateStatuses } from "@/lib/game/blox-fruits-catalo
 import { loadAdminKeyPoolsContext } from "@/lib/admin/key-pools-loader";
 import {
   getProductSellerApproval,
+  getProductSellerInfo,
   isProductOwnedBySeller,
   isSellerProfile,
 } from "@/lib/auth/roles";
@@ -188,12 +189,13 @@ async function ProductsAdminContent({
   const needsKeyPools =
     canKeys && (activeTab === "products" || activeTab === "keys");
 
+  const adminProfileDb = tryCreateAdminClient() ?? db;
   const [allCategoriesRes, productOptionsRes, sellerProfileRes, keyPoolsCtx] =
     await Promise.all([
       categoriesQuery,
       productOptionsQuery,
       filterSellerId
-        ? db
+        ? adminProfileDb
             .from("profiles")
             .select("id, username, email")
             .eq("id", filterSellerId)
@@ -217,7 +219,10 @@ async function ProductsAdminContent({
   const rawProductOptions = (productOptionsRes.data ?? []).filter(
     (p) => !effectiveSellerScopeId || isProductOwnedBySeller(p, effectiveSellerScopeId)
   );
-  const catalogSummary = computeProductCatalogSummary(rawProductOptions);
+  const catalogSummary = computeProductCatalogSummary(
+    rawProductOptions,
+    keyPoolsCtx.productPoolMap
+  );
   const bloxFruitsTemplateStatuses =
     computeBloxFruitsTemplateStatuses(rawProductOptions);
   const sellerOwnedProductIds = rawProductOptions.map((p) => p.id);
@@ -487,6 +492,7 @@ async function ProductsAdminContent({
         name,
         product_mode,
         is_fixed_auto: specsRec.auto_delivery_kind === "fixed",
+        seller_id: getProductSellerInfo(product_specs).sellerId,
       };
     }
   );

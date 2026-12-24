@@ -6,7 +6,7 @@ import type {
 import {
   TICKET_CATEGORY_LABELS,
   TICKET_STATUS_LABELS,
-} from "@/lib/validation/ticket";
+} from "@/lib/constants/ticket";
 
 const STATUS_BADGE_CLASSES: Record<TicketStatus, string> = {
   open: "border-amber-200 bg-amber-500/15 text-amber-800",

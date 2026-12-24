@@ -134,6 +134,50 @@ export async function saveDailyAnnouncementAction(
   }
 }
 
+export async function saveMusicWidgetEnabledAction(
+  enabled: boolean
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const ctx = await requirePermission("manage_theme");
+    const parsed = z.boolean().safeParse(enabled);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: "Trạng thái Widget nhạc nền không hợp lệ.",
+      };
+    }
+
+    const res = await updateSiteSettingsSection(ctx, {
+      action: "admin_update_music_widget_enabled",
+      patch: {
+        music_widget_enabled: parsed.data,
+      },
+      reason: parsed.data
+        ? "Bật Widget Trình phát nhạc nổi ở cửa hàng"
+        : "Tắt Widget Trình phát nhạc nổi ở cửa hàng",
+    });
+
+    if (!res.ok) {
+      return { ok: false, message: res.error };
+    }
+
+    return {
+      ok: true,
+      message: parsed.data
+        ? "Đã bật Widget Trình phát nhạc nổi ở cửa hàng."
+        : "Đã tắt Widget Trình phát nhạc nổi ở cửa hàng.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi lưu trạng thái Widget nhạc nền.",
+    };
+  }
+}
+
 export async function upsertMusicTrackAction(
   input: MusicTrackUpsertInput
 ): Promise<{ ok: boolean; message: string }> {

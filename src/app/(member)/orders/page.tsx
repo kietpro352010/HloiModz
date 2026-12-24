@@ -413,7 +413,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                       </p>
                       <Link
                         href={isCard ? "/deposit?tab=card" : "/deposit"}
-                        className="text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:underline"
+                        className="inline-flex min-h-8 items-center py-1 text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:underline"
                       >
                         Xem →
                       </Link>

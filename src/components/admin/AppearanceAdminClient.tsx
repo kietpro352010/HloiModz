@@ -31,6 +31,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import {
   deleteMusicTrackAction,
   saveAppearanceSettingsAction,
+  saveMusicWidgetEnabledAction,
   upsertMusicTrackAction,
 } from "@/app/admin/appearance/actions";
 import {
@@ -52,15 +53,17 @@ import {
   validateHeroMediaFile,
   validateMusicAudioFile,
   validateProductImageFile,
-} from "@/lib/validation/admin";
+} from "@/lib/constants/admin-upload";
 import {
   DEFAULT_STOREFRONT_CONTENT,
   HEX_COLOR_REGEX,
   countActiveCharacterSlots,
-  type FloatingDockButton,
-  type FloatingDockButtonIcon,
-  type SiteSettings,
-  type ThemeSettings,
+} from "@/lib/settings/defaults";
+import type {
+  FloatingDockButton,
+  FloatingDockButtonIcon,
+  SiteSettings,
+  ThemeSettings,
 } from "@/lib/validation/settings";
 
 const DOCK_BUTTON_PRESETS: ReadonlyArray<{
@@ -483,7 +486,6 @@ export function AppearanceAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
-        setSavedSnapshotJson(currentSnapshotJson);
         router.refresh();
       }
     });
@@ -2959,10 +2961,10 @@ export function AppearanceAdminClient({
                 <Type className="h-5 w-5 text-[#1447E6]" />
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Tùy biến Toàn bộ Tiêu đề, Khối Ưu điểm, Quy trình, Cửa hàng &amp; Menu
+                    Tùy biến Menu đầu trang &amp; Tiêu đề các mục
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    Thay đổi toàn bộ nội dung chữ hiển thị trên Trang chủ, Header Menu, trang Cửa hàng (/store) và Băng rôn CTA cuối trang.
+                    Thêm liên kết riêng trên Header Menu và đổi tiêu đề các mục trên Trang chủ &amp; trang Cửa hàng (/store).
                   </p>
                 </div>
               </div>
@@ -3305,7 +3307,6 @@ export function AppearanceAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
-        setSavedSnapshotJson(currentSnapshotJson);
         router.refresh();
       }
     });
@@ -3552,25 +3553,23 @@ export function AppearanceAdminClient({
                 disabled={isPending}
                 onClick={() => {
                   setFeedback(null);
+                  const nextEnabled = musicWidgetEnabled;
                   startTransition(async () => {
-                    const res = await saveAppearanceSettingsAction({
-                      theme,
-                      announcement,
-                      global_announcement: globalAnnouncement,
-                      hero,
-                      character_slots: slots,
-                      homepage_sections: sections,
-                      storefront_content: storefrontContent,
-                      support,
-                      faq_items: faqItems,
-                      music_widget_enabled: musicWidgetEnabled,
-                    });
+                    const res = await saveMusicWidgetEnabledAction(nextEnabled);
                     setFeedback({
                       type: res.ok ? "success" : "error",
                       text: res.message,
                     });
                     if (res.ok) {
-                      setSavedSnapshotJson(currentSnapshotJson);
+                      setSavedSnapshotJson((prev) => {
+                        try {
+                          const parsed = JSON.parse(prev) as Record<string, unknown>;
+                          parsed.musicWidgetEnabled = nextEnabled;
+                          return JSON.stringify(parsed);
+                        } catch {
+                          return prev;
+                        }
+                      });
                       router.refresh();
                     }
                   });

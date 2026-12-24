@@ -1167,7 +1167,7 @@ async function AdminDashboardContent({
               payoutDb
                 .from("orders")
                 .select(
-                  "id, order_code, user_id, product_id, quantity, total_amount, fulfillment_mode, approved_at, created_at, product_snapshot"
+                  "id, order_code, user_id, product_id, quantity, total_amount, cash_paid, bonus_paid, fulfillment_mode, approved_at, created_at, product_snapshot"
                 )
                 .eq("status", "completed")
                 .in("product_id", chunk)
@@ -1242,6 +1242,8 @@ async function AdminDashboardContent({
               productName: prod?.name ?? snapName ?? ord.product_id,
               quantity: ord.quantity,
               totalAmount: ord.total_amount,
+              cashPaid: ord.cash_paid ?? ord.total_amount,
+              bonusPaid: ord.bonus_paid ?? 0,
               buyerHandle: buyerMap.get(ord.user_id) ?? "member",
               sellerId,
               sellerHandle:

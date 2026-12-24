@@ -1443,7 +1443,7 @@ export function DepositClient({
                         onClick={() => {
                           setActiveDepositId(pendingManualDeposit.id);
                         }}
-                        className="font-medium text-amber-800 underline hover:text-slate-900"
+                        className="inline-flex min-h-8 items-center py-1 font-medium text-amber-800 underline hover:text-slate-900"
                       >
                         Mở mã VietQR
                       </button>
