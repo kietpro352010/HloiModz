@@ -143,9 +143,9 @@ const HOME_STYLE_PRESETS = [
     label: "Blox Fruits · Robux 120h",
     hint: "Mặc định KetStore",
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
-    title: "Cày Thuê Blox Fruits, Robux 120h & Gamepass",
+    title: "Cày Thuê Blox Fruits, Acc Random & Robux 120h",
     subtitle:
-      "Cày thuê từ 5K (Combo 160K, Level, CDK, V4, Draco), Robux 120h rate 25K/100R$ giảm nhẹ gói lớn, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
+      "Gọn 6 nhóm: Cày thuê từ 5K (Combo 160K), Acc Random Mini 9K / Pro 29K / Ultra 49K (tự động 24/7), Robux 120h rate 25K/100R$, Gamepass & Trái Vĩnh Viễn.",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Nạp ví",

@@ -38,9 +38,9 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
     src: "",
     alt: "Bước 1: Chọn gói Cày Thuê Blox Fruits hoặc Acc Game",
     stepBadge: "01 · Chọn dịch vụ",
-    title: "Chọn gói Cày Thuê, Robux 120h & Trái Vĩnh Viễn",
+    title: "Chọn gói Cày Thuê, Acc Random & Robux 120h",
     description:
-      "Gọn 9 nhóm · 110 gói từ 5K: Cày Thuê (Combo 160K), Robux 120h (25K/100R$ giảm nhẹ gói lớn), Gamepass & Trái Vĩnh Viễn.",
+      "Gọn 6 nhóm · 113 gói: 3 nhóm Cày Thuê từ 5K, Acc Random (9K/29K/49K), Robux 120h (25K/100R$) & Gamepass/Trái Vĩnh Viễn.",
   },
   {
     src: "",
@@ -133,7 +133,7 @@ function CleanOceanSlideGraphic({
           </span>
           <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>9 nhóm · Từ 5K</span>
+            <span>6 nhóm · Từ 5K</span>
           </span>
         </div>
 

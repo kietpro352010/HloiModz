@@ -1267,64 +1267,72 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
     const activate = parsed.data.activateImmediately;
     const toPayload = (
       pkg: (typeof targetPackages)[number]
-    ): Database["public"]["Tables"]["products"]["Insert"] => ({
-      category_id: catRow.id,
-      name: pkg.name,
-      slug: pkg.slug,
-      short_description: pkg.shortDescription,
-      description: pkg.description,
-      price: pkg.price,
-      original_price: pkg.originalPrice ?? null,
-      cost_price: 0,
-      product_mode: "service",
-      operational_status: "working",
-      badge_text: pkg.badgeText ?? null,
-      is_featured: Boolean(pkg.isFeatured),
-      is_visible: activate,
-      is_on_sale: activate,
-      is_demo: false,
-      sort_order: pkg.sortOrder,
-      variant_group: pkg.variantGroup,
-      variant_label: pkg.variantLabel,
-      variant_sort_order: pkg.variantSortOrder,
-      hide_from_store_grid: !pkg.isPrimaryCard,
-      service_fields: pkg.serviceFields.map((f) => ({
-        id: f.id,
-        label: f.label,
-        placeholder: f.placeholder ?? "",
-        required: f.required !== false,
-      })) as unknown as Json,
-      sla_hours: pkg.slaHours,
-      sla_label: pkg.slaLabel,
-      pre_purchase_note: pkg.prePurchaseNote,
-      warranty_label: "",
-      version_label: "",
-      download_visibility: "buyers_only",
-      allow_preorder: false,
-      low_stock_threshold: 0,
-      volume_tiers: (pkg.volumeTiers ?? []).map((t) => ({
-        min_qty: t.min_qty,
-        unit_price: t.unit_price,
-      })) as unknown as Json,
-      gallery_urls: [] as unknown as Json,
-      product_specs: {
-        auto_delivery_kind: "key_pool",
-        game_service_type: pkg.gameServiceType ?? "boosting",
-        service_prerequisite: pkg.servicePrerequisite,
-        template_version: BLOX_FRUITS_CATALOG_VERSION,
-        ...(pkg.isPrimaryCard && pkg.variantGroup && pkg.groupPackageCount > 1
-          ? {
-              group_title: pkg.groupTitle,
-              group_min_price: pkg.groupMinPrice,
-              group_package_count: pkg.groupPackageCount,
-            }
-          : {}),
-        custom_specs: pkg.customSpecs.map((s) => ({
-          label: s.label,
-          value: s.value,
-        })),
-      } as unknown as Json,
-    });
+    ): Database["public"]["Tables"]["products"]["Insert"] => {
+      const effectiveMode = pkg.productMode ?? "service";
+      const isPaidAuto = effectiveMode === "paid_auto";
+      return {
+        category_id: catRow.id,
+        name: pkg.name,
+        slug: pkg.slug,
+        short_description: pkg.shortDescription,
+        description: pkg.description,
+        price: pkg.price,
+        original_price: pkg.originalPrice ?? null,
+        cost_price: 0,
+        product_mode: effectiveMode,
+        operational_status: "working",
+        badge_text: pkg.badgeText ?? null,
+        is_featured: Boolean(pkg.isFeatured),
+        is_visible: activate,
+        is_on_sale: activate,
+        is_demo: false,
+        sort_order: pkg.sortOrder,
+        variant_group: pkg.variantGroup,
+        variant_label: pkg.variantLabel,
+        variant_sort_order: pkg.variantSortOrder,
+        hide_from_store_grid: !pkg.isPrimaryCard,
+        service_fields: (isPaidAuto
+          ? []
+          : pkg.serviceFields.map((f) => ({
+              id: f.id,
+              label: f.label,
+              placeholder: f.placeholder ?? "",
+              required: f.required !== false,
+            }))) as unknown as Json,
+        sla_hours: isPaidAuto ? null : pkg.slaHours,
+        sla_label: isPaidAuto ? "" : pkg.slaLabel,
+        pre_purchase_note: pkg.prePurchaseNote,
+        warranty_label: "",
+        version_label: "",
+        download_visibility: "buyers_only",
+        allow_preorder: false,
+        low_stock_threshold: isPaidAuto ? 5 : 0,
+        volume_tiers: (pkg.volumeTiers ?? []).map((t) => ({
+          min_qty: t.min_qty,
+          unit_price: t.unit_price,
+        })) as unknown as Json,
+        gallery_urls: [] as unknown as Json,
+        product_specs: {
+          auto_delivery_kind: "key_pool",
+          game_service_type: pkg.gameServiceType ?? "boosting",
+          ...(pkg.servicePrerequisite
+            ? { service_prerequisite: pkg.servicePrerequisite }
+            : {}),
+          template_version: BLOX_FRUITS_CATALOG_VERSION,
+          ...(pkg.isPrimaryCard && pkg.variantGroup && pkg.groupPackageCount > 1
+            ? {
+                group_title: pkg.groupTitle,
+                group_min_price: pkg.groupMinPrice,
+                group_package_count: pkg.groupPackageCount,
+              }
+            : {}),
+          custom_specs: pkg.customSpecs.map((s) => ({
+            label: s.label,
+            value: s.value,
+          })),
+        } as unknown as Json,
+      };
+    };
 
     const missingPayloads = targetPackages
       .filter((pkg) => !existingIdBySlug.has(pkg.slug.toLowerCase()))

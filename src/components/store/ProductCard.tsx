@@ -189,7 +189,10 @@ export function ProductCard({
     hasVariantGroup &&
     typeof parsedSpecs.group_min_price === "number" &&
     parsedSpecs.group_min_price >= 0 &&
-    parsedSpecs.group_min_price < displayPrice
+    (parsedSpecs.group_min_price < displayPrice ||
+      (parsedSpecs.group_min_price <= displayPrice &&
+        typeof parsedSpecs.group_package_count === "number" &&
+        parsedSpecs.group_package_count > 1))
       ? parsedSpecs.group_min_price
       : null;
   const variantBadgeText =

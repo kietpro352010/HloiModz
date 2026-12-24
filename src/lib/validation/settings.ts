@@ -684,9 +684,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
-    title: "Cày Thuê Blox Fruits, Robux 120h & Gamepass",
+    title: "Cày Thuê Blox Fruits, Acc Random & Robux 120h",
     subtitle:
-      "Cày thuê từ 5K (Combo 160K, Level, CDK, V4, Draco), Robux 120h rate 25K/100R$ giảm nhẹ gói lớn, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
+      "Gọn 6 nhóm: Cày thuê từ 5K (Combo 160K), Acc Random Mini 9K / Pro 29K / Ultra 49K (tự động 24/7), Robux 120h rate 25K/100R$, Gamepass & Trái Vĩnh Viễn.",
     primary_cta_label: "Xem cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp ví",
@@ -813,6 +813,7 @@ const LEGACY_SEED_VALUES = {
     "Chuyên Cày Thuê Blox Fruits từ 2K (Level, Mastery, CDK, Tộc V4, Draco, Combo 70K) · Nạp ví VietQR tự động 24/7",
     "Cày Thuê Blox Fruits từ 2K (Level, Mastery, CDK, Tộc V4, Draco, Combo 70K) · Nạp ví VietQR tự động 24/7",
     "Cày Thuê Blox Fruits từ 3K (Combo 105K) · Robux 120h (20K/100R$ giảm mua nhiều) · Gamepass & Trái Vĩnh Viễn",
+    "Cày Thuê Blox Fruits từ 5K (Combo 160K) · Robux 120h (25K/100R$ giảm nhẹ mua nhiều) · Gamepass & Trái Vĩnh Viễn",
   ]),
   trust1Title: new Set(["Giao Key Trong 1 Giây", "Giao Key Tự Động 24/7", "Kiểm Duyệt & Bàn Giao Kỹ", "Giao Tự Động 24/7"]),
   trust1Desc: new Set([
@@ -874,6 +875,7 @@ const LEGACY_SEED_VALUES = {
     "Shop Acc Game, Vật Phẩm & Cày Thuê Uy Tín",
     "Cày Thuê Blox Fruits Uy Tín, Giá Tốt & An Toàn",
     "Cày Thuê Blox Fruits & Dịch Vụ Game",
+    "Cày Thuê Blox Fruits, Robux 120h & Gamepass",
   ]),
   heroSubtitle: new Set([
     "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
@@ -886,6 +888,7 @@ const LEGACY_SEED_VALUES = {
     "Đủ gói từ 2K: Cày Level 1→Max, Mastery, CDK, Tộc V4, Draco & Combo 70K — nạp ví VietQR / thẻ cào và theo dõi tiến độ trực tiếp.",
     "Đủ gói từ 2K: Level, Mastery, CDK, Tộc V4, Draco và Combo 70K. Nạp ví VietQR hoặc thẻ cào, theo dõi tiến độ và ảnh bàn giao trực tiếp tại Đơn hàng.",
     "Cày thuê từ 3K (Combo 105K, Level, CDK, V4, Draco), Robux 120h rate 20K/100R$ giảm khi mua nhiều, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
+    "Cày thuê từ 5K (Combo 160K, Level, CDK, V4, Draco), Robux 120h rate 25K/100R$ giảm nhẹ gói lớn, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
   ]),
   heroPrimaryCta: new Set(["Khám phá cửa hàng"]),
   heroSecondaryCta: new Set(["Nạp ví ngay", "Nạp số dư ví"]),

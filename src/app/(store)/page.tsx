@@ -760,8 +760,8 @@ export default async function HomePage() {
                     <span>Từ 5K</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
-                    <span className="sm:hidden">Cày &amp; Robux</span>
-                    <span className="hidden sm:inline">9 nhóm · 110 gói BF</span>
+                    <span className="sm:hidden">Cày &amp; Random</span>
+                    <span className="hidden sm:inline">6 nhóm · 113 gói BF</span>
                   </p>
                 </div>
 
@@ -940,10 +940,10 @@ export default async function HomePage() {
                       Bán Acc
                     </h3>
                     <p className="mt-0.5 text-[10px] leading-tight text-slate-600 sm:hidden">
-                      Trả TK|MK 24/7
+                      Random 9K–49K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Acc tự chọn theo mã #MS ảnh thật &amp; Acc Random trả TK | MK tức thì trong 1 giây.
+                      Acc tự chọn theo mã #MS &amp; Acc Random Mini (9K), Pro (29K), Ultra (49K) trả TK | MK tự động 24/7.
                     </p>
                   </div>
                 </div>
@@ -1003,15 +1003,14 @@ export default async function HomePage() {
             </span>
             {[
               { label: "Combo 160K", q: "Combo", hot: true },
+              { label: "Acc Random 9K–49K", q: "Acc Random", hot: true },
               { label: "Robux 120h", q: "Robux", hot: true },
               { label: "Gamepass", q: "Gamepass", hot: false },
               { label: "Trái Vĩnh Viễn", q: "Trái Vĩnh Viễn", hot: false },
               { label: "Cày Level", q: "Level", hot: false },
               { label: "Mastery", q: "Mastery", hot: false },
-              { label: "Beli & Frag", q: "Beli", hot: false },
               { label: "CDK / Đảo Cáo", q: "CDK", hot: false },
-              { label: "Tộc V4 – Gear", q: "V4", hot: false },
-              { label: "Tộc Draco", q: "Draco", hot: false },
+              { label: "Tộc V4 & Draco", q: "V4", hot: false },
             ].map((pill) => (
               <Link
                 key={pill.label}

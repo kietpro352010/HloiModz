@@ -6,7 +6,7 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-25-r3";
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-25-r4";
 export const ROBUX_RATE_VND_PER_100 = 25_000;
 export const ROBUX_RATE_VND_PER_UNIT = 250;
 
@@ -25,6 +25,7 @@ export type BloxFruitsGroupIconKey =
   | "raid"
   | "items_martial"
   | "draco"
+  | "acc_random"
   | "robux"
   | "gamepass"
   | "perm_fruit";
@@ -39,7 +40,8 @@ export interface BloxFruitsServicePackageSeed {
   originalPrice?: number | null;
   badgeText?: string | null;
   isFeatured?: boolean;
-  gameServiceType?: Extract<GameServiceType, "boosting" | "item">;
+  productMode?: "service" | "paid_auto";
+  gameServiceType?: Extract<GameServiceType, "boosting" | "item" | "account_random">;
   volumeTiers?: readonly VolumeTierConfig[];
   shortDescription: string;
   description: string;
@@ -144,6 +146,9 @@ export const BLOX_FRUITS_GIFT_UID_FIELDS: readonly ServiceFieldConfig[] = [
     required: false,
   },
 ] as const;
+
+const DEFAULT_ACC_RANDOM_NOTE =
+  "Nhận TK|MK tự động 24/7 ngay tại mục Đơn hàng. Quay video khi mở acc và đổi mật khẩu bảo mật ngay sau khi đăng nhập.";
 
 const DEFAULT_ROBUX_120H_NOTE =
   "Tạo sẵn Gamepass đúng giá yêu cầu (đã tính thuế 30%) và bật Item for Sale. Không cần mật khẩu; Robux về sau 120 giờ (5 ngày).";
@@ -3037,6 +3042,118 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         }),
       ],
     },
+    // 15. ACC RANDOM BLOX FRUITS (3 PHÂN KHÚC MINI 9K · PRO 29K · ULTRA 49K · GIAO TỰ ĐỘNG 24/7)
+    {
+      id: "bf_acc_random",
+      variantGroup: "bf-acc-random",
+      title: "Acc Random Blox Fruits (Mini · Pro · Ultra)",
+      shortTitle: "Acc Random BF",
+      icon: "acc_random",
+      summary:
+        "3 hạng túi mù Acc Blox Fruits giao tự động TK|MK 24/7 từ kho: Mini (9K), Pro (29K), Ultra (49K) — mua nhiều giảm nhẹ.",
+      accentTone: "emerald",
+      sortOrderBase: 90,
+      packages: [
+        {
+          slug: "bf-acc-random-mini-9k",
+          name: "Acc Random Blox Fruits · Hạng Mini (9K)",
+          variantLabel: "Mini (9K)",
+          variantSortOrder: 0,
+          isPrimaryCard: true,
+          price: 9_000,
+          badgeText: "3 HẠNG · 24/7",
+          isFeatured: true,
+          productMode: "paid_auto",
+          gameServiceType: "account_random",
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 10, unit_price: 8_000 }],
+          shortDescription:
+            "Acc Random Blox Fruits hạng Mini (9K) — nhận TK|MK tự động 24/7 ngay sau khi thanh toán. Mua từ x10 còn 8K/acc.",
+          description: [
+            "- Giao **TK | MK tự động 24/7** ngay trong mục Đơn hàng sau khi thanh toán.",
+            "- Hạng **Mini (9K)** phù hợp thử vận may acc phụ / khởi đầu theo lô kho shop nạp.",
+            "- Mua từ **10 acc trở lên** giảm nhẹ còn **8.000 ₫/acc**.",
+          ].join("\n"),
+          slaHours: 0,
+          slaLabel: "",
+          servicePrerequisite: "",
+          prePurchaseNote: DEFAULT_ACC_RANDOM_NOTE,
+          customSpecs: [
+            { label: "Phân khúc", value: "Mini (9K) · Pro (29K) · Ultra (49K)" },
+            { label: "Giao hàng", value: "Tự động TK|MK 24/7 từ kho" },
+            { label: "Mua nhiều", value: "x10 trở lên: 8K/acc" },
+          ],
+          serviceFields: [],
+        },
+        {
+          slug: "bf-acc-random-pro-29k",
+          name: "Acc Random Blox Fruits · Hạng Pro (29K)",
+          variantLabel: "Pro (29K)",
+          variantSortOrder: 1,
+          isPrimaryCard: false,
+          price: 29_000,
+          badgeText: "PHỔ BIẾN",
+          isFeatured: true,
+          productMode: "paid_auto",
+          gameServiceType: "account_random",
+          allowMultiQuantity: true,
+          volumeTiers: [
+            { min_qty: 3, unit_price: 28_000 },
+            { min_qty: 5, unit_price: 27_000 },
+          ],
+          shortDescription:
+            "Acc Random Blox Fruits hạng Pro (29K) — phân khúc tầm trung giao tự động TK|MK 24/7. Mua x3 còn 28K, x5 còn 27K.",
+          description: [
+            "- Giao **TK | MK tự động 24/7** ngay trong mục Đơn hàng sau khi thanh toán.",
+            "- Hạng **Pro (29K)** thuộc phân khúc tầm trung (acc có sẵn Level / Võ / Kiếm hoặc Trái tùy lô kho shop nạp).",
+            "- Mua nhiều giảm nhẹ: **x3 còn 28K/acc**, **x5 còn 27K/acc**.",
+          ].join("\n"),
+          slaHours: 0,
+          slaLabel: "",
+          servicePrerequisite: "",
+          prePurchaseNote: DEFAULT_ACC_RANDOM_NOTE,
+          customSpecs: [
+            { label: "Phân khúc", value: "Acc Random Pro (29K)" },
+            { label: "Giao hàng", value: "Tự động TK|MK 24/7 từ kho" },
+            { label: "Mua nhiều", value: "x3: 28K · x5: 27K/acc" },
+          ],
+          serviceFields: [],
+        },
+        {
+          slug: "bf-acc-random-ultra-49k",
+          name: "Acc Random Blox Fruits · Hạng Ultra (49K)",
+          variantLabel: "Ultra (49K)",
+          variantSortOrder: 2,
+          isPrimaryCard: false,
+          price: 49_000,
+          badgeText: "ULTRA",
+          productMode: "paid_auto",
+          gameServiceType: "account_random",
+          allowMultiQuantity: true,
+          volumeTiers: [
+            { min_qty: 3, unit_price: 47_000 },
+            { min_qty: 5, unit_price: 46_000 },
+          ],
+          shortDescription:
+            "Acc Random Blox Fruits hạng Ultra (49K) — phân khúc cao cấp giao tự động TK|MK 24/7. Mua x3 còn 47K, x5 còn 46K.",
+          description: [
+            "- Giao **TK | MK tự động 24/7** ngay trong mục Đơn hàng sau khi thanh toán.",
+            "- Hạng **Ultra (49K)** là phân khúc cao cấp nhất (tùy lô kho shop nạp: acc Max Level, CDK / Godhuman / V4 hoặc Trái giá trị).",
+            "- Mua nhiều giảm nhẹ: **x3 còn 47K/acc**, **x5 còn 46K/acc**.",
+          ].join("\n"),
+          slaHours: 0,
+          slaLabel: "",
+          servicePrerequisite: "",
+          prePurchaseNote: DEFAULT_ACC_RANDOM_NOTE,
+          customSpecs: [
+            { label: "Phân khúc", value: "Acc Random Ultra (49K)" },
+            { label: "Giao hàng", value: "Tự động TK|MK 24/7 từ kho" },
+            { label: "Mua nhiều", value: "x3: 47K · x5: 46K/acc" },
+          ],
+          serviceFields: [],
+        },
+      ],
+    },
   ] as const;
 
 const RAW_GROUP_BY_ID = new Map<string, BloxFruitsServiceGroupSeed>(
@@ -3089,88 +3206,82 @@ function mergeTemplateGroups(opts: {
 }
 
 /**
- * 9 thẻ gọn đẹp chuẩn lưới 3×3 (6 thẻ Cày Thuê + 3 thẻ Robux/Gift) chứa trọn 110 gói con bên trong.
- * Toàn bộ 110 slug được giữ nguyên 100% để Admin bấm "Đồng bộ giá mới" cập nhật đè sạch không trùng dòng.
+ * 6 thẻ siêu gọn chuẩn lưới 3×2 (PC) / 2×3 (Mobile) — 0 thẻ lẻ hàng:
+ * - Hàng 1 (3 thẻ Cày Thuê): Cày Cơ Bản (19 gói) · Vũ Khí & Võ (15 gói) · Tộc V1–V4, Draco & Boss (29 gói)
+ * - Hàng 2 (3 thẻ Acc & Robux/Gift): Acc Random Mini/Pro/Ultra (3 gói) · Robux 120h (7 gói) · Gamepass & Trái Vĩnh Viễn (40 gói)
+ * Toàn bộ 110 slug cũ được giữ nguyên 100% + thêm 3 slug Acc Random mới = 113 gói.
  */
 export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] = [
-  // Hàng 1 — Cày Cơ Bản & Combo
-  mustRawGroup("bf_combo_70k"),
+  // Hàng 1 — Cày Thuê Blox Fruits (Gom gọn chỉ còn 3 mục lớn rõ ràng)
   mergeTemplateGroups({
-    id: "bf_cay_level_mastery",
-    variantGroup: "bf-cay-level-mastery",
-    title: "Cày Level & Mastery Blox Fruits",
-    shortTitle: "Level & Mastery",
+    id: "bf_cay_co_ban",
+    variantGroup: "bf-cay-co-ban",
+    title: "Cày Cơ Bản (Combo · Level · Mastery · Beli · Raid)",
+    shortTitle: "Cày Cơ Bản",
     icon: "level",
     summary:
-      "9 gói: 5 mốc Cày Level (1→700, 700→1500, 1500→Max, 1→Max, NV Ẩn 2800–3000) + 4 mốc Cày Mastery Vũ khí & Trái (300/600).",
+      "19 gói: Combo A–Z 160K, 5 mốc Cày Level (25k–70k), 4 mốc Mastery (15k–90k), Beli 5M–100M, Fragment 5K–20K & Raid V2 (35k–45k).",
     accentTone: "blue",
-    sortOrderBase: 20,
-    primarySlug: "bf-cay-level-1-max",
-    badgeText: "9 GÓI",
-    sourceGroupIds: ["bf_cay_level", "bf_cay_mastery"],
+    sortOrderBase: 10,
+    primarySlug: "bf-combo-tron-goi-70k",
+    badgeText: "19 GÓI",
+    sourceGroupIds: [
+      "bf_combo_70k",
+      "bf_cay_level",
+      "bf_cay_mastery",
+      "bf_beli_fragment",
+      "bf_raid_trai",
+    ],
   }),
-  mergeTemplateGroups({
-    id: "bf_beli_frag_raid",
-    variantGroup: "bf-beli-frag-raid",
-    title: "Cày Beli, Fragment & Raid Trái V2",
-    shortTitle: "Beli, Frag & Raid",
-    icon: "currency",
-    summary:
-      "9 gói: Beli 5M–100M (25k–460k), Fragment 5K–20K (15k–55k), Raid Thường V2 Full (35k) & Raid Mochi Full (45k) — mua nhiều/gói lớn giảm nhẹ.",
-    accentTone: "emerald",
-    sortOrderBase: 35,
-    primarySlug: "bf-cay-5m-beli",
-    badgeText: "9 GÓI",
-    sourceGroupIds: ["bf_beli_fragment", "bf_raid_trai"],
-  }),
-
-  // Hàng 2 — Trang Bị, Võ, Tộc & Rồng
   mergeTemplateGroups({
     id: "bf_vu_khi_vo_levi",
     variantGroup: "bf-vu-khi-vo-levi",
-    title: "Lấy Vũ Khí Hiếm, Võ & Tim Leviathan",
+    title: "Cày Vũ Khí Hiếm, Võ & Săn Tim Leviathan",
     shortTitle: "Vũ Khí, Võ & Tim",
     icon: "weapons",
     summary:
       "15 gói: CDK, Yama, Tushita, Mỏ Neo, TTK, Soul Guitar, Fox Lamp, Full Đảo Cáo, Yoru V2/V3, Godhuman, Sanguine Art, Kéo Tim Tiki/Hydra & Nguyệt Thạch.",
     accentTone: "rose",
-    sortOrderBase: 50,
+    sortOrderBase: 40,
     primarySlug: "bf-lay-cdk",
     badgeText: "15 GÓI",
     sourceGroupIds: ["bf_vu_khi_dao_cao", "bf_nhiem_vu_vat_pham"],
   }),
   mergeTemplateGroups({
-    id: "bf_toc_v1_v4_boss",
-    variantGroup: "bf-toc-v1-v4-boss",
-    title: "Up Tộc V1–V4, Gear & Đánh Boss",
-    shortTitle: "Tộc V1–V4 & Boss",
+    id: "bf_toc_boss_draco",
+    variantGroup: "bf-toc-boss-draco",
+    title: "Up Tộc V1–V4, Tộc Draco & Đánh Boss",
+    shortTitle: "Tộc, Draco & Boss",
     icon: "race_v4",
     summary:
-      "21 gói: Đủ Tộc V1/V2/V3 từ 5k (Cyborg V2 kèm V3), Gạt cần A–Z (45k), 1–3 Gear (25k–70k), Full Gear Thường (95k) / Cyborg (115k), Rip Indra & Dough King (25k).",
+      "29 gói: Đủ Tộc V1/V2/V3 từ 5k, Gạt cần A–Z (45k), 1–3 Gear & Full Gear Thường/Cyborg, Rip Indra, Dough King + trọn bộ Tộc Draco V1–V4, Súng/Kiếm Rồng & 8 Đai Dojo.",
     accentTone: "sky",
     sortOrderBase: 70,
     primarySlug: "bf-gat-can-a-z",
-    badgeText: "21 GÓI",
-    sourceGroupIds: ["bf_toc_v4_boss", "bf_lay_toc_v1_v3"],
+    badgeText: "29 GÓI",
+    sourceGroupIds: ["bf_toc_v4_boss", "bf_lay_toc_v1_v3", "bf_toc_draco"],
   }),
-  mustRawGroup("bf_toc_draco"),
 
-  // Hàng 3 — Robux 120h, Gamepass & Trái Vĩnh Viễn (Không hỏi mật khẩu)
+  // Hàng 2 — Acc Random (Giao Tự Động 24/7) · Robux 120h · Gamepass & Trái Vĩnh Viễn
+  mustRawGroup("bf_acc_random"),
   mustRawGroup("bf_robux_120h"),
-  mustRawGroup("bf_gamepass"),
   mergeTemplateGroups({
-    id: "bf_perm_fruits",
-    variantGroup: "bf-perm-fruits",
-    title: "Trái Ác Quỷ Vĩnh Viễn Blox Fruits (33 Trái)",
-    shortTitle: "Trái Vĩnh Viễn",
+    id: "bf_gamepass_perm",
+    variantGroup: "bf-gamepass-perm",
+    title: "Gamepass & Trái Vĩnh Viễn Blox Fruits",
+    shortTitle: "Gamepass & Perm",
     icon: "perm_fruit",
     summary:
-      "Đủ 33 Trái Vĩnh Viễn theo rate 25K/100R$: Rocket (13k), Magma (325k), Buddha (413k), Portal (500k), Dough (600k), Kitsune (1.000k), Dragon (1.250k).",
+      "40 món Gift qua Username theo rate 25K/100R$: đủ 7 Gamepass (88k–675k) + 33 Trái Vĩnh Viễn từ Rocket (13k), Buddha (413k) đến Kitsune (1.000k), Dragon (1.250k).",
     accentTone: "indigo",
     sortOrderBase: 130,
-    primarySlug: "bf-perm-buddha",
-    badgeText: "33 TRÁI PERM",
-    sourceGroupIds: ["bf_perm_fruits_mythical", "bf_perm_fruits_farm"],
+    primarySlug: "bf-gp-dark-blade-yoru",
+    badgeText: "40 MÓN GIFT",
+    sourceGroupIds: [
+      "bf_gamepass",
+      "bf_perm_fruits_mythical",
+      "bf_perm_fruits_farm",
+    ],
   }),
 ] as const;
 

@@ -8,6 +8,7 @@ import {
   EyeOff,
   Flame,
   Gift,
+  KeyRound,
   Power,
   RefreshCw,
   ScrollText,
@@ -64,6 +65,8 @@ function renderGroupIcon(icon: BloxFruitsGroupIconKey) {
       return <ScrollText className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
     case "draco":
       return <Shield className="h-4 w-4 text-amber-600" aria-hidden="true" />;
+    case "acc_random":
+      return <KeyRound className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
     case "robux":
       return <Coins className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
     case "gamepass":
@@ -122,7 +125,7 @@ export function BloxFruitsTemplateModal({
               </span>
             </p>
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Setup sẵn <strong>9 thẻ trên Cửa hàng</strong> (<strong>6 thẻ Cày Thuê</strong> từ 5K · Combo 160K và <strong>3 thẻ Robux / Gift</strong>: Robux 120h rate 25K/100R$ giảm nhẹ tối đa 4.8%, 7 Gamepass, 33 Trái Vĩnh Viễn). Đã gắn sẵn giảm giá số lượng / gói lớn và form đặt đơn.
+              Gom siêu gọn thành <strong>6 thẻ trên Cửa hàng</strong> (<strong>3 thẻ Cày Thuê</strong> gọn gàng từ 5K · Combo 160K, <strong>1 thẻ Acc Random</strong> Mini 9K / Pro 29K / Ultra 49K giao 24/7, <strong>1 thẻ Robux 120h</strong> rate 25K/100R$ và <strong>1 thẻ Gamepass &amp; Trái Vĩnh Viễn</strong>). Đã gắn sẵn giảm giá số lượng / gói lớn và form đặt đơn.
             </p>
           </div>
 

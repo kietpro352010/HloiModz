@@ -1883,14 +1883,14 @@ export function ProductsAdminClient({
                   />
                   <span>
                     {totalInstalled === 0
-                      ? `Bộ mẫu Blox Fruits đã setup sẵn (9 nhóm · ${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
-                      : `Có ${totalOutdated + Math.max(0, missingCount)} gói Blox Fruits cần đồng bộ bảng giá & ưu đãi mới`}
+                      ? `Bộ mẫu Blox Fruits đã setup sẵn (6 nhóm gọn · ${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
+                      : `Có ${totalOutdated + Math.max(0, missingCount)} gói Blox Fruits cần đồng bộ cấu trúc 6 nhóm & bảng giá mới`}
                   </span>
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   {totalInstalled === 0
-                    ? "Đầy đủ giá tròn đẹp, giảm nhẹ khi mua số lượng / gói lớn, form đặt đơn (TK/MK/2FA, Link Gamepass, Username Gift) — bấm 1 lần là bán ngay."
-                    : "Bấm 1 lần để cập nhật toàn bộ giá cày thuê mới, Robux 25K/100R$, ưu đãi mua nhiều & mô tả gọn (giữ nguyên ảnh đã tải lên)."}
+                    ? "Gồm 3 nhóm Cày Thuê gọn gàng, 3 hạng Acc Random (Mini 9K · Pro 29K · Ultra 49K), Robux 120h & Gamepass/Trái Vĩnh Viễn — bấm 1 lần là bán ngay."
+                    : "Bấm 1 lần để gom gọn còn 6 thẻ Cửa hàng, thêm sẵn Acc Random 9K/29K/49K, cập nhật giá & ưu đãi mới (giữ nguyên ảnh đã tải lên)."}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
