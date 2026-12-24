@@ -145,7 +145,7 @@ const HOME_STYLE_PRESETS = [
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
     title: "Cày Thuê Blox Fruits, Robux 120h & Gamepass",
     subtitle:
-      "Cày thuê từ 3K (Combo 105K, Level, CDK, V4, Draco), Robux 120h rate 20K/100R$ giảm khi mua nhiều, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
+      "Cày thuê từ 5K (Combo 160K, Level, CDK, V4, Draco), Robux 120h rate 25K/100R$ giảm nhẹ gói lớn, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Nạp ví",

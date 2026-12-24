@@ -1853,6 +1853,78 @@ export function ProductsAdminClient({
         </div>
       </div>
 
+      {/* 1-Click Blox Fruits Pre-Configured Setup / Price Sync Banner */}
+      {!isSeller &&
+        permissions.canProducts &&
+        activeTab === "products" &&
+        (() => {
+          const allStatuses = Object.values(bloxFruitsTemplateStatuses);
+          const totalInstalled = allStatuses.reduce(
+            (sum, s) => sum + s.installedCount,
+            0
+          );
+          const totalOutdated = allStatuses.reduce(
+            (sum, s) => sum + (s.outdatedCount ?? 0),
+            0
+          );
+          const missingCount = BLOX_FRUITS_ALL_PACKAGES.length - totalInstalled;
+          if (missingCount <= 0 && totalOutdated <= 0) return null;
+
+          return (
+            <div
+              data-testid="bf-quick-sync-banner"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3 text-xs dark:border-[#2A3B5E] dark:bg-[#111A2E]"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                  <Sparkles
+                    className="h-4 w-4 shrink-0 text-[#1447E6]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {totalInstalled === 0
+                      ? `Bộ mẫu Blox Fruits đã setup sẵn (9 nhóm · ${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
+                      : `Có ${totalOutdated + Math.max(0, missingCount)} gói Blox Fruits cần đồng bộ bảng giá & ưu đãi mới`}
+                  </span>
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  {totalInstalled === 0
+                    ? "Đầy đủ giá tròn đẹp, giảm nhẹ khi mua số lượng / gói lớn, form đặt đơn (TK/MK/2FA, Link Gamepass, Username Gift) — bấm 1 lần là bán ngay."
+                    : "Bấm 1 lần để cập nhật toàn bộ giá cày thuê mới, Robux 25K/100R$, ưu đãi mua nhiều & mô tả gọn (giữ nguyên ảnh đã tải lên)."}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isPending}
+                  data-testid="bf-quick-sync-now-btn"
+                  onClick={() =>
+                    handleInstallBloxFruitsTemplates({
+                      activateImmediately: true,
+                      resetExisting: totalInstalled > 0,
+                    })
+                  }
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-3.5 py-2 font-semibold text-white shadow-xs transition hover:brightness-110 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {totalInstalled === 0
+                      ? `Cài & Mở bán ngay (${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
+                      : "Đồng bộ giá & mẫu mới ngay"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBfTemplateModalOpen(true)}
+                  className="inline-flex min-h-9 items-center rounded-xl border border-blue-200 bg-white px-3 py-2 font-semibold text-[#1447E6] transition hover:bg-blue-50"
+                >
+                  Xem từng nhóm
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
       {/* Sub Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         {tabs

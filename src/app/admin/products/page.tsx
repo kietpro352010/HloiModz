@@ -175,7 +175,7 @@ async function ProductsAdminContent({
   let productOptionsQuery = db
     .from("products_public")
     .select(
-      "id, name, slug, product_mode, product_specs, category_id, is_visible, is_on_sale, available_keys, stock_limit, low_stock_threshold, sold_count"
+      "id, name, slug, price, variant_group, product_mode, product_specs, category_id, is_visible, is_on_sale, available_keys, stock_limit, low_stock_threshold, sold_count"
     )
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });

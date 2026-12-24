@@ -6,8 +6,13 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const ROBUX_RATE_VND_PER_100 = 20_000;
-export const ROBUX_RATE_VND_PER_UNIT = 200;
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-25-r3";
+export const ROBUX_RATE_VND_PER_100 = 25_000;
+export const ROBUX_RATE_VND_PER_UNIT = 250;
+
+export function calcRobuxItemVnd(robuxCost: number): number {
+  return Math.ceil((robuxCost * ROBUX_RATE_VND_PER_UNIT) / 1_000) * 1_000;
+}
 
 export type BloxFruitsGroupIconKey =
   | "combo"
@@ -141,10 +146,10 @@ export const BLOX_FRUITS_GIFT_UID_FIELDS: readonly ServiceFieldConfig[] = [
 ] as const;
 
 const DEFAULT_ROBUX_120H_NOTE =
-  "Vui lòng tạo sẵn Gamepass đúng giá yêu cầu (đã tính thuế 30% của Roblox) và bật công khai (Item for Sale) trước khi đặt. Shop mua Gamepass trong 15 phút – 2 giờ; Roblox tự duyệt và cộng Robux về tài khoản sau đúng 120 giờ (5 ngày). Không cần mật khẩu tài khoản.";
+  "Tạo sẵn Gamepass đúng giá yêu cầu (đã tính thuế 30%) và bật Item for Sale. Không cần mật khẩu; Robux về sau 120 giờ (5 ngày).";
 
 const DEFAULT_GIFT_ITEM_NOTE =
-  "Đơn Gift Gamepass / Trái Vĩnh Viễn chỉ cần đúng Username Roblox — tuyệt đối KHÔNG hỏi mật khẩu. Shop sẽ kết bạn / gửi link VIP server hoặc giao trực tiếp trong khung 08:00 – 23:00 (GMT+7) và chụp ảnh bàn giao tại Hóa đơn.";
+  "Chỉ cần đúng Username Roblox nhận quà — không hỏi mật khẩu. Giao trực tiếp 08:00 – 23:00 (GMT+7).";
 
 function buildRobux120hDescription(opts: {
   robuxReceive: number;
@@ -154,19 +159,10 @@ function buildRobux120hDescription(opts: {
 }): string {
   const receiveFmt = opts.robuxReceive.toLocaleString("vi-VN");
   const gpFmt = opts.gamepassPrice.toLocaleString("vi-VN");
-  const vndFmt = opts.priceVnd.toLocaleString("vi-VN");
   return [
-    `## Nạp ${receiveFmt} Robux 120h Chính Hãng (${vndFmt} ₫)`,
-    "",
-    `- Nhận thực tế **${receiveFmt} Robux** vào tài khoản Roblox sau 120 giờ (5 ngày Pending chuẩn của Roblox).`,
-    `- **Chịu thuế 30%:** Khách tạo 1 Gamepass trong game của mình với giá bán đúng **${gpFmt} Robux** (Roblox trừ 30% thuế, bạn nhận trọn **${receiveFmt} Robux**).`,
-    `- Rate gốc **20.000 ₫ / 100 Robux** (${ROBUX_RATE_VND_PER_UNIT.toLocaleString("vi-VN")} ₫ / 1 Robux)${opts.discountLabel ? ` · **${opts.discountLabel}**` : ""}.`,
-    "- **An toàn 100%:** Không cần mật khẩu, không đăng nhập vào tài khoản Roblox của bạn.",
-    "",
-    "### Hướng dẫn đặt hàng nhanh",
-    `1. Vào **Create → Experiences → Passes** trên Roblox và tạo 1 Gamepass đặt giá **${gpFmt} Robux** (bật *Item for Sale*).`,
-    "2. Dán đúng **Username Roblox** và **Link Gamepass** vào form đặt đơn.",
-    "3. Shop mua Gamepass trong **15 phút – 2 giờ** và gửi ảnh xác nhận tại Hóa đơn. Kiểm tra tại mục *My Transactions → Pending Robux*.",
+    `- Nhận thực **${receiveFmt} Robux** sau 120 giờ (5 ngày Pending chuẩn Roblox).`,
+    `- Tạo sẵn Gamepass giá **${gpFmt} Robux** (đã tính thuế 30%), bật *Item for Sale*.`,
+    `- Không cần mật khẩu${opts.discountLabel ? ` · ${opts.discountLabel}` : ""}.`,
   ].join("\n");
 }
 
@@ -177,17 +173,9 @@ function buildGiftItemDescription(opts: {
   highlights: readonly string[];
 }): string {
   const robuxFmt = opts.robuxCost.toLocaleString("vi-VN");
-  const vndFmt = opts.priceVnd.toLocaleString("vi-VN");
   return [
-    `## ${opts.itemTitle} — ${robuxFmt} Robux (${vndFmt} ₫)`,
-    "",
-    `- Giá niêm yết trong game: **${robuxFmt} Robux** · Tính đúng theo rate **20K / 100 Robux** (**${vndFmt} ₫**).`,
+    `- Giá game **${robuxFmt} Robux** (rate 25K / 100R$) · Gift trực tiếp qua Username, không cần mật khẩu.`,
     ...opts.highlights.map((line) => `- ${line}`),
-    "",
-    "### Quy trình Gift an toàn (Không hỏi mật khẩu)",
-    "- Chỉ cần điền đúng **Username Roblox** nhận quà và ghi chú chọn **Gift dùng ngay** hay **Cất rương (Store in Inventory)**.",
-    "- Shop liên hệ qua **Chat hỗ trợ / Hóa đơn** để vào chung server Gift trực tiếp trong **10 – 45 phút** (khung giờ 08:00 – 23:00 GMT+7).",
-    "- Hoàn tất có **ảnh chụp màn hình Gift thành công** lưu vĩnh viễn tại Hóa đơn.",
   ].join("\n");
 }
 
@@ -203,7 +191,7 @@ function createPermFruitPackage(opts: {
   isFeatured?: boolean;
   badgeText?: string | null;
 }): BloxFruitsServicePackageSeed {
-  const price = opts.robuxCost * ROBUX_RATE_VND_PER_UNIT;
+  const price = calcRobuxItemVnd(opts.robuxCost);
   const robuxFmt = opts.robuxCost.toLocaleString("vi-VN");
   return {
     slug: opts.slug,
@@ -215,34 +203,31 @@ function createPermFruitPackage(opts: {
     badgeText: opts.badgeText ?? null,
     isFeatured: Boolean(opts.isFeatured),
     gameServiceType: "item",
-    shortDescription: `Gift Trái Vĩnh Viễn Perm ${opts.fruitLabel} (${opts.vnLabel} · ${robuxFmt} Robux) trực tiếp qua Username — đổi trái không giới hạn vĩnh viễn.`,
+    shortDescription: `Perm ${opts.fruitLabel} (${opts.vnLabel} · ${robuxFmt} Robux) — Gift trực tiếp qua Username, đổi trái vĩnh viễn.`,
     description: buildGiftItemDescription({
-      itemTitle: `Trái Vĩnh Viễn Perm ${opts.fruitLabel} (${opts.vnLabel})`,
+      itemTitle: `Perm ${opts.fruitLabel} (${opts.vnLabel})`,
       robuxCost: opts.robuxCost,
       priceVnd: price,
       highlights: [
-        `Độ hiếm: **${opts.rarity}** · ${opts.roleSummary}.`,
-        "Sở hữu **Permanent Fruit** cho phép trang bị lại bất kỳ lúc nào tại Blox Fruit Dealer mà không bị mất trái khi đổi sang trái khác.",
-        "Hỗ trợ **Gift kích hoạt trực tiếp** hoặc **Store vào Rương để Trade** theo yêu cầu.",
+        `Độ hiếm **${opts.rarity}** · ${opts.roleSummary}.`,
+        "Chọn Gift dùng ngay hoặc cất Rương để Trade.",
       ],
     }),
     slaHours: 2,
     slaLabel: "10 – 45 phút",
-    servicePrerequisite:
-      "Chỉ cần Username Roblox · Không hỏi mật khẩu (ghi rõ Gift thẳng hay bỏ Rương)",
+    servicePrerequisite: "Chỉ cần Username Roblox · Không cần mật khẩu",
     prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
     customSpecs: [
-      { label: "Giá gốc game", value: `${robuxFmt} Robux (Rate 20K/100R$)` },
+      { label: "Giá game", value: `${robuxFmt} Robux (Rate 25K/100R$)` },
       { label: "Độ hiếm", value: opts.rarity },
-      { label: "Hình thức", value: "Gift trực tiếp · Không cần mật khẩu" },
-      { label: "Thời gian", value: "10 – 45 phút (08:00 – 23:00)" },
+      { label: "Hình thức", value: "Gift qua Username · Không cần MK" },
     ],
     serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
   };
 }
 
 const DEFAULT_BOOSTING_NOTE =
-  "Không đăng nhập vào game khi đơn đang ở trạng thái Đang xử lý để tránh văng phiên cày. Sau khi nhận ảnh bàn giao tại mục Đơn hàng, hãy đổi mật khẩu tài khoản Roblox.";
+  "Không vào game khi đơn đang xử lý. Xong đơn nhớ đổi mật khẩu tài khoản Roblox.";
 
 function buildBoostingDescription(opts: {
   headline: string;
@@ -251,29 +236,20 @@ function buildBoostingDescription(opts: {
   slaLabel: string;
 }): string {
   return [
-    `## ${opts.headline}`,
-    "",
     ...opts.bullets.map((line) => `- ${line}`),
-    "",
-    "### Điều kiện trước khi đặt",
-    `- ${opts.requirement}`,
-    `- Thời gian xử lý dự kiến: **${opts.slaLabel}** (có thể thay đổi tùy lịch đơn trong ngày hoặc sự kiện xuất hiện trong game).`,
-    "",
-    "### Lưu ý bàn giao & bảo mật",
-    "- Mật khẩu và mã dự phòng 2FA được che kín, không lưu tạm trên trình duyệt.",
-    "- Không đăng nhập vào game trong lúc đơn đang ở trạng thái **Đang xử lý**.",
-    "- Khi hoàn tất, shop gửi **ảnh chụp kết quả trực tiếp tại Hóa đơn** để bạn đối chiếu và đổi mật khẩu.",
+    `- **Yêu cầu:** ${opts.requirement}`,
+    `- **Thời gian dự kiến:** ${opts.slaLabel}`,
   ].join("\n");
 }
 
 const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
   [
-    // 1. COMBO 105K (+50% từ 70K)
+    // 1. COMBO 160K (Cày thuê +50%, làm tròn đẹp)
     {
       id: "bf_combo_70k",
       variantGroup: null,
-      title: "Combo Cày Thuê Trọn Gói 105K",
-      shortTitle: "Combo 105K",
+      title: "Combo Cày Thuê Trọn Gói 160K",
+      shortTitle: "Combo 160K",
       icon: "combo",
       summary:
         "Lv 1→Max (2800) + Soul Guitar + CDK + Godhuman + Gạt Cần + 1 Tộc V4 Full Gear (tộc thường ngẫu nhiên).",
@@ -282,26 +258,30 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       packages: [
         {
           slug: "bf-combo-tron-goi-70k",
-          name: "Combo Blox Fruits A–Z 105K (Max Lv + CDK + Soul Guitar + Godhuman + V4 Full Gear)",
-          variantLabel: "Combo A–Z 105K",
+          name: "Combo Blox Fruits A–Z 160K (Max Lv + CDK + Soul Guitar + Godhuman + V4 Full Gear)",
+          variantLabel: "Combo A–Z 160K",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 105_000,
-          originalPrice: 230_000,
-          badgeText: "COMBO 105K",
+          price: 160_000,
+          originalPrice: 360_000,
+          badgeText: "COMBO 160K",
           isFeatured: true,
+          allowMultiQuantity: true,
+          volumeTiers: [
+            { min_qty: 2, unit_price: 155_000 },
+            { min_qty: 3, unit_price: 150_000 },
+          ],
           shortDescription:
-            "Trọn gói Lv 1 → Max (2800), Soul Guitar, CDK, Godhuman, Gạt cần và 1 Tộc V4 Full Gear (tộc thường ngẫu nhiên).",
+            "Trọn gói Lv 1→Max (2800), CDK, Soul Guitar, Godhuman, Gạt cần & 1 Tộc V4 Full Gear (tộc thường). Đặt nhiều acc giảm nhẹ.",
           description: buildBoostingDescription({
-            headline: "Combo Cày Thuê Blox Fruits A–Z (105.000 ₫)",
+            headline: "Combo Cày Thuê Blox Fruits A–Z (160.000 ₫)",
             bullets: [
-              "Cày cấp từ **Lv 1 → Lv Max 2800** qua đủ Sea 1, Sea 2 và Sea 3 (chưa bao gồm nhiệm vụ ẩn 2800→3000).",
-              "Hoàn thiện bộ trang bị cơ bản cuối game: **Song Kiếm Oden (CDK)**, **Soul Guitar** và **Võ Godhuman**.",
-              "Thực hiện **Gạt cần mở Temple of Time** và nâng **1 Tộc V4 Full Gear** (áp dụng cho tộc thường ngẫu nhiên: Người / Thỏ / Cá / Thiên Thần).",
-              "Mức giá gộp tiết kiệm hơn so với đặt riêng lẻ từng hạng mục.",
+              "Cày **Lv 1 → Max 2800** qua đủ Sea 1–3 (chưa gồm nhiệm vụ ẩn 2800→3000).",
+              "Lấy trọn bộ **CDK**, **Soul Guitar**, **Võ Godhuman**, **Gạt cần V4** và **1 Tộc V4 Full Gear** (tộc thường ngẫu nhiên).",
+              "Gói gộp tiết kiệm hơn đặt lẻ; đặt từ 2 đơn giảm nhẹ còn **155K**, từ 3 đơn còn **150K**.",
             ],
             requirement:
-              "Nhận tài khoản từ Lv 1 trở lên. Nếu bật xác minh 2 bước (2FA), vui lòng điền 2–3 Mã dự phòng (Backup Code).",
+              "Nhận từ Lv 1. Nếu bật 2FA vui lòng điền thêm 2–3 Mã dự phòng.",
             slaLabel: "24 – 72 giờ",
           }),
           slaHours: 72,
@@ -313,7 +293,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
             { label: "Mốc cấp", value: "Lv 1 → Max 2800" },
             { label: "Trang bị", value: "CDK + Soul Guitar + Godhuman" },
             { label: "Tộc V4", value: "Gạt cần + 1 V4 Full Gear (tộc thường)" },
-            { label: "Thời gian", value: "24 – 72 giờ · Gửi ảnh bàn giao" },
+            { label: "Mua nhiều", value: "x2: 155K · x3: 150K/đơn" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
@@ -328,7 +308,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Cày Level",
       icon: "level",
       summary:
-        "5 mốc: Lv 1→700 (15k), 700→1500 (23k), 1500→Max 2800 (23k), Lv 1→Max (45k) và Nhiệm vụ ẩn 2800→3000 (45k).",
+        "5 mốc: Lv 1→700 (25k), 700→1500 (35k), 1500→Max (35k), Lv 1→Max gói gộp (70k) và NV Ẩn 2800→3000 (70k).",
       accentTone: "blue",
       sortOrderBase: 20,
       packages: [
@@ -338,21 +318,26 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Level 1 → Max",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 45_000,
-          originalPrice: 60_000,
+          price: 70_000,
+          originalPrice: 95_000,
           badgeText: "5 MỐC CẤP",
           isFeatured: true,
+          allowMultiQuantity: true,
+          volumeTiers: [
+            { min_qty: 2, unit_price: 67_000 },
+            { min_qty: 3, unit_price: 65_000 },
+          ],
           shortDescription:
-            "Cày cấp từ Lv 1 lên mốc Max thường (Lv 2800) qua Sea 1 → Sea 2 → Sea 3, giữ nguyên kho đồ sẵn có.",
+            "Cày liền mạch Lv 1 → Max (2800) qua 3 Sea, giữ nguyên kho đồ. Gói gộp rẻ hơn đặt lẻ; đặt nhiều acc có giảm nhẹ.",
           description: buildBoostingDescription({
             headline: "Cày Level Blox Fruits — Mốc Level 1 → Max (Lv 2800)",
             bullets: [
-              "Cày xuyên suốt từ **Sea 1 (Lv 1–700) → Sea 2 (Lv 700–1500) → Sea 3 (Lv 1500–2800)**.",
-              "Bao gồm nhiệm vụ mở khóa qua Sea (Ice Admiral ở Sea 1; Bartilo, Don Swan và rip_indra ở Sea 2).",
-              "Giữ nguyên Beli, Fragment và Trái ác quỷ trong rương. Mốc nhiệm vụ ẩn **2800 → 3000** nằm ở gói riêng cùng nhóm này.",
+              "Cày xuyên suốt **Sea 1 → Sea 2 → Sea 3 (Lv 2800)**, bao gồm nhiệm vụ mở Sea.",
+              "Giữ nguyên Beli, Fragment và trái trong rương (mốc ẩn **2800→3000** đặt gói riêng).",
+              "Đặt từ 2 đơn giảm còn **67K**, từ 3 đơn còn **65K/đơn**.",
             ],
             requirement:
-              "Tài khoản từ Lv 1 trở lên. Có sẵn trái hỗ trợ farm (Buddha / Light / Magma) sẽ giúp xử lý nhanh hơn.",
+              "Nhận từ Lv 1 trở lên (có sẵn trái farm như Buddha / Light sẽ xong nhanh hơn).",
             slaLabel: "6 – 24 giờ",
           }),
           slaHours: 24,
@@ -362,7 +347,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc cày", value: "Lv 1 → Max 2800 (5 tùy chọn)" },
-            { label: "Khu vực", value: "Sea 1 → Sea 2 → Sea 3" },
+            { label: "Mua nhiều", value: "x2: 67K · x3: 65K/đơn" },
             { label: "Thời gian", value: "6 – 24 giờ" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
@@ -373,14 +358,13 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Lv 1 → 700",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
           shortDescription:
-            "Cày cấp từ Lv 1 lên Lv 700 và làm nhiệm vụ Military Detective / Ice Admiral để mở khóa Sea 2.",
+            "Cày cấp Lv 1 → 700 tại Sea 1 và làm nhiệm vụ mở khóa sang Sea 2.",
           description: buildBoostingDescription({
             headline: "Cày Level Lv 1 → 700 (Mở Sea 2)",
             bullets: [
-              "Cày tài khoản lên đủ **Level 700** tại Sea 1.",
-              "Thực hiện nhiệm vụ Military Detective, đánh Boss **Ice Admiral** để mở khóa sang **Sea 2**.",
+              "Cày lên đủ **Level 700** tại Sea 1 và đánh Boss **Ice Admiral** mở khóa **Sea 2**.",
             ],
             requirement: "Tài khoản đang ở Sea 1 (Lv 1 – 699).",
             slaLabel: "2 – 6 giờ",
@@ -402,17 +386,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Lv 700 → 1500",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 23_000,
+          price: 35_000,
           shortDescription:
-            "Cày từ Lv 700 lên Lv 1500 tại Sea 2 kèm nhiệm vụ Bartilo, Don Swan và rip_indra để mở Sea 3.",
+            "Cày Lv 700 → 1500 tại Sea 2 kèm chuỗi nhiệm vụ Bartilo, Don Swan & rip_indra mở Sea 3.",
           description: buildBoostingDescription({
             headline: "Cày Level Lv 700 → 1500 (Mở Sea 3)",
             bullets: [
-              "Cày từ **Level 700 lên Level 1500** tại Sea 2.",
-              "Hoàn thành chuỗi nhiệm vụ mở **Sea 3** (Bartilo Quest, hạ Don Swan và đánh Boss rip_indra tại Sea 2).",
+              "Cày từ **Level 700 → 1500** tại Sea 2 và hoàn thành chuỗi nhiệm vụ mở **Sea 3**.",
             ],
             requirement:
-              "Tài khoản đã mở Sea 2 (Lv 700+); nếu chưa có trái 1M Beli nộp mở phòng Don Swan shop sẽ dùng trái rương hoặc báo trước.",
+              "Đã mở Sea 2 (Lv 700+); nên có sẵn 1 trái 1M Beli trong rương để mở phòng Don Swan.",
             slaLabel: "4 – 12 giờ",
           }),
           slaHours: 12,
@@ -432,16 +415,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Lv 1500 → Max",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 23_000,
+          price: 35_000,
           shortDescription:
-            "Cày từ Lv 1500 lên mốc Max thường (Lv 2800) tại Sea 3, giữ nguyên Beli và vật phẩm.",
+            "Cày Lv 1500 → Max 2800 tại Sea 3, giữ nguyên Beli và vật phẩm.",
           description: buildBoostingDescription({
             headline: "Cày Level Lv 1500 → Max 2800 (Sea 3)",
             bullets: [
-              "Cày cấp từ **Lv 1500 lên mốc Lv 2800** tại Sea 3.",
-              "Giữ nguyên Beli, Fragment và trái trong kho đồ; mốc nhiệm vụ ẩn 2800→3000 đặt gói riêng.",
+              "Cày cấp **Lv 1500 → 2800** tại Sea 3, giữ nguyên Beli, Fragment và trái trong kho.",
             ],
-            requirement: "Tài khoản đã mở Sea 3 (Lv 1500+).",
+            requirement: "Đã mở Sea 3 (Lv 1500+).",
             slaLabel: "4 – 12 giờ",
           }),
           slaHours: 12,
@@ -461,17 +443,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "NV Ẩn 2800–3000",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 45_000,
+          price: 70_000,
           badgeText: "2800–3000",
           shortDescription:
-            "Hoàn thành chuỗi nhiệm vụ ẩn mở giới hạn cấp (Island Secrets) từ Lv 2800 lên mốc Lv 3000.",
+            "Làm chuỗi nhiệm vụ ẩn mở giới hạn cấp từ Lv 2800 lên Lv 3000.",
           description: buildBoostingDescription({
             headline: "Làm Nhiệm Vụ Ẩn Mở Cấp 2800 → 3000",
             bullets: [
-              "Thực hiện chuỗi **nhiệm vụ ẩn (Island Secrets)** để mở giới hạn cấp vượt mốc 2800 và đẩy lên **Lv 3000**.",
-              "Chụp ảnh cấp độ hoàn tất gửi trực tiếp tại Hóa đơn.",
+              "Hoàn thành chuỗi **nhiệm vụ ẩn (Island Secrets)** mở giới hạn cấp và đẩy lên **Lv 3000**.",
             ],
-            requirement: "Tài khoản đã đạt mốc Lv 2800 tại Sea 3.",
+            requirement: "Đã đạt mốc Lv 2800 tại Sea 3.",
             slaLabel: "6 – 24 giờ",
           }),
           slaHours: 24,
@@ -496,7 +477,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Cày Mastery",
       icon: "mastery",
       summary:
-        "4 mốc Mastery: 1→300 & 1→600 cho Vũ khí / Võ (8k / 30k) và Trái Ác Quỷ (15k / 60k).",
+        "4 mốc Mastery: 1→300 & 1→600 cho Vũ khí / Võ (15k / 45k) và Trái Ác Quỷ (25k / 90k). Đặt nhiều món có giảm nhẹ.",
       accentTone: "indigo",
       sortOrderBase: 30,
       packages: [
@@ -506,19 +487,24 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "1 → 600 (Vũ khí)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 30_000,
+          price: 45_000,
           badgeText: "4 MỐC",
           isFeatured: true,
+          allowMultiQuantity: true,
+          volumeTiers: [
+            { min_qty: 2, unit_price: 43_000 },
+            { min_qty: 4, unit_price: 42_000 },
+          ],
           shortDescription:
-            "Đẩy Mastery tối đa 600 cho Kiếm, Súng hoặc Võ đã có sẵn trong túi đồ.",
+            "Đẩy Mastery tối đa 600 cho Kiếm, Súng hoặc Võ có sẵn. Cày nhiều món giảm nhẹ (x2: 43K · x4: 42K).",
           description: buildBoostingDescription({
             headline: "Cày Mastery 1 → 600 (Kiếm / Súng / Võ)",
             bullets: [
               "Cày Mastery lên mốc tối đa **600** cho 1 món Kiếm, Súng hoặc Võ bạn ghi rõ khi đặt.",
-              "Không đổi Trái đang ăn, không tiêu Beli/Fragment cá nhân. Tài khoản có Gamepass 2x Mastery sẽ hoàn tất nhanh hơn.",
+              "Không đổi trái đang ăn. Cày từ 2 món còn **43K**, từ 4 món còn **42K/món**.",
             ],
             requirement:
-              "Đã sở hữu sẵn vũ khí/võ cần cày và mở Sea 2 hoặc Sea 3 (khuyến nghị Sea 3 để farm Boss & quái Đảo Bánh hiệu quả).",
+              "Đã có sẵn vũ khí/võ cần cày và mở Sea 2 hoặc Sea 3.",
             slaLabel: "4 – 12 giờ",
           }),
           slaHours: 12,
@@ -528,7 +514,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Tùy chọn", value: "4 mốc (300/600 Vũ khí & Trái)" },
-            { label: "Phạm vi", value: "Kiếm / Súng / Võ / Trái Ác Quỷ" },
+            { label: "Mua nhiều", value: "x2: 43K · x4: 42K/món" },
             { label: "Thời gian", value: "4 – 12 giờ" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
@@ -539,16 +525,18 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "1 → 300 (Vũ khí)",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 8_000,
+          price: 15_000,
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 3, unit_price: 14_000 }],
           shortDescription:
-            "Cày mốc 300 Mastery để mở đủ chiêu thức cho Kiếm, Súng hoặc Võ.",
+            "Cày mốc 300 Mastery mở đủ chiêu cho Kiếm, Súng hoặc Võ. Cày từ 3 món còn 14K/món.",
           description: buildBoostingDescription({
             headline: "Cày Mastery 1 → 300 (Vũ Khí)",
             bullets: [
-              "Cày lên đủ **300 Mastery** để mở khóa đầy đủ chiêu thức cơ bản của Kiếm, Súng hoặc Võ.",
-              "Thích hợp khi cần đủ điều kiện Mastery mở khóa Tam Bảo Kiếm (300) hoặc chuẩn bị lên 350/400.",
+              "Cày đủ **300 Mastery** mở khóa chiêu thức cơ bản (phù hợp ghép TTK hoặc chuẩn bị lên 350/400).",
+              "Đặt từ 3 món giảm nhẹ còn **14K/món**.",
             ],
-            requirement: "Tài khoản đã sở hữu sẵn vũ khí / võ cần cày.",
+            requirement: "Đã sở hữu sẵn vũ khí / võ cần cày.",
             slaLabel: "1 – 4 giờ",
           }),
           slaHours: 4,
@@ -557,7 +545,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc Mastery", value: "1 → 300 (Vũ khí)" },
-            { label: "Thời gian", value: "1 – 4 giờ" },
+            { label: "Mua nhiều", value: "x3 trở lên: 14K/món" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
         },
@@ -567,17 +555,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "1 → 300 (Cày Trái)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 3, unit_price: 24_000 }],
           shortDescription:
-            "Cày mốc 300 Mastery để mở khóa đủ chiêu Z, X, C, V, F cho Trái Ác Quỷ đang ăn.",
+            "Cày 300 Mastery mở đủ chiêu Z, X, C, V, F cho Trái Ác Quỷ đang ăn. Đặt từ 3 trái còn 24K.",
           description: buildBoostingDescription({
             headline: "Cày Mastery 1 → 300 (Trái Ác Quỷ)",
             bullets: [
-              "Cày lên đủ **300 Mastery** cho Trái Ác Quỷ bạn đang ăn (hoặc Trái Vĩnh Viễn đã sở hữu).",
-              "Mở đủ bộ kỹ năng chiến đấu và di chuyển của trái.",
+              "Cày đủ **300 Mastery** mở trọn bộ kỹ năng cho Trái đang ăn hoặc Trái Vĩnh Viễn.",
+              "Đặt từ 3 gói giảm nhẹ còn **24K/gói**.",
             ],
             requirement:
-              "Đang ăn sẵn Trái cần cày (hoặc có Perm Fruit tương ứng). Khuyến nghị đã lên Sea 2/3.",
+              "Đang ăn sẵn Trái cần cày (hoặc có Perm Fruit). Khuyến nghị Sea 2/3.",
             slaLabel: "2 – 6 giờ",
           }),
           slaHours: 6,
@@ -586,7 +576,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc Mastery", value: "1 → 300 (Trái Ác Quỷ)" },
-            { label: "Thời gian", value: "2 – 6 giờ" },
+            { label: "Mua nhiều", value: "x3 trở lên: 24K/gói" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
         },
@@ -596,17 +586,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "1 → 600 (Cày Trái)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 60_000,
+          price: 90_000,
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 2, unit_price: 86_000 }],
           shortDescription:
-            "Đẩy mốc tối đa 600 Mastery cho Trái Ác Quỷ đang ăn tại Sea 3.",
+            "Đẩy mốc tối đa 600 Mastery cho Trái Ác Quỷ tại Sea 3. Đặt từ 2 trái còn 86K/trái.",
           description: buildBoostingDescription({
             headline: "Cày Mastery 1 → 600 (Trái Ác Quỷ)",
             bullets: [
-              "Cày lên mốc **600 Mastery (Max)** cho Trái Ác Quỷ đang sử dụng.",
-              "Một số trái ít chiêu diện rộng (như Control, Paw, Barrier...) có thể cần thêm thời gian trong khung dự kiến.",
+              "Cày mốc tối đa **600 Mastery** cho Trái Ác Quỷ đang sử dụng tại Sea 3.",
+              "Đặt từ 2 gói giảm nhẹ còn **86K/gói**.",
             ],
             requirement:
-              "Đang ăn sẵn Trái cần cày và đã mở Sea 3 (khuyến nghị Lv 1500+).",
+              "Đang ăn sẵn Trái cần cày và đã mở Sea 3 (Lv 1500+).",
             slaLabel: "8 – 24 giờ",
           }),
           slaHours: 24,
@@ -616,7 +608,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc Mastery", value: "1 → 600 (Trái Ác Quỷ)" },
-            { label: "Thời gian", value: "8 – 24 giờ" },
+            { label: "Mua nhiều", value: "x2 trở lên: 86K/gói" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
         },
@@ -631,7 +623,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Beli & Fragment",
       icon: "currency",
       summary:
-        "Beli từ 5M (15k) đến 100M (300k) · Fragment 5K (8k), 10K (15k), 20K (30k).",
+        "Beli 5M (25k), 10M (48k), 50M (235k), 100M (460k) · Fragment 5K (15k), 10K (28k), 20K (55k) — gói lớn & mua nhiều giảm nhẹ.",
       accentTone: "emerald",
       sortOrderBase: 40,
       packages: [
@@ -641,17 +633,18 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "5M Beli",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 15_000,
+          price: 25_000,
           badgeText: "7 GÓI",
+          volumeTiers: [{ min_qty: 2, unit_price: 24_000 }],
           shortDescription:
-            "Cày cộng thêm 5.000.000 Beli qua Sea Beast / Boss — không dùng tài nguyên sẵn có.",
+            "Cày cộng thêm 5M Beli qua Sea Beast / Boss. Mua từ x2 giảm nhẹ còn 24K/gói.",
           description: buildBoostingDescription({
             headline: "Cày 5M Beli Blox Fruits",
             bullets: [
-              "Cày cộng thêm đúng **5.000.000 Beli** qua săn Sea Beast, Boss hoặc Sự kiện biển (hỗ trợ chọn nhiều gói).",
-              "Gửi ảnh chụp số dư Beli đối chiếu trong Hóa đơn sau khi hoàn tất. Có Gamepass 2x Money sẽ xong nhanh hơn.",
+              "Cày cộng thêm **+5.000.000 Beli**, không dùng vật phẩm sẵn có.",
+              "Mua từ 2 gói giảm nhẹ còn **24K/gói** (tiết kiệm hơn khi chọn gói 10M / 50M / 100M).",
             ],
-            requirement: "Tài khoản đã mở Sea 2 hoặc Sea 3 (Lv 700+).",
+            requirement: "Đã mở Sea 2 trở lên (Lv 700+).",
             slaLabel: "2 – 6 giờ",
           }),
           slaHours: 6,
@@ -661,25 +654,27 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           customSpecs: [
             { label: "Gói Beli", value: "5M / 10M / 50M / 100M Beli" },
             { label: "Gói Fragment", value: "5K / 10K / 20K Fragment" },
-            { label: "Bàn giao", value: "Ảnh số dư trước & sau" },
+            { label: "Mua nhiều", value: "x2 trở lên: 24K/gói" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
           allowMultiQuantity: true,
         },
         {
           slug: "bf-cay-10m-beli",
-          name: "Cày Beli & Fragment · 10M Beli",
-          variantLabel: "10M Beli",
+          name: "Cày Beli & Fragment · 10M Beli (Giảm 4%)",
+          variantLabel: "10M Beli (-4%)",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 48_000,
+          originalPrice: 50_000,
+          volumeTiers: [{ min_qty: 5, unit_price: 47_000 }],
           shortDescription:
-            "Cày cộng thêm 10.000.000 Beli tại Sea 2 / Sea 3 (đủ mua các môn võ hoặc ghép Tam Bảo Kiếm).",
+            "Cày cộng thêm 10M Beli — gói lớn 48K (gốc 50K), đủ mua võ hoặc ghép Tam Bảo Kiếm.",
           description: buildBoostingDescription({
             headline: "Cày 10M Beli Blox Fruits",
             bullets: [
-              "Cày cộng đủ **10.000.000 Beli**, giữ nguyên vật phẩm và trái trong kho.",
-              "Đủ ngân sách mua võ Godhuman (5M), Sanguine Art (5M) hoặc ghép Tam Bảo Kiếm (8M).",
+              "Cày cộng đủ **+10.000.000 Beli** (giảm nhẹ 4% so với đặt lẻ 5M).",
+              "Mua từ 5 gói giảm thêm còn **47K/gói**.",
             ],
             requirement: "Đã mở Sea 2 trở lên (Lv 700+).",
             slaLabel: "3 – 8 giờ",
@@ -689,27 +684,31 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Đã mở Sea 2 trở lên (Lv 700+)",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Định mức", value: "+10.000.000 Beli" },
-            { label: "Thời gian", value: "3 – 8 giờ" },
+            { label: "Định mức", value: "+10.000.000 Beli (-4%)" },
+            { label: "Mua nhiều", value: "x5 trở lên: 47K/gói" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
           allowMultiQuantity: true,
         },
         {
           slug: "bf-cay-50m-beli",
-          name: "Cày Beli & Fragment · 50M Beli",
-          variantLabel: "50M Beli",
+          name: "Cày Beli & Fragment · 50M Beli (Giảm 6%)",
+          variantLabel: "50M Beli (-6%)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 150_000,
+          price: 235_000,
+          originalPrice: 250_000,
+          badgeText: "-6%",
+          volumeTiers: [{ min_qty: 2, unit_price: 230_000 }],
           shortDescription:
-            "Cày cộng thêm 50.000.000 Beli qua săn Sea Beast / Sự kiện biển tại Sea 2–3.",
+            "Cày cộng thêm 50M Beli — gói lớn 235K (gốc 250K, tiết kiệm 15K).",
           description: buildBoostingDescription({
             headline: "Cày 50M Beli Blox Fruits",
             bullets: [
-              "Cày cộng đủ **50.000.000 Beli**, giữ nguyên toàn bộ tài nguyên khác trong tài khoản.",
+              "Cày cộng đủ **+50.000.000 Beli** (gói lớn giảm 6%, tiết kiệm 15.000 ₫).",
+              "Mua từ 2 gói giảm còn **230K/gói**.",
             ],
-            requirement: "Đã mở Sea 2/3 (khuyến nghị Lv 1500+ để săn Sea Event Sea 3).",
+            requirement: "Đã mở Sea 2/3 (khuyến nghị Lv 1500+).",
             slaLabel: "12 – 36 giờ",
           }),
           slaHours: 36,
@@ -717,25 +716,27 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Đã mở Sea 2/3 (khuyến nghị Lv 1500+)",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Định mức", value: "+50.000.000 Beli" },
-            { label: "Thời gian", value: "12 – 36 giờ" },
+            { label: "Định mức", value: "+50.000.000 Beli (-6%)" },
+            { label: "Mua nhiều", value: "x2 trở lên: 230K/gói" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
           allowMultiQuantity: true,
         },
         {
           slug: "bf-cay-100m-beli",
-          name: "Cày Beli & Fragment · 100M Beli",
-          variantLabel: "100M Beli",
+          name: "Cày Beli & Fragment · 100M Beli (Giảm 8%)",
+          variantLabel: "100M Beli (-8%)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 300_000,
+          price: 460_000,
+          originalPrice: 500_000,
+          badgeText: "-8%",
           shortDescription:
-            "Cày cộng thêm 100.000.000 Beli tại Sea 3, gửi ảnh kiểm chứng khi xong.",
+            "Cày cộng thêm 100M Beli tại Sea 3 — gói lớn 460K (gốc 500K, tiết kiệm 40K).",
           description: buildBoostingDescription({
             headline: "Cày 100M Beli Blox Fruits",
             bullets: [
-              "Cày cộng đủ **100.000.000 Beli**, không tiêu dùng trái hay vật phẩm sẵn có.",
+              "Cày cộng đủ **+100.000.000 Beli** (gói lớn giảm 8%, tiết kiệm 40.000 ₫).",
             ],
             requirement: "Đã mở Sea 3 (Lv 1500+).",
             slaLabel: "24 – 60 giờ",
@@ -745,7 +746,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Đã mở Sea 3 (Lv 1500+)",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Định mức", value: "+100.000.000 Beli" },
+            { label: "Định mức", value: "+100.000.000 Beli (-8%)" },
             { label: "Thời gian", value: "24 – 60 giờ" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
@@ -757,14 +758,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "5K Fragment",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 8_000,
+          price: 15_000,
+          volumeTiers: [{ min_qty: 2, unit_price: 14_000 }],
           shortDescription:
-            "Kéo Raid cộng thêm 5.000 Fragment — dùng reset chỉ số (2.5k), đổi tộc (3k) hoặc mua võ/súng.",
+            "Kéo Raid cộng thêm 5.000 Fragment. Mua từ x2 giảm nhẹ còn 14K/gói.",
           description: buildBoostingDescription({
             headline: "Cày 5K Fragment Blox Fruits",
             bullets: [
-              "Kéo Raid (1.000 Fragment/lượt) tích lũy đủ **+5.000 Fragment** vào tài khoản.",
-              "Đủ chi phí chế tạo Soul Guitar (5K), mua Godhuman/Sanguine Art (5K) hoặc đổi tộc.",
+              "Kéo Raid cộng đủ **+5.000 Fragment** (đủ chế Soul Guitar, mua võ hoặc đổi tộc).",
+              "Mua từ 2 gói giảm nhẹ còn **14K/gói**.",
             ],
             requirement: "Đã mở Sea 2 trở lên (Lv 700+).",
             slaLabel: "1 – 3 giờ",
@@ -775,23 +777,27 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Định mức", value: "+5.000 Fragment" },
-            { label: "Thời gian", value: "1 – 3 giờ" },
+            { label: "Mua nhiều", value: "x2 trở lên: 14K/gói" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
           allowMultiQuantity: true,
         },
         {
           slug: "bf-cay-10k-fragment",
-          name: "Cày Beli & Fragment · 10K Fragment",
-          variantLabel: "10K Fragment",
+          name: "Cày Beli & Fragment · 10K Fragment (Giảm 7%)",
+          variantLabel: "10K Fragment (-7%)",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 15_000,
-          shortDescription: "Kéo Raid tích lũy đủ 10.000 Fragment vào tài khoản.",
+          price: 28_000,
+          originalPrice: 30_000,
+          volumeTiers: [{ min_qty: 3, unit_price: 27_000 }],
+          shortDescription:
+            "Kéo Raid cộng thêm 10.000 Fragment — gói lớn 28K (gốc 30K), mua từ x3 còn 27K.",
           description: buildBoostingDescription({
             headline: "Cày 10K Fragment Blox Fruits",
             bullets: [
-              "Kéo Raid tích lũy cộng thêm **+10.000 Fragment**, không tiêu Fragment sẵn có.",
+              "Kéo Raid cộng thêm **+10.000 Fragment** (giảm nhẹ 7% so với đặt lẻ).",
+              "Mua từ 3 gói giảm thêm còn **27K/gói**.",
             ],
             requirement: "Đã mở Sea 2 trở lên (Lv 700+).",
             slaLabel: "2 – 5 giờ",
@@ -801,25 +807,29 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Đã mở Sea 2 trở lên (Lv 700+)",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Định mức", value: "+10.000 Fragment" },
-            { label: "Thời gian", value: "2 – 5 giờ" },
+            { label: "Định mức", value: "+10.000 Fragment (-7%)" },
+            { label: "Mua nhiều", value: "x3 trở lên: 27K/gói" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
           allowMultiQuantity: true,
         },
         {
           slug: "bf-cay-20k-fragment",
-          name: "Cày Beli & Fragment · 20K Fragment",
-          variantLabel: "20K Fragment",
+          name: "Cày Beli & Fragment · 20K Fragment (Giảm 8%)",
+          variantLabel: "20K Fragment (-8%)",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 55_000,
+          originalPrice: 60_000,
+          badgeText: "-8%",
+          volumeTiers: [{ min_qty: 2, unit_price: 53_000 }],
           shortDescription:
-            "Kéo Raid tích lũy 20.000 Fragment — dùng thức tỉnh trái hoặc train Gear V4.",
+            "Kéo Raid cộng thêm 20.000 Fragment — gói lớn 55K (gốc 60K), mua từ x2 còn 53K.",
           description: buildBoostingDescription({
             headline: "Cày 20K Fragment Blox Fruits",
             bullets: [
-              "Kéo Raid tích lũy cộng thêm **+20.000 Fragment** (lưu ý: train Full Gear V4 cần tổng 26.750 Fragment).",
+              "Kéo Raid cộng thêm **+20.000 Fragment** (gói lớn giảm 8%, dùng thức tỉnh trái hoặc train V4).",
+              "Mua từ 2 gói giảm còn **53K/gói**.",
             ],
             requirement: "Đã mở Sea 2 trở lên (Lv 700+).",
             slaLabel: "3 – 8 giờ",
@@ -829,8 +839,8 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Đã mở Sea 2 trở lên (Lv 700+)",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Định mức", value: "+20.000 Fragment" },
-            { label: "Thời gian", value: "3 – 8 giờ" },
+            { label: "Định mức", value: "+20.000 Fragment (-8%)" },
+            { label: "Mua nhiều", value: "x2 trở lên: 53K/gói" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
           allowMultiQuantity: true,
@@ -853,22 +863,21 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-lay-cdk",
           name: "Lấy Vũ Khí Hiếm · Song Kiếm Oden (CDK)",
-          variantLabel: "CDK (45k)",
+          variantLabel: "CDK (70k)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 45_000,
+          price: 70_000,
           badgeText: "10 GÓI",
           isFeatured: true,
           shortDescription:
-            "Làm trọn 6 cuộn giấy Yama & Tushita tại Floating Turtle Mansion và lấy Song Kiếm Oden (CDK).",
+            "Hoàn thành 6 cuộn giấy Yama & Tushita và lấy Song Kiếm Oden (CDK).",
           description: buildBoostingDescription({
             headline: "Lấy Song Kiếm Oden — Cursed Dual Katana (CDK)",
             bullets: [
-              "Nhận nhiệm vụ tại Crypt Master (Floating Turtle Mansion), hoàn thành **3 thử thách Cuộn giấy Yama** và **3 thử thách Cuộn giấy Tushita**.",
-              "Đánh Boss **Cursed Skeleton** và nhận kiếm Mythical **Cursed Dual Katana (CDK)**.",
+              "Hoàn thành **3 cuộn giấy Yama** + **3 cuộn giấy Tushita**, hạ **Cursed Skeleton** nhận **CDK**.",
             ],
             requirement:
-              "Tài khoản **Lv 2200+ (Sea 3)**, đã có sẵn **Yama và Tushita đạt tối thiểu 350 Mastery mỗi cây** (nếu chưa có hãy đặt thêm gói Yama / Tushita trong nhóm này).",
+              "Sea 3 (**Lv 2200+**) và đã có sẵn **Yama & Tushita đạt 350+ Mastery**.",
             slaLabel: "4 – 12 giờ",
           }),
           slaHours: 12,
@@ -889,16 +898,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Yama",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 45_000,
           shortDescription:
-            "Săn đủ 30 nhiệm vụ Elite Hunter tại Sea 3 và rút Kiếm Yama ở đền thác nước Đảo Hydra.",
+            "Săn đủ 30 Elite Hunter tại Sea 3 và rút Kiếm Yama ở Đảo Hydra.",
           description: buildBoostingDescription({
             headline: "Lấy Kiếm Yama (30 Elite Hunter)",
             bullets: [
-              "Săn đủ **30 nhiệm vụ Elite / Player Hunter** tại Sea 3 (từ 20 có tỷ lệ ngẫu nhiên, đủ 30 rút chắc chắn).",
-              "Vào đền bí mật sau thác nước Đảo Hydra rút **Kiếm Yama** và gửi ảnh kho đồ.",
+              "Săn đủ **30 Elite / Player Hunter** tại Sea 3 và rút **Kiếm Yama** ở đền Đảo Hydra.",
             ],
-            requirement: "Tài khoản đã mở Sea 3 (Lv 1500+).",
+            requirement: "Đã mở Sea 3 (Lv 1500+).",
             slaLabel: "3 – 10 giờ",
           }),
           slaHours: 10,
@@ -917,16 +925,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Tushita",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 45_000,
           shortDescription:
-            "Vào cổng bí mật khi Rip Indra True Form xuất hiện, đốt 5 đuốc trên Floating Turtle và đánh Longma lấy Tushita.",
+            "Đốt 5 đuốc trên Floating Turtle khi có Rip Indra và hạ Longma lấy Tushita.",
           description: buildBoostingDescription({
             headline: "Lấy Kiếm Tushita (Sea 3)",
             bullets: [
-              "Vào cửa ẩn sau thác nước Đảo Hydra khi Boss **rip_indra True Form** đang xuất hiện.",
-              "Đốt đủ **5 ngọn đuốc** trên Floating Turtle trong 5 phút, sau đó hạ Boss **Longma (Lv 2000)** để nhận **Kiếm Tushita**.",
+              "Vào cổng bí mật khi có **rip_indra True Form**, đốt đủ **5 đuốc** và hạ **Longma** nhận **Tushita**.",
             ],
-            requirement: "Tài khoản đạt **Lv 2000+** tại Sea 3.",
+            requirement: "Đạt **Lv 2000+** tại Sea 3.",
             slaLabel: "3 – 12 giờ",
           }),
           slaHours: 12,
@@ -945,16 +952,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Mỏ Neo",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 45_000,
+          price: 70_000,
           shortDescription:
-            "Farm nguyên liệu biển chế tạo Monster Magnet tại Tiki Outpost và hạ Anchored Terrorshark lấy Shark Anchor.",
+            "Chế tạo Monster Magnet tại Tiki Outpost và hạ Anchored Terrorshark lấy Shark Anchor.",
           description: buildBoostingDescription({
             headline: "Lấy Mỏ Neo — Shark Anchor (Sea 3)",
             bullets: [
-              "Farm nguyên liệu biển (Shark Teeth, Mutant Teeth, Fool's Gold, Electric Wings, Terror Eyes) chế tạo **Shark Tooth Necklace → Terror Jaw → Monster Magnet** tại Tiki Outpost.",
-              "Dùng Monster Magnet gọi **Anchored Terrorshark** và gây đủ sát thương (>=10%) nhận **Shark Anchor**.",
+              "Farm nguyên liệu biển chế tạo **Monster Magnet** và hạ **Anchored Terrorshark** nhận **Shark Anchor**.",
             ],
-            requirement: "Tài khoản đã mở Sea 3 (khuyến nghị Lv 2000+).",
+            requirement: "Đã mở Sea 3 (khuyến nghị Lv 2000+).",
             slaLabel: "6 – 18 giờ",
           }),
           slaHours: 18,
@@ -973,17 +979,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Tam Bảo Kiếm",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 45_000,
+          price: 70_000,
           shortDescription:
-            "Săn NPC Legendary Sword Dealer mua Shisui, Saddi, Wando, cày 300 Mastery cả 3 thanh và ghép TTK.",
+            "Săn đủ 3 thanh Shisui, Saddi, Wando, cày 300 Mastery cả 3 và ghép TTK.",
           description: buildBoostingDescription({
             headline: "Lấy Tam Bảo Kiếm — True Triple Katana (TTK)",
             bullets: [
-              "Săn NPC Legendary Sword Dealer tại Sea 2 mua đủ 3 thanh **Shisui, Saddi, Wando** (2.000.000 Beli/thanh).",
-              "Cày đủ **300 Mastery** cả 3 thanh, sau đó gặp Mysterious Man mua ghép **True Triple Katana** (2.000.000 Beli).",
+              "Mua đủ **Shisui, Saddi, Wando**, cày **300 Mastery** cả 3 cây và ghép **True Triple Katana**.",
             ],
             requirement:
-              "Tài khoản đã mở Sea 2 và **có sẵn tối thiểu 8.000.000 Beli** (6M mua 3 kiếm + 2M phí ghép TTK; nếu thiếu hãy đặt kèm gói Beli).",
+              "Đã mở Sea 2 và **có sẵn tối thiểu 8.000.000 Beli** trong acc (6M mua 3 kiếm + 2M ghép).",
             slaLabel: "8 – 24 giờ",
           }),
           slaHours: 24,
@@ -1003,17 +1008,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Soul Guitar",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 23_000,
+          price: 35_000,
           shortDescription:
-            "Giải chuỗi câu đố Trăng Tròn tại Haunted Castle và farm đủ nguyên liệu chế tạo Soul Guitar (Skull Guitar).",
+            "Giải câu đố Trăng Tròn tại Haunted Castle và farm đủ nguyên liệu chế Soul Guitar.",
           description: buildBoostingDescription({
             headline: "Lấy Súng Soul Guitar / Skull Guitar (Sea 3)",
             bullets: [
-              "Cầu nguyện tại bia mộ Đảo Ma (Haunted Castle) vào đêm **Trăng Tròn (Full Moon)** và giải đủ các bước câu đố (6 Living Zombies, bia mộ, cúp, bảng màu, ống nước).",
-              "Farm đủ **500 Bones + 250 Ectoplasm + 1 Dark Fragment** và chế tạo tại Weird Machine.",
+              "Giải trọn chuỗi câu đố **Trăng Tròn** tại Haunted Castle, farm **500 Bones + 250 Ectoplasm + 1 Dark Fragment** và chế **Soul Guitar**.",
             ],
             requirement:
-              "Tài khoản đạt **Lv 2300+ (Sea 3)** và có sẵn **5.000 Fragments** để chế tạo súng.",
+              "Đạt **Lv 2300+ (Sea 3)** và có sẵn **5.000 Fragments**.",
             slaLabel: "3 – 12 giờ",
           }),
           slaHours: 12,
@@ -1032,16 +1036,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Fox Lamp",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 45_000,
           shortDescription:
-            "Săn Kitsune Island (Danger 6 · Trăng Xanh), gom 15+ Azure Embers mỗi lượt dâng Miếu Cáo đến khi ra Fox Lamp.",
+            "Săn Kitsune Island (Trăng Xanh), dâng Azure Embers lặp lại đến khi ra Fox Lamp.",
           description: buildBoostingDescription({
             headline: "Lấy Kiếm Fox Lamp — Kitsune Shrine (Sea 3)",
             bullets: [
-              "Đi thuyền vào **Sea Danger Level 6** lúc **Trăng Xanh (Blue Moon)** tìm Đảo Cáo (Kitsune Island).",
-              "Thu thập từ **15 Azure Embers** trở lên mỗi lượt dâng Miếu Cáo (vì phần thưởng rơi ngẫu nhiên, shop chạy lặp đến khi nhận được **Fox Lamp**).",
+              "Săn **Kitsune Island** lúc Trăng Xanh, dâng 15+ Azure Embers mỗi lượt đến khi ra **Fox Lamp**.",
             ],
-            requirement: "Tài khoản đã mở Sea 3 (khuyến nghị Lv 2000+).",
+            requirement: "Đã mở Sea 3 (khuyến nghị Lv 2000+).",
             slaLabel: "6 – 24 giờ",
           }),
           slaHours: 24,
@@ -1060,16 +1063,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Full Đảo Cáo",
           variantSortOrder: 7,
           isPrimaryCard: false,
-          price: 60_000,
+          price: 90_000,
           shortDescription:
-            "Săn Kitsune Shrine lấy đủ bộ vật phẩm Đảo Cáo: Fox Lamp, Kitsune Mask, Kitsune Ribbon và Danh hiệu.",
+            "Săn Kitsune Shrine lấy đủ bộ: Fox Lamp, Kitsune Mask, Kitsune Ribbon & Danh hiệu.",
           description: buildBoostingDescription({
             headline: "Full Đảo Cáo — Trọn bộ vật phẩm Kitsune Shrine",
             bullets: [
-              "Săn lặp Đảo Cáo & Azure Embers (15+ ngọn/lượt) cho đến khi đủ bộ phần thưởng Miếu Cáo.",
-              "Bao gồm: **Fox Lamp, Kitsune Mask, Kitsune Ribbon và Danh hiệu** (không bao gồm tỷ lệ ra Trái Kitsune vật lý).",
+              "Săn lặp Miếu Cáo đến khi đủ bộ: **Fox Lamp, Kitsune Mask, Kitsune Ribbon và Danh hiệu** (không gồm Trái Kitsune vật lý).",
             ],
-            requirement: "Tài khoản đã mở Sea 3 (khuyến nghị Lv 2000+).",
+            requirement: "Đã mở Sea 3 (khuyến nghị Lv 2000+).",
             slaLabel: "12 – 36 giờ",
           }),
           slaHours: 36,
@@ -1088,17 +1090,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Yoru V2",
           variantSortOrder: 8,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 45_000,
           shortDescription:
-            "Làm chuỗi nhiệm vụ Thư tình (Love Letter Quest) nâng cấp Gamepass Dark Blade lên Yoru V2.",
+            "Làm chuỗi nhiệm vụ Thư tình nâng cấp Gamepass Dark Blade lên Yoru V2.",
           description: buildBoostingDescription({
             headline: "Nâng Cấp Yoru V2 (Dark Blade V2)",
             bullets: [
-              "Thực hiện chuỗi nhiệm vụ gặp NPC Son và thu thập các lá thư tình tại Sea 1 / Sea 2.",
-              "Mở khóa nâng cấp **Dark Blade V2** (tăng tầm đánh và sát thương chiêu Z, X).",
+              "Hoàn thành chuỗi nhiệm vụ Love Letter để mở nâng cấp **Dark Blade V2**.",
             ],
             requirement:
-              "Tài khoản **đã sở hữu sẵn Gamepass Dark Blade (Yoru V1)** và khuyến nghị đạt 300+ Mastery.",
+              "Đã sở hữu sẵn **Gamepass Dark Blade (Yoru V1)**.",
             slaLabel: "2 – 6 giờ",
           }),
           slaHours: 6,
@@ -1118,17 +1119,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Yoru V3",
           variantSortOrder: 9,
           isPrimaryCard: false,
-          price: 75_000,
+          price: 115_000,
           shortDescription:
-            "Săn Fist of Darkness, phối hợp triệu hồi Râu Đen tại Sea 2 và mở khóa Skin trắng Slayer Skin cho Dark Blade.",
+            "Săn Fist of Darkness & triệu hồi Râu Đen tại Sea 2 mở Skin trắng Slayer Skin (Yoru V3).",
           description: buildBoostingDescription({
             headline: "Mở Khóa Yoru V3 — Slayer Skin (Dark Blade)",
             bullets: [
-              "Săn đủ điều kiện **Fist of Darkness**, triệu hồi Boss Darkbeard tại Dark Arena và kích hoạt nút ẩn ở Graveyard (Sea 2).",
-              "Mở khóa **Slayer Skin (Yoru V3 hiệu ứng màu trắng)** cho Dark Blade.",
+              "Săn **Fist of Darkness**, triệu hồi **Darkbeard** và kích hoạt nút ẩn Graveyard mở **Slayer Skin (Yoru V3)**.",
             ],
             requirement:
-              "Đã sở hữu **Dark Blade V2**, mở **Sea 2** và đã nâng **Tộc V3** (Human / Mink / Shark / Angel).",
+              "Đã có **Dark Blade V2**, mở **Sea 2** và đã lên **Tộc V3**.",
             slaLabel: "8 – 24 giờ",
           }),
           slaHours: 24,
@@ -1153,7 +1153,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Tộc V1 / V2 / V3",
       icon: "race_v1_v3",
       summary:
-        "Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg (V2/V3 từ 3k; Cyborg V2 tặng công V3) · Mở Cyborg V1 & Quỷ V1 (30k).",
+        "Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg (V2/V3 từ 5k; Cyborg V2 kèm công V3) · Mở Cyborg V1 & Quỷ V1 (45k).",
       accentTone: "amber",
       sortOrderBase: 60,
       packages: [
@@ -1163,18 +1163,17 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Lấy Cyborg V1",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 30_000,
+          price: 45_000,
           badgeText: "13 GÓI",
           shortDescription:
-            "Săn Fist of Darkness nạp máy Hot & Cold, đi Raid Law (Order) lấy Core Brain (5%) và mua Cyborg V1 (2.500 Frag).",
+            "Nạp Fist of Darkness, đi Law Raid lấy Core Brain và mở Tộc Cyborg V1.",
           description: buildBoostingDescription({
             headline: "Lấy Tộc Cyborg V1 (Sea 2)",
             bullets: [
-              "Săn **Fist of Darkness** nạp vào máy phòng thí nghiệm tại đảo Hot & Cold (Sea 2).",
-              "Đi **Law Raid (Order)** săn **Core Brain** (tỷ lệ rơi 5%) và vào phòng bí mật kích hoạt **Tộc Cyborg V1**.",
+              "Nạp **Fist of Darkness** tại Hot & Cold, đi **Law Raid** săn **Core Brain** và mở **Tộc Cyborg V1**.",
             ],
             requirement:
-              "Đã mở Sea 2 và có sẵn tối thiểu **2.500 Fragments** để mua Tộc Cyborg (cộng thêm Fragment mua chip Law nếu cần).",
+              "Đã mở Sea 2 và có sẵn tối thiểu **2.500 Fragments** để mua tộc.",
             slaLabel: "4 – 16 giờ",
           }),
           slaHours: 16,
@@ -1183,8 +1182,8 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Tùy chọn", value: "13 gói Tộc V1 / V2 / V3" },
-            { label: "Giá từ", value: "3.000 ₫ (V2/V3) · 30.000 ₫ (V1)" },
-            { label: "Cyborg", value: "Đặt Cyborg V2 (3k) hỗ trợ thêm V3" },
+            { label: "Giá từ", value: "5.000 ₫ (V2/V3) · 45.000 ₫ (V1)" },
+            { label: "Cyborg", value: "Đặt Cyborg V2 (5k) kèm công V3" },
           ],
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
@@ -1194,16 +1193,15 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Lấy Quỷ V1",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 45_000,
           shortDescription:
-            "Farm 100 Ectoplasm và săn Boss Cursed Captain lấy Hellfire Torch đổi Tộc Quỷ (Ghoul V1) trên Tàu Ma.",
+            "Farm 100 Ectoplasm và săn Cursed Captain lấy Hellfire Torch đổi Tộc Quỷ V1.",
           description: buildBoostingDescription({
             headline: "Lấy Tộc Quỷ — Ghoul V1 (Sea 2)",
             bullets: [
-              "Farm đủ **100 Ectoplasm** trên Tàu Ma (Cursed Ship) và hạ Boss **Cursed Captain** đến khi rơi **Hellfire Torch**.",
-              "Đổi **Tộc Quỷ (Ghoul V1)** tại NPC Experimic trong khu bếp Tàu Ma.",
+              "Farm **100 Ectoplasm** + săn **Hellfire Torch** (Cursed Captain) và đổi **Ghoul V1** trên Tàu Ma.",
             ],
-            requirement: "Tài khoản đạt **Lv 1000+** tại Sea 2.",
+            requirement: "Đạt **Lv 1000+** tại Sea 2.",
             slaLabel: "3 – 12 giờ",
           }),
           slaHours: 12,
@@ -1219,19 +1217,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-nguoi-v2",
           name: "Lấy Tộc V1/V2/V3 · Tộc Người (Human) V2",
-          variantLabel: "Người V2 (3k)",
+          variantLabel: "Người V2 (5k)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           shortDescription:
-            "Làm nhiệm vụ Alchemist tìm 3 bông hoa (Đỏ, Xanh, Vàng) nâng cấp Tộc Người lên V2.",
+            "Tìm 3 bông hoa tại Alchemist nâng cấp Tộc Người lên V2.",
           description: buildBoostingDescription({
             headline: "Up Tộc Người (Human) V2",
             bullets: [
-              "Gặp NPC **Alchemist** (Green Zone, Sea 2), thu thập đủ **3 bông hoa** (Đỏ ban ngày, Xanh ban đêm, Vàng rơi từ quái Sea 2) và nâng lên **Human V2**.",
+              "Thu thập đủ **3 bông hoa** (Đỏ, Xanh, Vàng) cho NPC Alchemist nâng lên **Human V2**.",
             ],
             requirement:
-              "Đang là Tộc Người V1, **Lv 850+**, đã hoàn thành **Colosseum (Bartilo) Quest** và có sẵn **500.000 Beli**.",
+              "Human V1, **Lv 850+**, xong Bartilo Quest và sẵn **500.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1245,19 +1243,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-nguoi-v3",
           name: "Lấy Tộc V1/V2/V3 · Tộc Người (Human) V3",
-          variantLabel: "Người V3 (3k)",
+          variantLabel: "Người V3 (5k)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           shortDescription:
-            "Nhận nhiệm vụ Arowe hạ 3 Boss Sea 2 (Diamond, Jeremy, Orbitus) để mở khóa Human V3 (Last Resort).",
+            "Hạ 3 Boss Sea 2 (Diamond, Jeremy, Orbitus) mở khóa Human V3.",
           description: buildBoostingDescription({
             headline: "Up Tộc Người (Human) V3",
             bullets: [
-              "Nhận nhiệm vụ từ NPC **Arowe**, đánh 3 Boss Sea 2 (Diamond, Jeremy, Orbitus) và mở kỹ năng **Last Resort (Human V3)**.",
+              "Hoàn thành nhiệm vụ Arowe hạ 3 Boss Sea 2 mở kỹ năng **Last Resort (Human V3)**.",
             ],
             requirement:
-              "Đã có Human V2, **Lv 1000+**, đã hạ Don Swan và có sẵn **2.000.000 Beli**.",
+              "Human V2, **Lv 1000+**, đã hạ Don Swan và sẵn **2.000.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1271,19 +1269,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-tho-v2",
           name: "Lấy Tộc V1/V2/V3 · Tộc Thỏ (Mink) V2",
-          variantLabel: "Thỏ V2 (3k)",
+          variantLabel: "Thỏ V2 (5k)",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           shortDescription:
-            "Hoàn thành nhiệm vụ Alchemist tìm 3 bông hoa nâng cấp Tộc Thỏ (Mink) lên V2.",
+            "Tìm 3 bông hoa nâng cấp Tộc Thỏ (Mink) lên V2.",
           description: buildBoostingDescription({
             headline: "Up Tộc Thỏ (Mink) V2",
             bullets: [
-              "Thu thập 3 bông hoa cho NPC Alchemist tại Sea 2 và nâng cấp **Mink V2** (tăng tốc độ chạy và giảm tiêu hao né).",
+              "Thu thập 3 bông hoa cho NPC Alchemist nâng cấp **Mink V2**.",
             ],
             requirement:
-              "Đang là Tộc Thỏ V1, Lv 850+, xong Colosseum (Bartilo) Quest và có sẵn **500.000 Beli**.",
+              "Mink V1, Lv 850+, xong Bartilo Quest và sẵn **500.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1297,19 +1295,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-tho-v3",
           name: "Lấy Tộc V1/V2/V3 · Tộc Thỏ (Mink) V3",
-          variantLabel: "Thỏ V3 (3k)",
+          variantLabel: "Thỏ V3 (5k)",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           shortDescription:
-            "Thu thập 30 rương theo nhiệm vụ Arowe để mở khóa kỹ năng Agility (Mink V3).",
+            "Nhặt 30 rương theo nhiệm vụ Arowe mở khóa Agility (Mink V3).",
           description: buildBoostingDescription({
             headline: "Up Tộc Thỏ (Mink) V3",
             bullets: [
-              "Nhận nhiệm vụ tại Arowe, nhặt đủ **30 rương** và kích hoạt kỹ năng **Agility (Mink V3)**.",
+              "Nhặt đủ **30 rương** theo nhiệm vụ Arowe mở kỹ năng **Agility (Mink V3)**.",
             ],
             requirement:
-              "Đã có Mink V2, Lv 1000+, đã hạ Don Swan và có sẵn **2.000.000 Beli**.",
+              "Mink V2, Lv 1000+, đã hạ Don Swan và sẵn **2.000.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1323,19 +1321,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-ca-v2",
           name: "Lấy Tộc V1/V2/V3 · Tộc Cá (Shark) V2",
-          variantLabel: "Cá V2 (3k)",
+          variantLabel: "Cá V2 (5k)",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           shortDescription:
-            "Hoàn thành nhiệm vụ 3 bông hoa nâng cấp Tộc Cá lên V2 (miễn sát thương nước).",
+            "Làm nhiệm vụ 3 bông hoa nâng cấp Tộc Cá lên V2 (miễn sát thương nước).",
           description: buildBoostingDescription({
             headline: "Up Tộc Cá (Shark) V2",
             bullets: [
-              "Hoàn thành nhiệm vụ Alchemist mở khóa **Shark V2** (bơi dưới nước không mất máu).",
+              "Hoàn thành nhiệm vụ Alchemist mở **Shark V2** (bơi nước không mất máu).",
             ],
             requirement:
-              "Đang là Tộc Cá V1, Lv 850+, xong Colosseum (Bartilo) Quest và có sẵn **500.000 Beli**.",
+              "Shark V1, Lv 850+, xong Bartilo Quest và sẵn **500.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1349,19 +1347,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-ca-v3",
           name: "Lấy Tộc V1/V2/V3 · Tộc Cá (Shark) V3",
-          variantLabel: "Cá V3 (5k)",
+          variantLabel: "Cá V3 (10k)",
           variantSortOrder: 7,
           isPrimaryCard: false,
-          price: 5_000,
+          price: 10_000,
           shortDescription:
-            "Săn 1 Sea Beast theo nhiệm vụ Arowe để mở khóa Water Body (Shark V3).",
+            "Săn 1 Sea Beast mở khóa kỹ năng Water Body (Shark V3).",
           description: buildBoostingDescription({
             headline: "Up Tộc Cá (Shark) V3",
             bullets: [
-              "Nhận nhiệm vụ từ Arowe, hạ **1 Sea Beast** tại Sea 2 và mở khóa kỹ năng giảm sát thương **Water Body (Shark V3)**.",
+              "Hạ **1 Sea Beast** tại Sea 2 theo nhiệm vụ Arowe mở kỹ năng **Water Body (Shark V3)**.",
             ],
             requirement:
-              "Đã có Shark V2, Lv 1000+, đã hạ Don Swan và có sẵn **2.000.000 Beli**.",
+              "Shark V2, Lv 1000+, đã hạ Don Swan và sẵn **2.000.000 Beli**.",
             slaLabel: "1 – 3 giờ",
           }),
           slaHours: 3,
@@ -1375,19 +1373,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-thien-than-v2",
           name: "Lấy Tộc V1/V2/V3 · Tộc Thiên Thần (Angel) V2",
-          variantLabel: "Thiên Thần V2 (3k)",
+          variantLabel: "Thiên Thần V2 (5k)",
           variantSortOrder: 8,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           shortDescription:
-            "Làm nhiệm vụ 3 bông hoa tại Alchemist nâng cấp Tộc Thiên Thần lên V2.",
+            "Làm nhiệm vụ 3 bông hoa nâng cấp Tộc Thiên Thần lên V2.",
           description: buildBoostingDescription({
             headline: "Up Tộc Thiên Thần (Angel) V2",
             bullets: [
-              "Hoàn thành nhiệm vụ 3 bông hoa nâng cấp **Angel V2** (tăng độ cao nhảy trên không và giảm tiêu hao năng lượng nhảy).",
+              "Hoàn thành nhiệm vụ 3 bông hoa mở khóa **Angel V2**.",
             ],
             requirement:
-              "Đang là Tộc Thiên Thần V1, Lv 850+, xong Colosseum (Bartilo) Quest và có sẵn **500.000 Beli**.",
+              "Angel V1, Lv 850+, xong Bartilo Quest và sẵn **500.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1401,19 +1399,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-thien-than-v3",
           name: "Lấy Tộc V1/V2/V3 · Tộc Thiên Thần (Angel) V3",
-          variantLabel: "Thiên Thần V3 (5k)",
+          variantLabel: "Thiên Thần V3 (10k)",
           variantSortOrder: 9,
           isPrimaryCard: false,
-          price: 5_000,
+          price: 10_000,
           shortDescription:
-            "Hoàn thành nhiệm vụ hạ 1 người chơi cùng tộc Angel để mở khóa kỹ năng hồi máu Heavenly Blood (Angel V3).",
+            "Hạ 1 người chơi cùng tộc Angel mở khóa Heavenly Blood (Angel V3).",
           description: buildBoostingDescription({
             headline: "Up Tộc Thiên Thần (Angel) V3",
             bullets: [
-              "Hoàn thành nhiệm vụ Arowe hạ 1 người chơi cùng tộc Thiên Thần và kích hoạt **Heavenly Blood (Angel V3)**.",
+              "Hoàn thành nhiệm vụ Arowe hạ 1 người chơi cùng tộc mở **Heavenly Blood (Angel V3)**.",
             ],
             requirement:
-              "Đã có Angel V2, Lv 1000+, đã hạ Don Swan và có sẵn **2.000.000 Beli**.",
+              "Angel V2, Lv 1000+, đã hạ Don Swan và sẵn **2.000.000 Beli**.",
             slaLabel: "1 – 3 giờ",
           }),
           slaHours: 3,
@@ -1427,19 +1425,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-quy-v2",
           name: "Lấy Tộc V1/V2/V3 · Tộc Quỷ (Ghoul) V2",
-          variantLabel: "Quỷ V2 (3k)",
+          variantLabel: "Quỷ V2 (5k)",
           variantSortOrder: 10,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           shortDescription:
-            "Hoàn thành nhiệm vụ 3 bông hoa nâng cấp Tộc Quỷ lên V2 (hút máu khi đánh cận chiến).",
+            "Làm nhiệm vụ 3 bông hoa nâng cấp Tộc Quỷ lên V2 (hút máu cận chiến).",
           description: buildBoostingDescription({
             headline: "Up Tộc Quỷ (Ghoul) V2",
             bullets: [
-              "Hoàn thành nhiệm vụ 3 bông hoa mở khóa nội tại hút máu **Ghoul V2**.",
+              "Hoàn thành nhiệm vụ 3 bông hoa mở nội tại hút máu **Ghoul V2**.",
             ],
             requirement:
-              "Đang là Tộc Quỷ V1, Lv 850+, xong Colosseum (Bartilo) Quest và có sẵn **500.000 Beli**.",
+              "Ghoul V1, Lv 850+, xong Bartilo Quest và sẵn **500.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1453,19 +1451,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-toc-quy-v3",
           name: "Lấy Tộc V1/V2/V3 · Tộc Quỷ (Ghoul) V3",
-          variantLabel: "Quỷ V3 (8k)",
+          variantLabel: "Quỷ V3 (15k)",
           variantSortOrder: 11,
           isPrimaryCard: false,
-          price: 8_000,
+          price: 15_000,
           shortDescription:
-            "Hoàn thành nhiệm vụ hạ 5 người chơi tại Sea 2 để nâng cấp Ghoul V3 (Heightened Senses).",
+            "Hạ 5 người chơi tại Sea 2 nâng cấp Ghoul V3 (Heightened Senses).",
           description: buildBoostingDescription({
             headline: "Up Tộc Quỷ (Ghoul) V3",
             bullets: [
-              "Hoàn thành thử thách Arowe hạ 5 người chơi và mở khóa kỹ năng **Heightened Senses (Ghoul V3)**.",
+              "Hoàn thành thử thách Arowe hạ 5 người chơi mở kỹ năng **Heightened Senses (Ghoul V3)**.",
             ],
             requirement:
-              "Đã có Ghoul V2, Lv 1000+, đã hạ Don Swan và có sẵn **2.000.000 Beli**.",
+              "Ghoul V2, Lv 1000+, đã hạ Don Swan và sẵn **2.000.000 Beli**.",
             slaLabel: "1 – 4 giờ",
           }),
           slaHours: 4,
@@ -1482,18 +1480,17 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Cyborg V2 (Free V3)",
           variantSortOrder: 12,
           isPrimaryCard: false,
-          price: 3_000,
+          price: 5_000,
           badgeText: "KÈM V3",
           shortDescription:
-            "Nâng cấp Cyborg V2 (3k) kèm hỗ trợ hoàn thành nhiệm vụ Cyborg V3 miễn phí công khi acc đủ điều kiện.",
+            "Nâng Cyborg V2 (5k) kèm hỗ trợ làm nhiệm vụ Cyborg V3 miễn phí công khi acc đủ điều kiện.",
           description: buildBoostingDescription({
             headline: "Up Tộc Cyborg V2 + Hỗ Trợ Công Cyborg V3",
             bullets: [
-              "Làm nhiệm vụ 3 bông hoa lên **Cyborg V2** (phí trong game 500.000 Beli).",
-              "Hỗ trợ hoàn thành luôn nhiệm vụ **Cyborg V3 (Energy Core)** không tính thêm công khi tài khoản có sẵn 2.000.000 Beli và 1 trái vật lý bất kỳ để đưa NPC Arowe xem (không mất trái).",
+              "Nâng **Cyborg V2** và hỗ trợ mở luôn **Cyborg V3** không tính thêm công khi acc có sẵn 2.5M Beli & 1 trái vật lý bất kỳ.",
             ],
             requirement:
-              "Đang là Cyborg V1, Sea 2 (Lv 1000+), đã hạ Don Swan & có sẵn **2.500.000 Beli** (500k V2 + 2M V3).",
+              "Cyborg V1, Sea 2 (Lv 1000+), đã hạ Don Swan & sẵn **2.500.000 Beli**.",
             slaLabel: "30 phút – 2 giờ",
           }),
           slaHours: 2,
@@ -1517,7 +1514,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Tộc V4 & Boss",
       icon: "race_v4",
       summary:
-        "Gạt cần A–Z (30k), 1/2/3 Gear (15k–45k), Full Gear thường (60k) / Cyborg (75k), Rip Indra & Dough King (15k).",
+        "Gạt cần A–Z (45k), 1/2/3 Gear (25k / 48k / 70k), Full Gear thường (95k) / Cyborg (115k), Rip Indra & Dough King (25k).",
       accentTone: "sky",
       sortOrderBase: 70,
       packages: [
@@ -1527,18 +1524,18 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Gạt Cần A–Z",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 30_000,
+          price: 45_000,
           badgeText: "V4 · 8 GÓI",
           isFeatured: true,
           shortDescription:
-            "Hạ Rip Indra & Dough King lấy Mirror Fractal, săn Mirage Island tìm Blue Gear và gạt cần mở cửa Trial V4.",
+            "Hạ Rip Indra & Dough King lấy Mirror Fractal, săn Mirage tìm Blue Gear và gạt cần mở cửa Trial V4.",
           description: buildBoostingDescription({
             headline: "Gạt Cần A–Z — Mở Khóa Temple of Time (V4)",
             bullets: [
-              "Hỗ trợ điều kiện Boss **rip_indra True Form** và **Dough King** lấy **Mirror Fractal (Mảnh Gương)** nếu acc chưa có.",
-              "Tìm **Mirage Island** vào ban đêm (Sea Danger 4–5), cộng hưởng Mirror Fractal với mặt trăng để nhặt **Blue Gear (Bánh Răng Xanh)** và gạt cần tại Great Tree.",
+              "Hỗ trợ hạ **rip_indra** & **Dough King** lấy **Mirror Fractal** nếu acc chưa có.",
+              "Tìm **Mirage Island**, cộng hưởng mặt trăng nhặt **Blue Gear** và gạt cần tại Great Tree.",
             ],
-            requirement: "Tài khoản đã mở **Sea 3 (Lv 1500+)** và đã lên **Tộc V3**.",
+            requirement: "Đã mở **Sea 3 (Lv 1500+)** và đã lên **Tộc V3**.",
             slaLabel: "4 – 16 giờ",
           }),
           slaHours: 16,
@@ -1558,17 +1555,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Up 1 Gear",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
           shortDescription:
-            "Đi Trial Trăng Tròn và train Ancient One để lắp thêm 1 Gear V4 theo yêu cầu.",
+            "Đi Trial Trăng Tròn và train Ancient One lắp thêm 1 Gear V4.",
           description: buildBoostingDescription({
             headline: "Up 1 Gear Tộc V4",
             bullets: [
-              "Tham gia Trial V4 vào đêm **Trăng Tròn (Full Moon)** và hoàn thành phần train Ancient One để lắp thêm **1 Gear**.",
-              "Ghi rõ loại Gear muốn chọn ở phần ghi chú đơn.",
+              "Đi Trial Trăng Tròn và train Ancient One lắp thêm **+1 Gear V4** theo ghi chú.",
             ],
             requirement:
-              "Đã gạt cần mở cửa Trial V4 và có sẵn Fragment theo bậc train (Stage 2: 1.000 · Stage 3: 1.500 · Stage 4: 6.750 · Stage 5: 17.500).",
+              "Đã gạt cần V4 và sẵn Fragment theo bậc train (Stage 2: 1K · Stage 3: 1.5K · Stage 4: 6.75K · Stage 5: 17.5K).",
             slaLabel: "2 – 8 giờ",
           }),
           slaHours: 8,
@@ -1581,52 +1577,54 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         },
         {
           slug: "bf-v4-2-gear",
-          name: "Tộc V4 & Boss · Up 2 Gear V4",
-          variantLabel: "Up 2 Gear",
+          name: "Tộc V4 & Boss · Up 2 Gear V4 (Giảm 4%)",
+          variantLabel: "Up 2 Gear (-4%)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 48_000,
+          originalPrice: 50_000,
           shortDescription:
-            "Đi Trial Trăng Tròn và train Ancient One hoàn tất thêm 2 Gear V4.",
+            "Đi Trial Trăng Tròn & train mở thêm 2 Gear V4 — gói lớn giảm nhẹ 48K (gốc 50K).",
           description: buildBoostingDescription({
             headline: "Up 2 Gear Tộc V4",
             bullets: [
-              "Hoàn thành 2 lượt Trial Trăng Tròn + các buổi train tương ứng để mở **2 Gear V4**.",
+              "Hoàn thành 2 lượt Trial Trăng Tròn + train mở **+2 Gear V4** (giảm nhẹ 4% so với đặt lẻ).",
             ],
             requirement:
-              "Đã gạt cần V4 và có đủ Fragment cho các bậc train tương ứng.",
+              "Đã gạt cần V4 và đủ Fragment cho các bậc train tương ứng.",
             slaLabel: "4 – 12 giờ",
           }),
           slaHours: 12,
           slaLabel: "4 – 12 giờ",
           servicePrerequisite: "Đã gạt cần V4 · Đủ Fragment train Gear",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [{ label: "Nâng cấp", value: "+2 Gear V4" }],
+          customSpecs: [{ label: "Nâng cấp", value: "+2 Gear V4 (-4%)" }],
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
         {
           slug: "bf-v4-3-gear",
-          name: "Tộc V4 & Boss · Up 3 Gear V4",
-          variantLabel: "Up 3 Gear",
+          name: "Tộc V4 & Boss · Up 3 Gear V4 (Giảm 7%)",
+          variantLabel: "Up 3 Gear (-7%)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 45_000,
+          price: 70_000,
+          originalPrice: 75_000,
           shortDescription:
-            "Đi Trial và hoàn thành các bài train nâng cấp thêm 3 Gear V4.",
+            "Đi Trial & train nâng thêm 3 Gear V4 — gói lớn giảm nhẹ 70K (gốc 75K).",
           description: buildBoostingDescription({
             headline: "Up 3 Gear Tộc V4",
             bullets: [
-              "Đi Trial Trăng Tròn và hoàn thành train Ancient One cho đủ **3 Gear V4**.",
+              "Hoàn thành 3 lượt Trial + train mở **+3 Gear V4** (giảm nhẹ 7% so với đặt lẻ).",
             ],
             requirement:
-              "Đã gạt cần V4 và có đủ Fragment train theo bậc hiện tại.",
+              "Đã gạt cần V4 và đủ Fragment train theo bậc hiện tại.",
             slaLabel: "6 – 18 giờ",
           }),
           slaHours: 18,
           slaLabel: "6 – 18 giờ",
           servicePrerequisite: "Đã gạt cần V4 · Đủ Fragment train Gear",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [{ label: "Nâng cấp", value: "+3 Gear V4" }],
+          customSpecs: [{ label: "Nâng cấp", value: "+3 Gear V4 (-7%)" }],
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
         {
@@ -1635,19 +1633,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Full Gear (Thường)",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 60_000,
+          price: 95_000,
+          originalPrice: 125_000,
           badgeText: "5 TRIALS",
           shortDescription:
-            "Up trọn bộ Full Gear V4 (5 Trial · 10 bậc train) cho tộc Người, Thỏ, Cá, Thiên Thần, Quỷ.",
+            "Trọn bộ Full Gear V4 (5 Trial · 10 bậc train) cho Người, Thỏ, Cá, Thiên Thần, Quỷ — gói lớn 95K.",
           description: buildBoostingDescription({
             headline:
               "Full Gear V4 (Tộc Thường: Người / Thỏ / Cá / Thiên Thần / Quỷ)",
             bullets: [
-              "Hoàn thành đủ **5 lượt Trial Trăng Tròn** và toàn bộ **10 bậc train** tại Ancient One (Stage 1 → Stage 5).",
-              "Ghi rõ tổ hợp Gear mong muốn (VD: 2 đỏ 1 xanh) ở phần ghi chú để lắp đúng cấu hình.",
+              "Hoàn thành đủ **5 Trial Trăng Tròn** và **10 bậc train** (Stage 1→5), lắp Gear đúng ghi chú.",
             ],
             requirement:
-              "Đã gạt cần V4 và có sẵn **26.750 Fragments** cho toàn bộ 10 bậc train (1.000 + 1.500 + 6.750 + 17.500; thiếu hãy đặt kèm gói Fragment).",
+              "Đã gạt cần V4 và sẵn **26.750 Fragments** cho đủ 10 bậc train.",
             slaLabel: "12 – 24 giờ",
           }),
           slaHours: 24,
@@ -1667,17 +1665,17 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Full Gear (Cyborg)",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 75_000,
+          price: 115_000,
+          originalPrice: 125_000,
           shortDescription:
-            "Up trọn bộ Full Gear V4 (5 Trial né bom · 10 bậc train) cho Tộc Cyborg.",
+            "Trọn bộ Full Gear V4 (5 Trial né bom · 10 bậc train) cho Tộc Cyborg — gói lớn 115K.",
           description: buildBoostingDescription({
             headline: "Full Gear V4 (Tộc Cyborg)",
             bullets: [
-              "Vượt đủ **5 lượt Trial né bom Cyborg** và hoàn thành toàn bộ **10 bậc train** tại Ancient One.",
-              "Lắp Gear Energy Control / Aftershock đúng theo ghi chú của bạn.",
+              "Vượt đủ **5 lượt Trial né bom Cyborg** và hoàn thành **10 bậc train** tại Ancient One.",
             ],
             requirement:
-              "Đang là **Cyborg V3 đã gạt cần** và có sẵn **26.750 Fragments** cho đủ 10 bậc train.",
+              "Cyborg V3 đã gạt cần và sẵn **26.750 Fragments** cho đủ 10 bậc train.",
             slaLabel: "12 – 30 giờ",
           }),
           slaHours: 30,
@@ -1697,16 +1695,18 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Đánh Rip Indra",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 2, unit_price: 24_000 }],
           shortDescription:
-            "Triệu hồi & hạ Boss rip_indra True Form (Castle on the Sea) lấy Mũ Valkyrie và mở cổng dịch chuyển Sea 3.",
+            "Triệu hồi & hạ Boss rip_indra True Form lấy Mũ Valkyrie và mở cổng dịch chuyển Sea 3.",
           description: buildBoostingDescription({
             headline: "Đánh Boss rip_indra True Form (Sea 3)",
             bullets: [
-              "Triệu hồi Boss **rip_indra True Form** bằng God's Chalice + 3 màu Haki Huyền thoại (Pure Red, Snow White, Winter Sky).",
-              "Gây đủ sát thương nhận phần thưởng (Mũ **Valkyrie Helm**, mở hệ thống **Portal Sea 3** và điều kiện V4 / Tushita).",
+              "Triệu hồi & hạ **rip_indra True Form** nhận **Valkyrie Helm**, mở **Portal Sea 3** và điều kiện V4.",
+              "Đặt từ 2 lượt giảm nhẹ còn **24K/lượt**.",
             ],
-            requirement: "Tài khoản đã mở Sea 3 (Lv 1500+).",
+            requirement: "Đã mở Sea 3 (Lv 1500+).",
             slaLabel: "1 – 4 giờ",
           }),
           slaHours: 4,
@@ -1715,7 +1715,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Boss", value: "rip_indra (True Form)" },
-            { label: "Phần thưởng", value: "Valkyrie Helm + Mở Portal Sea 3" },
+            { label: "Mua nhiều", value: "x2 trở lên: 24K/lượt" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
@@ -1725,16 +1725,18 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Đánh Dough King",
           variantSortOrder: 7,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 2, unit_price: 24_000 }],
           shortDescription:
-            "Chế Sweet Chalice triệu hồi & hạ Dough King tại Cake Land lấy Mirror Fractal, Red Key và Pale Scarf.",
+            "Chế Sweet Chalice & hạ Dough King lấy Mirror Fractal, Red Key và Pale Scarf.",
           description: buildBoostingDescription({
             headline: "Đánh Boss Dough King (Lấy Mirror Fractal & Red Key)",
             bullets: [
-              "Chế tạo **Sweet Chalice** (God's Chalice + 10 Conjured Cocoa), farm đủ 500 quái Đảo Bánh và triệu hồi **Dough King**.",
-              "Đảm bảo đủ sát thương nhận **Mirror Fractal (Mảnh Gương)**, **Red Key** (mở Raid Mochi) và **Pale Scarf**.",
+              "Chế **Sweet Chalice** và hạ **Dough King** nhận **Mirror Fractal**, **Red Key** và **Pale Scarf**.",
+              "Đặt từ 2 lượt giảm nhẹ còn **24K/lượt**.",
             ],
-            requirement: "Tài khoản đã mở Sea 3 (Lv 1500+).",
+            requirement: "Đã mở Sea 3 (Lv 1500+).",
             slaLabel: "1 – 6 giờ",
           }),
           slaHours: 6,
@@ -1743,7 +1745,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Boss", value: "Dough King (Cake Land)" },
-            { label: "Vật phẩm nhận", value: "Mirror Fractal + Red Key + Pale Scarf" },
+            { label: "Mua nhiều", value: "x2 trở lên: 24K/lượt" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
@@ -1758,7 +1760,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Raid Trái V2",
       icon: "raid",
       summary:
-        "Raid Thường V2 Full chiêu (23k) và Raid Mochi / Dough V2 Full chiêu (30k) — shop tự mở chip Raid.",
+        "Raid Thường V2 Full chiêu (35k) và Raid Mochi / Dough V2 Full chiêu (45k) — shop tự mở chip Raid.",
       accentTone: "emerald",
       sortOrderBase: 80,
       packages: [
@@ -1768,19 +1770,20 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Raid Thường Full",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 23_000,
+          price: 35_000,
           badgeText: "BAO CHIP",
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 2, unit_price: 33_000 }],
           shortDescription:
-            "Kéo Raid thức tỉnh toàn bộ chiêu V2 cho Trái thường (Buddha, Magma, Ice, Flame, Light, Rumble, Dark, Quake, Sand, Spider).",
+            "Kéo Raid thức tỉnh đủ chiêu V2 cho Trái thường (Buddha, Magma, Light, Ice, Rumble...). Đặt từ 2 trái còn 33K.",
           description: buildBoostingDescription({
             headline: "Raid Thường V2 Full Chiêu (Awakening)",
             bullets: [
-              "Kéo đủ lượt Raid và thức tỉnh toàn bộ chiêu V2 cho trái bạn đang ăn (tổng khoảng 14.500 – 17.300 Fragments tùy từng trái).",
-              "Áp dụng cho nhóm trái Raid thường: **Buddha, Magma, Light, Ice, Flame, Rumble, Dark, Quake, Sand, Spider**.",
-              "Shop tự mở chip Raid và kéo đủ Fragment trong quá trình thức tỉnh.",
+              "Shop tự mở chip Raid, kéo đủ Fragment và thức tỉnh toàn bộ chiêu V2 (Buddha, Magma, Light, Ice, Flame, Rumble, Dark, Quake, Sand, Spider).",
+              "Thức tỉnh từ 2 trái giảm nhẹ còn **33K/trái**.",
             ],
             requirement:
-              "Tài khoản đã mở **Sea 2 (Lv 700+)** và đang ăn sẵn Trái cần thức tỉnh.",
+              "Đã mở **Sea 2 (Lv 700+)** và đang ăn sẵn Trái cần thức tỉnh.",
             slaLabel: "1 – 4 giờ",
           }),
           slaHours: 4,
@@ -1790,7 +1793,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Phạm vi", value: "Thức tỉnh đủ chiêu V2 (Trái thường)" },
-            { label: "Chip Raid", value: "Shop tự mở Raid & kéo đủ Frag" },
+            { label: "Mua nhiều", value: "x2 trở lên: 33K/trái" },
             { label: "Thời gian", value: "1 – 4 giờ" },
           ],
           serviceFields: BLOX_FRUITS_RAID_FIELDS,
@@ -1801,18 +1804,17 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Raid Mochi Full",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 45_000,
           badgeText: "MOCHI V2",
           shortDescription:
-            "Kéo Raid đặc biệt thức tỉnh đủ 6 chiêu Mochi (Dough) V2 (18.500 Fragments) — không yêu cầu acc mở sẵn Raid Mochi.",
+            "Kéo Raid đặc biệt thức tỉnh đủ 6 chiêu Mochi V2 (shop tự mở Raid, không cần Red Key).",
           description: buildBoostingDescription({
             headline: "Raid Mochi / Dough V2 Full Chiêu",
             bullets: [
-              "Shop tự mở **Raid Mochi (Dough Raid)** — không yêu cầu tài khoản của bạn phải có sẵn Red Key.",
-              "Kéo đủ **18.500 Fragments** và thức tỉnh trọn bộ **6/6 chiêu Dough V2**.",
+              "Shop tự mở **Raid Mochi**, kéo đủ **18.500 Fragments** và thức tỉnh trọn bộ **6/6 chiêu Dough V2**.",
             ],
             requirement:
-              "Tài khoản đã mở **Sea 2 (Lv 700+)** và đang ăn sẵn Trái Mochi (Dough).",
+              "Đã mở **Sea 2 (Lv 700+)** và đang ăn sẵn Trái Mochi (Dough).",
             slaLabel: "2 – 6 giờ",
           }),
           slaHours: 6,
@@ -1837,29 +1839,28 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Võ & Vật Phẩm",
       icon: "items_martial",
       summary:
-        "Sanguine Art (15k), Godhuman (60k), Kéo Tim về Tiki (60k) / Hydra (75k), Nguyệt Thạch / Bóng Tối (8k/cái).",
+        "Sanguine Art (25k), Godhuman (90k), Kéo Tim về Tiki (90k) / Hydra (115k), Nguyệt Thạch / Bóng Tối (15k/cái · x5 còn 14k).",
       accentTone: "indigo",
       sortOrderBase: 90,
       packages: [
         {
           slug: "bf-lay-vo-godhuman",
           name: "Nhiệm Vụ & Vật Phẩm · Lấy Võ Godhuman",
-          variantLabel: "Godhuman (60k)",
+          variantLabel: "Godhuman (90k)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 60_000,
+          price: 90_000,
           badgeText: "5 GÓI",
           isFeatured: true,
           shortDescription:
-            "Cày đủ 400 Mastery các môn võ yêu cầu, farm nguyên liệu (Dragon Scale, Magma Ore, Mystic Droplet, Fish Tail) và mua Godhuman.",
+            "Cày đủ 400 Mastery các môn võ yêu cầu, farm nguyên liệu và mua Võ Godhuman.",
           description: buildBoostingDescription({
             headline: "Lấy Võ Godhuman (Sea 3)",
             bullets: [
-              "Cày đủ **400+ Mastery** các môn võ điều kiện: Superhuman, Death Step, Sharkman Karate, Electric Claw, Dragon Talon (cùng các môn võ V1 liên quan).",
-              "Farm đủ nguyên liệu yêu cầu: **20 Dragon Scales, 20 Magma Ores, 10 Mystic Droplets, 10 Fish Tails** và mua **Godhuman** tại Floating Turtle.",
+              "Cày **400+ Mastery** các môn võ điều kiện, farm đủ **20 Dragon Scales, 20 Magma Ores, 10 Mystic Droplets, 10 Fish Tails** và mua **Godhuman**.",
             ],
             requirement:
-              "Tài khoản đã mở Sea 3 và **có sẵn 5.000.000 Beli + 5.000 Fragments** để mua võ (nếu chưa có sẵn hãy đặt kèm gói Beli / Fragment).",
+              "Đã mở Sea 3 và có sẵn **5.000.000 Beli + 5.000 Fragments**.",
             slaLabel: "12 – 36 giờ",
           }),
           slaHours: 36,
@@ -1880,17 +1881,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Sanguine Art",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
           shortDescription:
-            "Farm 20 Demonic Wisps, 20 Vampire Fangs, 2 Dark Fragments và mua Sanguine Art tại NPC Shafi (chưa gồm kéo Tim).",
+            "Farm 20 Demonic Wisps, 20 Vampire Fangs, 2 Dark Fragments và mua Sanguine Art (chưa gồm kéo Tim).",
           description: buildBoostingDescription({
             headline: "Lấy Võ Sanguine Art (Không bao gồm kéo Tim Leviathan)",
             bullets: [
-              "Farm đủ **20 Demonic Wisps** + **20 Vampire Fangs** (Haunted Castle) + **2 Dark Fragments** (Darkbeard Sea 2).",
-              "Mua **Sanguine Art** tại NPC **Shafi** (Tiki Outpost) khi acc đã có Tim Leviathan.",
+              "Farm đủ **20 Demonic Wisps, 20 Vampire Fangs, 2 Dark Fragments** và mua **Sanguine Art** tại Tiki Outpost.",
             ],
             requirement:
-              "Tài khoản **Lv 2000+ (Sea 3)**, **đã có sẵn 1 Leviathan Heart (đã kéo về Tiki)** + **5.000.000 Beli & 5.000 Fragments**. Nếu chưa có Tim hãy đặt thêm gói Kéo Tim về Tiki.",
+              "Sea 3 (**Lv 2000+**), đã có **1 Leviathan Heart (về Tiki)** + **5M Beli & 5K Fragments**.",
             slaLabel: "3 – 10 giờ",
           }),
           slaHours: 10,
@@ -1910,17 +1910,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Kéo Tim về Tiki",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 60_000,
+          price: 90_000,
           shortDescription:
-            "Ghép nhóm 5+ người săn Boss Leviathan tại Frozen Dimension (Danger 6), bắn lao Beast Hunter và kéo Tim về Tiki Outpost.",
+            "Ghép team săn Leviathan tại Danger 6 và kéo Tim về Tiki Outpost (mở Sanguine Art).",
           description: buildBoostingDescription({
             headline: "Kéo Tim Leviathan Về Tiki Outpost (Mở Sanguine Art)",
             bullets: [
-              "Ghép nhóm đủ 5+ người cùng tàu **Beast Hunter** vào **Frozen Dimension (Sea Danger Level 6)** hạ Boss **Leviathan**.",
-              "Bắn lao đóng băng và kéo **Leviathan Heart** về đảo **Tiki Outpost** để nhận Tim vào túi đồ.",
+              "Ghép nhóm 5+ người cùng tàu **Beast Hunter** săn **Leviathan** và kéo **Leviathan Heart** về đảo **Tiki Outpost**.",
             ],
             requirement:
-              "Tài khoản đã mở Sea 3 (khuyến nghị Lv 2000+) và **không đang bị cooldown săn Leviathan** (nếu mới đánh cần farm qua 20 Sea Events).",
+              "Đã mở Sea 3 (khuyến nghị Lv 2000+) và không đang bị cooldown săn Leviathan.",
             slaLabel: "6 – 24 giờ",
           }),
           slaHours: 24,
@@ -1940,17 +1939,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Kéo Tim về Hydra",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 75_000,
+          price: 115_000,
           shortDescription:
-            "Săn Leviathan và kéo Tim vượt biển về tận thác Đảo Hydra để đóng băng hồ mở chuỗi Draco V4.",
+            "Săn Leviathan và kéo Tim vượt biển về thác Đảo Hydra đóng băng hồ mở chuỗi Draco V4.",
           description: buildBoostingDescription({
             headline: "Kéo Tim Leviathan Về Đảo Hydra (Điều Kiện Draco V4)",
             bullets: [
-              "Ghép nhóm 5+ người săn **Leviathan** tại Sea Danger 6, bắn lao bằng tàu Beast Hunter và kéo Tim về thẳng **thác nước Đảo Hydra**.",
-              "Hoàn tất điều kiện đóng băng hồ Hydra để mở đường nâng cấp **Tộc Draco V4**.",
+              "Săn **Leviathan** tại Danger 6 và kéo Tim về thẳng **thác Đảo Hydra** đóng băng hồ mở chuỗi **Draco V4**.",
             ],
             requirement:
-              "Tài khoản đã mở Sea 3 (khuyến nghị Lv 2000+) và không đang bị cooldown săn Leviathan.",
+              "Đã mở Sea 3 (khuyến nghị Lv 2000+) và không đang bị cooldown săn Leviathan.",
             slaLabel: "6 – 24 giờ",
           }),
           slaHours: 24,
@@ -1966,23 +1964,22 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         },
         {
           slug: "bf-lay-nguyet-thach-bong-toi",
-          name: "Nhiệm Vụ & Vật Phẩm · Lấy Nguyệt Thạch / Bóng Tối (8k / 1 Cái)",
-          variantLabel: "Nguyệt Thạch (8k/cái)",
+          name: "Nhiệm Vụ & Vật Phẩm · Lấy Nguyệt Thạch / Bóng Tối (15k / 1 Cái)",
+          variantLabel: "Nguyệt Thạch (15k/cái)",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 8_000,
+          price: 15_000,
+          volumeTiers: [{ min_qty: 5, unit_price: 14_000 }],
           shortDescription:
-            "Săn Nguyệt Thạch (Moonstone từ Boss Tyrant of the Skies) hoặc Mảnh Bóng Tối (Dark Fragment từ Darkbeard) — 8k/cái.",
+            "Săn Nguyệt Thạch (Moonstone) hoặc Mảnh Bóng Tối (Dark Fragment) — 15k/cái. Đặt từ 5 cái còn 14K.",
           description: buildBoostingDescription({
-            headline: "Lấy Nguyệt Thạch (Moonstone) / Mảnh Bóng Tối (8.000 ₫ / cái)",
+            headline: "Lấy Nguyệt Thạch (Moonstone) / Mảnh Bóng Tối (15.000 ₫ / cái)",
             bullets: [
-              "Đơn giá **8.000 ₫ / 1 cái** — chọn số lượng `x2`, `x5`, `x10` tùy nhu cầu trước khi đặt.",
-              "**Nguyệt Thạch (Moonstone):** Rơi từ Boss Raid **Tyrant of the Skies** tại Tiki Outpost (Sea 3), dùng nghiên cứu nâng cấp Gravity.",
-              "**Mảnh Bóng Tối (Dark Fragment):** Rơi từ Boss **Darkbeard** tại Dark Arena (Sea 2), dùng chế tạo Soul Guitar / học Sanguine Art.",
-              "Vui lòng ghi rõ ở ô ghi chú đơn loại bạn cần lấy (Nguyệt Thạch hoặc Bóng Tối).",
+              "**15.000 ₫ / cái** — chọn số lượng tùy nhu cầu; từ **5 cái trở lên giảm nhẹ còn 14K/cái**.",
+              "Ghi rõ ở ghi chú đơn loại cần lấy: **Nguyệt Thạch** (Tyrant of the Skies · Sea 3) hoặc **Mảnh Bóng Tối** (Darkbeard · Sea 2+).",
             ],
             requirement:
-              "Sea 3 cho Nguyệt Thạch (Moonstone) hoặc Sea 2 trở lên cho Mảnh Bóng Tối (Dark Fragment).",
+              "Sea 3 cho Nguyệt Thạch hoặc Sea 2+ cho Mảnh Bóng Tối.",
             slaLabel: "1 – 6 giờ",
           }),
           slaHours: 6,
@@ -1991,7 +1988,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
             "Sea 3 (Nguyệt Thạch) hoặc Sea 2+ (Bóng Tối) · Ghi rõ loại cần lấy",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Đơn giá", value: "8.000 ₫ / 1 cái (hỗ trợ số lượng)" },
+            { label: "Đơn giá", value: "15.000 ₫ / cái (x5+: 14K/cái)" },
             { label: "Nguồn Boss", value: "Tyrant of the Skies / Darkbeard" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
@@ -2008,7 +2005,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Tộc Draco",
       icon: "draco",
       summary:
-        "Draco V1 (23k), V2 (23k), V3 (15k), V4 1 Gear (15k), V4 Full Gear (75k), Súng Rồng (23k), Kiếm Rồng (30k), Full 8 Đai (60k).",
+        "Draco V1 (35k), V2 (35k), V3 (25k), V4 1 Gear (25k), V4 Full Gear (115k), Súng Rồng (35k), Kiếm Rồng (45k), Full 8 Đai (90k).",
       accentTone: "amber",
       sortOrderBase: 100,
       packages: [
@@ -2018,19 +2015,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Draco V4 Full Gear",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 75_000,
+          price: 115_000,
+          originalPrice: 125_000,
           badgeText: "DRACO · 8 GÓI",
           isFeatured: true,
           shortDescription:
-            "Săn Prehistoric Island hoàn thành chuỗi Trial of Flames và nâng Draco V4 Full Gear.",
+            "Săn Prehistoric Island vượt chuỗi Trial of Flames và nâng Draco V4 Full Gear — gói lớn 115K.",
           description: buildBoostingDescription({
             headline: "Up Tộc Draco V4 Full Gear (Update Rồng)",
             bullets: [
-              "Thắp đèn lồng tại Dragon Dojo, săn **Prehistoric Island** vào phòng núi lửa thực hiện chuỗi **Trial of Flames** và nâng **Draco V4 Full Gear**.",
-              "Lắp kỹ năng Thorn Mail / Cometic Field đúng theo ghi chú của bạn.",
+              "Săn **Prehistoric Island** hoàn thành chuỗi **Trial of Flames** và nâng **Draco V4 Full Gear** đúng ghi chú.",
             ],
             requirement:
-              "Bắt buộc đã có **Draco V3**, đạt **500 Mastery cả Dragonheart (Kiếm Rồng) và Dragonstorm (Súng Rồng)**, đã **kéo Tim Leviathan về Hydra** và có sẵn Fragment train Gear.",
+              "Đã có **Draco V3**, **500 Mastery Dragonheart & Dragonstorm**, đã kéo **Tim Leviathan về Hydra** và sẵn Fragment.",
             slaLabel: "18 – 48 giờ",
           }),
           slaHours: 48,
@@ -2048,20 +2045,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-draco-v1",
           name: "Tộc Draco & Dojo · Lấy Tộc Draco V1",
-          variantLabel: "Draco V1 (23k)",
+          variantLabel: "Draco V1 (35k)",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 23_000,
+          price: 35_000,
           shortDescription:
-            "Học Dragon Tether, săn Prehistoric Island vượt sự kiện núi lửa lấy Dragon Egg và đổi Tộc Draco V1.",
+            "Học Dragon Tether, săn Prehistoric Island lấy Dragon Egg và đổi Tộc Draco V1.",
           description: buildBoostingDescription({
             headline: "Lấy Tộc Draco V1 (Sea 3)",
             bullets: [
-              "Học kỹ năng **Dragon Tether** từ Dragon Wizard tại Đảo Hydra.",
-              "Đi Sea Danger Level 6 tìm **Prehistoric Island**, bảo vệ di tích trong sự kiện núi lửa lấy **Dragon Egg** và đổi **Draco V1**.",
+              "Học **Dragon Tether**, đi **Prehistoric Island** lấy **Dragon Egg** và đổi **Draco V1**.",
             ],
             requirement:
-              "Đã hoàn thành **Full 8 Đai Dojo (Đai Đen)** và có **Dragon Talon 500+ Mastery** tại Sea 3.",
+              "Đã có **Full 8 Đai Dojo (Đai Đen)** và **Dragon Talon 500+ Mastery**.",
             slaLabel: "3 – 12 giờ",
           }),
           slaHours: 12,
@@ -2078,19 +2074,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-draco-v2",
           name: "Tộc Draco & Dojo · Up Tộc Draco V2",
-          variantLabel: "Draco V2 (23k)",
+          variantLabel: "Draco V2 (35k)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 23_000,
+          price: 35_000,
           shortDescription:
-            "Thu thập 5 Fire Flowers (Hoa Lửa) và nâng cấp Tộc Draco lên V2 tại Dragon Wizard.",
+            "Thu thập 5 Fire Flowers và nâng cấp Tộc Draco lên V2 tại Dragon Wizard.",
           description: buildBoostingDescription({
             headline: "Up Tộc Draco V2",
             bullets: [
-              "Nhận nhiệm vụ từ **Dragon Wizard** (Hydra), thu thập đủ **5 Fire Flowers** và nâng cấp **Draco V2**.",
+              "Thu thập đủ **5 Fire Flowers** và nâng cấp **Draco V2** tại Dragon Wizard.",
             ],
             requirement:
-              "Đang là **Tộc Draco V1** và có sẵn **1.000.000 Beli** phí nâng cấp trong game.",
+              "Đang là **Draco V1** và sẵn **1.000.000 Beli**.",
             slaLabel: "2 – 8 giờ",
           }),
           slaHours: 8,
@@ -2105,19 +2101,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
         {
           slug: "bf-draco-v3",
           name: "Tộc Draco & Dojo · Up Tộc Draco V3",
-          variantLabel: "Draco V3 (15k)",
+          variantLabel: "Draco V3 (25k)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
           shortDescription:
-            "Hoàn thành nhiệm vụ săn Terrorshark tại Sea 3 để nâng cấp kỹ năng Primordial Reign (Draco V3).",
+            "Săn hạ Terrorshark tại Sea 3 nâng cấp kỹ năng Primordial Reign (Draco V3).",
           description: buildBoostingDescription({
             headline: "Up Tộc Draco V3 (Primordial Reign)",
             bullets: [
-              "Nhận nhiệm vụ từ Dragon Wizard, săn hạ **Terrorshark** tại Sea 3 và nâng cấp **Draco V3**.",
+              "Hạ **Terrorshark** theo nhiệm vụ Dragon Wizard và nâng cấp **Draco V3**.",
             ],
             requirement:
-              "Đang là **Tộc Draco V2** và có sẵn **3.000.000 Beli** phí nâng cấp trong game.",
+              "Đang là **Draco V2** và sẵn **3.000.000 Beli**.",
             slaLabel: "2 – 6 giờ",
           }),
           slaHours: 6,
@@ -2135,16 +2131,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Draco V4 · 1 Gear",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 15_000,
+          price: 25_000,
+          allowMultiQuantity: true,
+          volumeTiers: [{ min_qty: 2, unit_price: 24_000 }],
           shortDescription:
-            "Hoàn thành 1 lượt Trial of Flames tại Prehistoric Island & nâng thêm 1 Gear Draco V4.",
+            "Hoàn thành 1 lượt Trial of Flames & lắp thêm 1 Gear Draco V4. Đặt từ 2 Gear còn 24K/Gear.",
           description: buildBoostingDescription({
             headline: "Up Draco V4 — 1 Gear",
             bullets: [
-              "Săn Prehistoric Island hoàn thành 1 lượt **Trial of Flames** và lắp thêm **1 Gear Draco V4**.",
+              "Vượt 1 lượt **Trial of Flames** tại Prehistoric Island & lắp **+1 Gear Draco V4**.",
+              "Đặt từ 2 Gear giảm nhẹ còn **24K/Gear**.",
             ],
             requirement:
-              "Đã có **Draco V3**, **500 Mastery Dragonheart & Dragonstorm**, đã kéo Tim Leviathan về Hydra & đủ Fragment train.",
+              "Đã có **Draco V3**, **500 Mas Dragonheart & Dragonstorm**, đã kéo Tim về Hydra & đủ Fragment.",
             slaLabel: "3 – 12 giờ",
           }),
           slaHours: 12,
@@ -2152,7 +2151,10 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite:
             "Draco V3 + 500 Mas 2 vũ khí Rồng + Tim về Hydra + Frag",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [{ label: "Nâng cấp", value: "+1 Gear Draco V4" }],
+          customSpecs: [
+            { label: "Nâng cấp", value: "+1 Gear Draco V4" },
+            { label: "Mua nhiều", value: "x2 trở lên: 24K/Gear" },
+          ],
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
         {
@@ -2161,17 +2163,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Lấy Súng Rồng",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 23_000,
+          price: 35_000,
           shortDescription:
-            "Farm đủ 2 Dragon Eggs, 10 Dinosaur Bones, 5 Dragon Scales & 30 Blaze Embers chế tạo Súng Rồng (Dragonstorm).",
+            "Farm đủ 2 Dragon Eggs, 10 Dinosaur Bones, 5 Dragon Scales & 30 Blaze Embers chế Súng Rồng.",
           description: buildBoostingDescription({
             headline: "Lấy Súng Rồng — Dragonstorm (Legendary Gun)",
             bullets: [
-              "Farm trọn bộ nguyên liệu chế tạo tại Dragon Hunter (Hydra): **2 Dragon Eggs, 10 Dinosaur Bones, 5 Dragon Scales và 30 Blaze Embers**.",
-              "Chế tạo thành công **Dragonstorm** vào kho đồ.",
+              "Farm đủ nguyên liệu (2 Dragon Eggs, 10 Dinosaur Bones, 5 Dragon Scales, 30 Blaze Embers) và chế **Dragonstorm**.",
             ],
             requirement:
-              "Sea 3 · Đã đạt **Đai Đỏ (Red Belt)** mở công thức và **Đai Đen (Black Belt)** để lấy Dragon Egg.",
+              "Sea 3 · Đã đạt **Đai Đỏ / Đai Đen Dojo**.",
             slaLabel: "4 – 14 giờ",
           }),
           slaHours: 14,
@@ -2191,17 +2192,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Lấy Kiếm Rồng",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 30_000,
+          price: 45_000,
           shortDescription:
-            "Farm đủ 1 Dragon Egg, 6 Dinosaur Bones & 15 Blaze Embers chế tạo Kiếm Rồng (Dragonheart).",
+            "Farm đủ 1 Dragon Egg, 6 Dinosaur Bones & 15 Blaze Embers chế Kiếm Rồng.",
           description: buildBoostingDescription({
             headline: "Lấy Kiếm Rồng — Dragonheart (Legendary Sword)",
             bullets: [
-              "Farm trọn bộ nguyên liệu chế tạo tại Dragon Hunter (Hydra): **1 Dragon Egg, 6 Dinosaur Bones và 15 Blaze Embers**.",
-              "Chế tạo thành công **Dragonheart** vào kho đồ.",
+              "Farm đủ nguyên liệu (1 Dragon Egg, 6 Dinosaur Bones, 15 Blaze Embers) và chế **Dragonheart**.",
             ],
             requirement:
-              "Sea 3 · Đã đạt **Đai Đỏ (Red Belt)** mở công thức và **Đai Đen (Black Belt)** để lấy Dragon Egg.",
+              "Sea 3 · Đã đạt **Đai Đỏ / Đai Đen Dojo**.",
             slaLabel: "4 – 14 giờ",
           }),
           slaHours: 14,
@@ -2221,19 +2221,18 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Full 8 Đai Dojo",
           variantSortOrder: 7,
           isPrimaryCard: false,
-          price: 60_000,
+          price: 90_000,
           badgeText: "8 ĐAI",
           shortDescription:
-            "Hoàn thành lần lượt 8 nhiệm vụ Dojo Trainer (Trắng → Đen). Lưu ý game giới hạn tối đa 3 đai mỗi 12 giờ.",
+            "Hoàn thành trọn 8 nhiệm vụ Dojo Trainer (Trắng → Đen). Game giới hạn tối đa 3 đai / 12 giờ.",
           description: buildBoostingDescription({
             headline: "Lấy Full 8 Đai Dojo (White → Black Belt)",
             bullets: [
-              "Hoàn thành tuần tự **8 thử thách Dojo Trainer** tại Đảo Hydra: Trắng (20 NPC), Vàng (5 quái biển), Cam (Trade), Xanh lá (5 phút Sea Danger 5), Xanh dương (tương tác Trái), Tím (3 Elite Boss), Đỏ (Terrorshark/Sea Beast) và Đen (3 Dinosaur Bones tại Prehistoric Island).",
-              "Mở khóa quyền lấy **Draco V1, Súng Rồng và Kiếm Rồng**.",
-              "**Lưu ý thực tế từ game:** Dojo Trainer giới hạn tối đa **3 nhiệm vụ đai trong mỗi 12 giờ**, vì vậy hoàn thành đủ 8 đai cần tối thiểu 24 – 48 giờ thực tế.",
+              "Làm tuần tự đủ **8 Đai Dojo** (Trắng → Đen) mở khóa **Draco V1, Súng Rồng và Kiếm Rồng**.",
+              "Game giới hạn tối đa **3 đai / 12 giờ**, nên hoàn tất đủ 8 đai mất khoảng 24–48 giờ.",
             ],
             requirement:
-              "Tài khoản đã mở **Sea 3** và sở hữu võ **Dragon Talon đạt 500+ Mastery**.",
+              "Đã mở **Sea 3** và **Dragon Talon 500+ Mastery**.",
             slaLabel: "24 – 48 giờ",
           }),
           slaHours: 48,
@@ -2250,44 +2249,37 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       ],
     },
 
-    // 11. NẠP ROBUX 120H (RATE 20K / 100 ROBUX · MUA NHIỀU GIẢM GIÁ)
+    // 11. NẠP ROBUX 120H (RATE 25K / 100 ROBUX · MUA NHIỀU GIẢM NHẸ TỐI ĐA ~5%)
     {
       id: "bf_robux_120h",
       variantGroup: "bf-robux-120h",
-      title: "Nạp Robux 120h Chính Hãng (Rate 20K / 100R$)",
+      title: "Nạp Robux 120h Chính Hãng (Rate 25K / 100R$)",
       shortTitle: "Robux 120h",
       icon: "robux",
       summary:
-        "Rate gốc 20K = 100 Robux (chịu thuế 30%, chờ 120h về acc · không hỏi mật khẩu). Mua nhiều giảm dần đến 15% (còn 17K/100R$).",
+        "Rate gốc 25K = 100 Robux (chịu thuế 30%, chờ 120h về acc · không hỏi mật khẩu). Gói lớn & mua nhiều giảm nhẹ 1%–4.8%.",
       accentTone: "emerald",
       sortOrderBase: 110,
       packages: [
         {
           slug: "bf-robux-120h-100",
-          name: "Robux 120h Chính Hãng · 100 Robux (Rate 20K · Mua Nhiều Giảm Giá)",
+          name: "Robux 120h Chính Hãng · 100 Robux (Rate 25K)",
           variantLabel: "100 Robux",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 20_000,
-          badgeText: "20K / 100R$",
+          price: 25_000,
+          badgeText: "25K / 100R$",
           isFeatured: true,
           gameServiceType: "item",
           allowMultiQuantity: true,
-          volumeTiers: [
-            { min_qty: 3, unit_price: 19_500 },
-            { min_qty: 5, unit_price: 19_000 },
-            { min_qty: 10, unit_price: 18_500 },
-            { min_qty: 20, unit_price: 18_000 },
-            { min_qty: 50, unit_price: 17_500 },
-          ],
+          volumeTiers: [{ min_qty: 50, unit_price: 24_000 }],
           shortDescription:
-            "Nhận thực 100 Robux sau 120h (tạo Gamepass 143 R$). Mua nhiều giảm sâu: x3 còn 19.5K · x5 còn 19K · x10 còn 18.5K · x20 còn 18K · x50 còn 17.5K.",
+            "Nhận thực 100 Robux sau 120h (tạo Gamepass 143 R$) — rate chuẩn 25K/100R$. Chọn gói lớn 500R–10.000R giảm nhẹ 1%–4.8%.",
           description: buildRobux120hDescription({
             robuxReceive: 100,
             gamepassPrice: 143,
-            priceVnd: 20_000,
-            discountLabel:
-              "Mua nhiều giảm tự động: x3 còn 19.5K · x5 còn 19K · x10 còn 18.5K · x20 còn 18K · x50 còn 17.5K/gói",
+            priceVnd: 25_000,
+            discountLabel: "Rate 25K / 100R$ (mua x50 gói giảm còn 24K/gói)",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
@@ -2295,201 +2287,195 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
             "Tạo sẵn Gamepass giá 143 Robux (đã tính thuế 30%) · Không cần mật khẩu",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Rate gốc", value: "20.000 ₫ / 100 Robux" },
+            { label: "Rate gốc", value: "25.000 ₫ / 100 Robux" },
             { label: "Giá Gamepass tạo", value: "143 Robux (nhận thực 100 R$)" },
-            { label: "Ưu đãi mua nhiều", value: "x5: 19K · x10: 18.5K · x20: 18K · x50: 17.5K" },
-            { label: "Thời gian về", value: "120 giờ (5 ngày Pending chuẩn Roblox)" },
+            { label: "Ưu đãi gói lớn", value: "Giảm nhẹ 1% – 4.8% (500R – 10.000R)" },
+            { label: "Thời gian về", value: "120 giờ (5 ngày Pending)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-200",
-          name: "Robux 120h Chính Hãng · 200 Robux (Giảm nhẹ 2.5%)",
-          variantLabel: "200 Robux (-2.5%)",
+          name: "Robux 120h Chính Hãng · 200 Robux",
+          variantLabel: "200 Robux",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 39_000,
-          originalPrice: 40_000,
+          price: 50_000,
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 3, unit_price: 38_000 },
-            { min_qty: 5, unit_price: 37_000 },
-            { min_qty: 10, unit_price: 36_000 },
+            { min_qty: 5, unit_price: 49_000 },
+            { min_qty: 25, unit_price: 48_000 },
           ],
           shortDescription:
-            "Nhận thực 200 Robux sau 120h (tạo Gamepass 286 R$) — 39K (rate 19.5K/100R$). Mua x3 còn 38K, x5 còn 37K, x10 còn 36K.",
+            "Nhận thực 200 Robux sau 120h (tạo Gamepass 286 R$) — 50K. Mua x5 còn 49K, x25 còn 48K/gói.",
           description: buildRobux120hDescription({
             robuxReceive: 200,
             gamepassPrice: 286,
-            priceVnd: 39_000,
-            discountLabel:
-              "Rate còn 19.5K / 100R$ (mua x3 còn 38K · x5 còn 37K · x10 còn 36K/gói)",
+            priceVnd: 50_000,
+            discountLabel: "Mua x5 giảm nhẹ còn 49K · x25 còn 48K/gói",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
           servicePrerequisite: "Tạo sẵn Gamepass giá 286 Robux · Không cần mật khẩu",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "200 Robux (Rate 19.5K/100R$)" },
+            { label: "Nhận thực", value: "200 Robux (Rate 25K/100R$)" },
             { label: "Giá Gamepass tạo", value: "286 Robux (đã trừ thuế 30%)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-500",
-          name: "Robux 120h Chính Hãng · 500 Robux (Giảm 5%)",
-          variantLabel: "500 Robux (-5%)",
+          name: "Robux 120h Chính Hãng · 500 Robux (Giảm nhẹ 1%)",
+          variantLabel: "500 Robux (-1%)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 95_000,
-          originalPrice: 100_000,
-          badgeText: "-5%",
+          price: 124_000,
+          originalPrice: 125_000,
+          badgeText: "-1%",
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 2, unit_price: 92_000 },
-            { min_qty: 4, unit_price: 90_000 },
+            { min_qty: 2, unit_price: 123_000 },
+            { min_qty: 4, unit_price: 122_000 },
           ],
           shortDescription:
-            "Nhận thực 500 Robux sau 120h (tạo Gamepass 715 R$) — chỉ 95K (rate 19K/100R$, gốc 100K).",
+            "Nhận thực 500 Robux sau 120h (tạo Gamepass 715 R$) — 124K (gốc 125K). Mua x2 còn 123K, x4 còn 122K.",
           description: buildRobux120hDescription({
             robuxReceive: 500,
             gamepassPrice: 715,
-            priceVnd: 95_000,
-            discountLabel: "Giảm 5% còn 19K / 100R$ (mua x2 còn 92K · x4 còn 90K/gói)",
+            priceVnd: 124_000,
+            discountLabel: "Gói lớn giảm nhẹ 1% (x2 còn 123K · x4 còn 122K/gói)",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
           servicePrerequisite: "Tạo sẵn Gamepass giá 715 Robux · Không cần mật khẩu",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "500 Robux (Rate 19K/100R$)" },
+            { label: "Nhận thực", value: "500 Robux (Rate 24.8K/100R$)" },
             { label: "Giá Gamepass tạo", value: "715 Robux (đã trừ thuế 30%)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-1000",
-          name: "Robux 120h Chính Hãng · 1.000 Robux (Giảm 7.5%)",
-          variantLabel: "1.000 Robux (-7.5%)",
+          name: "Robux 120h Chính Hãng · 1.000 Robux (Giảm 2%)",
+          variantLabel: "1.000 Robux (-2%)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 185_000,
-          originalPrice: 200_000,
-          badgeText: "-7.5%",
+          price: 245_000,
+          originalPrice: 250_000,
+          badgeText: "-2%",
           isFeatured: true,
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 2, unit_price: 180_000 },
-            { min_qty: 5, unit_price: 175_000 },
+            { min_qty: 2, unit_price: 243_000 },
+            { min_qty: 5, unit_price: 240_000 },
           ],
           shortDescription:
-            "Nhận thực 1.000 Robux sau 120h (tạo Gamepass 1.429 R$) — chỉ 185K (rate 18.5K/100R$, tiết kiệm 15K).",
+            "Nhận thực 1.000 Robux sau 120h (tạo Gamepass 1.429 R$) — 245K (gốc 250K). Mua x2 còn 243K, x5 còn 240K.",
           description: buildRobux120hDescription({
             robuxReceive: 1_000,
             gamepassPrice: 1_429,
-            priceVnd: 185_000,
-            discountLabel: "Giảm 7.5% còn 18.5K / 100R$ (tiết kiệm 15.000 ₫ · x2 còn 180K)",
+            priceVnd: 245_000,
+            discountLabel: "Giảm nhẹ 2% còn 24.5K/100R$ (x2: 243K · x5: 240K)",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
           servicePrerequisite: "Tạo sẵn Gamepass giá 1.429 Robux · Không cần mật khẩu",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "1.000 Robux (Rate 18.5K/100R$)" },
+            { label: "Nhận thực", value: "1.000 Robux (Rate 24.5K/100R$)" },
             { label: "Giá Gamepass tạo", value: "1.429 Robux (đã trừ thuế 30%)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-2000",
-          name: "Robux 120h Chính Hãng · 2.000 Robux (Giảm 10%)",
-          variantLabel: "2.000 Robux (-10%)",
+          name: "Robux 120h Chính Hãng · 2.000 Robux (Giảm 3%)",
+          variantLabel: "2.000 Robux (-3%)",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 360_000,
-          originalPrice: 400_000,
-          badgeText: "-10%",
+          price: 485_000,
+          originalPrice: 500_000,
+          badgeText: "-3%",
           gameServiceType: "item",
           allowMultiQuantity: true,
-          volumeTiers: [
-            { min_qty: 2, unit_price: 352_000 },
-            { min_qty: 5, unit_price: 345_000 },
-          ],
+          volumeTiers: [{ min_qty: 3, unit_price: 480_000 }],
           shortDescription:
-            "Nhận thực 2.000 Robux sau 120h (tạo Gamepass 2.858 R$) — chỉ 360K (rate 18K/100R$, tiết kiệm 40K).",
+            "Nhận thực 2.000 Robux sau 120h (tạo Gamepass 2.858 R$) — 485K (gốc 500K). Mua x3 còn 480K/gói.",
           description: buildRobux120hDescription({
             robuxReceive: 2_000,
             gamepassPrice: 2_858,
-            priceVnd: 360_000,
-            discountLabel: "Giảm 10% còn 18K / 100 Robux (tiết kiệm 40.000 ₫)",
+            priceVnd: 485_000,
+            discountLabel: "Giảm nhẹ 3% còn 24.25K/100R$ (x3 còn 480K/gói)",
           }),
           slaHours: 3,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
           servicePrerequisite: "Tạo sẵn Gamepass giá 2.858 Robux · Không cần mật khẩu",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "2.000 Robux (Rate 18K/100R$)" },
+            { label: "Nhận thực", value: "2.000 Robux (Rate 24.25K/100R$)" },
             { label: "Giá Gamepass tạo", value: "2.858 Robux (đã trừ thuế 30%)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-5000",
-          name: "Robux 120h Chính Hãng · 5.000 Robux (Giảm 12.5%)",
-          variantLabel: "5.000 Robux (-12.5%)",
+          name: "Robux 120h Chính Hãng · 5.000 Robux (Giảm 4%)",
+          variantLabel: "5.000 Robux (-4%)",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 875_000,
-          originalPrice: 1_000_000,
-          badgeText: "-12.5%",
+          price: 1_200_000,
+          originalPrice: 1_250_000,
+          badgeText: "-4%",
           gameServiceType: "item",
           allowMultiQuantity: true,
-          volumeTiers: [{ min_qty: 2, unit_price: 850_000 }],
+          volumeTiers: [{ min_qty: 2, unit_price: 1_190_000 }],
           shortDescription:
-            "Nhận thực 5.000 Robux sau 120h (tạo Gamepass 7.143 R$) — chỉ 875K (rate 17.5K/100R$, tiết kiệm 125K).",
+            "Nhận thực 5.000 Robux sau 120h (tạo Gamepass 7.143 R$) — 1.200K (gốc 1.250K). Mua x2 còn 1.190K/gói.",
           description: buildRobux120hDescription({
             robuxReceive: 5_000,
             gamepassPrice: 7_143,
-            priceVnd: 875_000,
-            discountLabel: "Giảm 12.5% còn 17.5K / 100 Robux (tiết kiệm 125.000 ₫)",
+            priceVnd: 1_200_000,
+            discountLabel: "Giảm nhẹ 4% còn 24K/100R$ (x2 còn 1.190K/gói)",
           }),
           slaHours: 4,
           slaLabel: "30 phút – 3 giờ (về sau 120h)",
           servicePrerequisite: "Tạo sẵn Gamepass giá 7.143 Robux · Không cần mật khẩu",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "5.000 Robux (Rate 17.5K/100R$)" },
+            { label: "Nhận thực", value: "5.000 Robux (Rate 24K/100R$)" },
             { label: "Giá Gamepass tạo", value: "7.143 Robux (đã trừ thuế 30%)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-10000",
-          name: "Robux 120h Chính Hãng · 10.000 Robux (Giảm 15%)",
-          variantLabel: "10.000 Robux (-15%)",
+          name: "Robux 120h Chính Hãng · 10.000 Robux (Giảm 4.8%)",
+          variantLabel: "10.000 Robux (-4.8%)",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 1_700_000,
-          originalPrice: 2_000_000,
-          badgeText: "-15%",
+          price: 2_380_000,
+          originalPrice: 2_500_000,
+          badgeText: "-4.8%",
           gameServiceType: "item",
           shortDescription:
-            "Nhận thực 10.000 Robux sau 120h (tạo Gamepass 14.286 R$) — chỉ 1.700K (rate 17K/100R$, tiết kiệm 300K).",
+            "Nhận thực 10.000 Robux sau 120h (tạo Gamepass 14.286 R$) — 2.380K (gốc 2.500K, rate 23.8K/100R$).",
           description: buildRobux120hDescription({
             robuxReceive: 10_000,
             gamepassPrice: 14_286,
-            priceVnd: 1_700_000,
-            discountLabel: "Giảm 15% còn 17K / 100 Robux (tiết kiệm 300.000 ₫)",
+            priceVnd: 2_380_000,
+            discountLabel: "Giảm 4.8% còn 23.8K/100R$ (tiết kiệm 120.000 ₫)",
           }),
           slaHours: 4,
           slaLabel: "30 phút – 4 giờ (về sau 120h)",
           servicePrerequisite: "Tạo sẵn Gamepass giá 14.286 Robux · Không cần mật khẩu",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "10.000 Robux (Rate 17K/100R$)" },
+            { label: "Nhận thực", value: "10.000 Robux (Rate 23.8K/100R$)" },
             { label: "Giá Gamepass tạo", value: "14.286 Robux (đã trừ thuế 30%)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
@@ -2497,7 +2483,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       ],
     },
 
-    // 12. GAMEPASS BLOX FRUITS (7 GAMEPASS CHÍNH HÃNG · THEO RATE 20K / 100 ROBUX)
+    // 12. GAMEPASS BLOX FRUITS (7 GAMEPASS CHÍNH HÃNG · THEO RATE 25K / 100 ROBUX)
     {
       id: "bf_gamepass",
       variantGroup: "bf-gamepass",
@@ -2505,7 +2491,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Gamepass BF",
       icon: "gamepass",
       summary:
-        "Đủ 7 Gamepass Blox Fruits tính chuẩn rate 20K/100R$: 2x Boss/Fast Boats (70k), +1 Storage (80k), 2x Money/Mastery (90k), Dark Blade (240k), Fruit Notifier (540k).",
+        "Đủ 7 Gamepass Blox Fruits theo rate 25K/100R$: 2x Boss/Fast Boats (88k), +1 Storage (100k), 2x Money/Mastery (113k), Dark Blade (300k), Fruit Notifier (675k).",
       accentTone: "sky",
       sortOrderBase: 120,
       packages: [
@@ -2515,19 +2501,19 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Dark Blade (1.200R$)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 1_200 * ROBUX_RATE_VND_PER_UNIT,
+          price: calcRobuxItemVnd(1_200),
           badgeText: "7 GAMEPASS",
           isFeatured: true,
           gameServiceType: "item",
           shortDescription:
-            "Gift trực tiếp Gamepass Dark Blade (Kiếm Yoru Mythical · 1.200 Robux) qua Username — không cần mật khẩu.",
+            "Gift Gamepass Dark Blade (Kiếm Yoru · 1.200 R$) qua Username — không cần mật khẩu.",
           description: buildGiftItemDescription({
             itemTitle: "Gamepass Dark Blade (Kiếm Yoru)",
             robuxCost: 1_200,
-            priceVnd: 1_200 * ROBUX_RATE_VND_PER_UNIT,
+            priceVnd: calcRobuxItemVnd(1_200),
             highlights: [
-              "Mở khóa thanh kiếm Mythical **Dark Blade (Yoru)** có thể nâng cấp lên Yoru V2 và Yoru V3 Slayer Skin.",
-              "Chọn **Gift dùng ngay** hoặc **Store vào Rương** để giao dịch Trade với người chơi khác.",
+              "Mở khóa kiếm Mythical **Dark Blade (Yoru)** (nâng được Yoru V2 / V3).",
+              "Chọn Gift dùng ngay hoặc cất Rương để Trade.",
             ],
           }),
           slaHours: 1,
@@ -2536,7 +2522,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
             "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Đủ 7 Gamepass", value: "70K – 540K (Rate 20K / 100R$)" },
+            { label: "Đủ 7 Gamepass", value: "88K – 675K (Rate 25K / 100R$)" },
             { label: "Giá gốc game", value: "1.200 Robux" },
             { label: "Hình thức", value: "Gift trực tiếp · Không cần mật khẩu" },
           ],
@@ -2548,17 +2534,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "2x Mastery (450R$)",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 450 * ROBUX_RATE_VND_PER_UNIT,
+          price: calcRobuxItemVnd(450),
           gameServiceType: "item",
           shortDescription:
-            "Gift trực tiếp Gamepass 2x Mastery (450 Robux) — nhân đôi tốc độ cày Mastery cho Trái, Kiếm, Súng và Võ.",
+            "Gift Gamepass 2x Mastery (450 R$) — nhân đôi tốc độ cày Mastery cho Trái, Kiếm, Súng, Võ.",
           description: buildGiftItemDescription({
             itemTitle: "Gamepass 2x Mastery",
             robuxCost: 450,
-            priceVnd: 450 * ROBUX_RATE_VND_PER_UNIT,
+            priceVnd: calcRobuxItemVnd(450),
             highlights: [
-              "Nhân đôi lượng EXP Mastery vĩnh viễn cho mọi Trái Ác Quỷ, Kiếm, Súng và Võ.",
-              "Rút ngắn một nửa thời gian mở chiêu cuối và điều kiện CDK / Godhuman / Draco.",
+              "Nhân đôi EXP Mastery vĩnh viễn cho mọi Trái, Kiếm, Súng và Võ.",
             ],
           }),
           slaHours: 1,
@@ -2566,7 +2551,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá gốc game", value: "450 Robux (Rate 20K / 100R$)" },
+            { label: "Giá gốc game", value: "450 Robux (Rate 25K / 100R$)" },
             { label: "Hiệu lực", value: "Vĩnh viễn trên tài khoản" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
@@ -2577,17 +2562,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "2x Money (450R$)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 450 * ROBUX_RATE_VND_PER_UNIT,
+          price: calcRobuxItemVnd(450),
           gameServiceType: "item",
           shortDescription:
-            "Gift trực tiếp Gamepass 2x Money (450 Robux) — nhân đôi Beli nhận từ nhiệm vụ, Boss và Sea Beast.",
+            "Gift Gamepass 2x Money (450 R$) — nhân đôi Beli từ Quest, Boss và Sea Beast.",
           description: buildGiftItemDescription({
             itemTitle: "Gamepass 2x Money",
             robuxCost: 450,
-            priceVnd: 450 * ROBUX_RATE_VND_PER_UNIT,
+            priceVnd: calcRobuxItemVnd(450),
             highlights: [
-              "Nhân đôi toàn bộ lượng Beli từ Quest, Boss, Rương và săn Sea Beast.",
-              "Cực kỳ hữu ích khi gom Beli mua Võ, Kiếm huyền thoại hoặc quay Random Trái.",
+              "Nhân đôi lượng Beli nhận từ Quest, Boss, Rương và Sea Beast.",
             ],
           }),
           slaHours: 1,
@@ -2595,7 +2579,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá gốc game", value: "450 Robux (Rate 20K / 100R$)" },
+            { label: "Giá gốc game", value: "450 Robux (Rate 25K / 100R$)" },
             { label: "Hiệu lực", value: "Vĩnh viễn trên tài khoản" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
@@ -2606,22 +2590,22 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "+1 Storage (400R$)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 400 * ROBUX_RATE_VND_PER_UNIT,
+          price: calcRobuxItemVnd(400),
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 3, unit_price: 78_000 },
-            { min_qty: 5, unit_price: 76_000 },
+            { min_qty: 3, unit_price: 98_000 },
+            { min_qty: 5, unit_price: 96_000 },
           ],
           shortDescription:
-            "Gift +1 Fruit Storage (400 Robux) tăng sức chứa rương trái. Mua từ x3 còn 78K, x5 còn 76K/slot.",
+            "Gift +1 Fruit Storage (400 R$) tăng slot rương trái. Mua từ x3 còn 98K, x5 còn 96K/slot.",
           description: buildGiftItemDescription({
-            itemTitle: "Gamepass +1 Fruit Storage (Thêm 1 Slot Rương Trái)",
+            itemTitle: "Gamepass +1 Fruit Storage",
             robuxCost: 400,
-            priceVnd: 400 * ROBUX_RATE_VND_PER_UNIT,
+            priceVnd: calcRobuxItemVnd(400),
             highlights: [
-              "Tăng thêm **+1 sức chứa** cho mỗi loại Trái Ác Quỷ trùng nhau trong rương (hỗ trợ mua nhiều slot cùng lúc).",
-              "Mua nhiều có giảm nhẹ: **x3 còn 78.000 ₫/slot**, **x5 còn 76.000 ₫/slot**.",
+              "Tăng thêm **+1 sức chứa** cho mỗi loại Trái trong rương.",
+              "Mua nhiều giảm nhẹ: **x3 còn 98K/slot**, **x5 còn 96K/slot**.",
             ],
           }),
           slaHours: 1,
@@ -2629,8 +2613,8 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá gốc game", value: "400 Robux (Rate 20K / 100R$)" },
-            { label: "Mua nhiều", value: "x3: 78K/slot · x5: 76K/slot" },
+            { label: "Giá gốc game", value: "400 Robux (Rate 25K / 100R$)" },
+            { label: "Mua nhiều", value: "x3: 98K/slot · x5: 96K/slot" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
@@ -2640,16 +2624,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "2x Boss Drops (350R$)",
           variantSortOrder: 4,
           isPrimaryCard: false,
-          price: 350 * ROBUX_RATE_VND_PER_UNIT,
+          price: calcRobuxItemVnd(350),
           gameServiceType: "item",
           shortDescription:
-            "Gift Gamepass 2x Boss Drops (350 Robux) — nhân đôi tỷ lệ rơi vũ khí, phụ kiện và vật phẩm hiếm từ Boss.",
+            "Gift Gamepass 2x Boss Drops (350 R$) — nhân đôi tỷ lệ rơi đồ hiếm từ Boss.",
           description: buildGiftItemDescription({
             itemTitle: "Gamepass 2x Boss Drops Chance",
             robuxCost: 350,
-            priceVnd: 350 * ROBUX_RATE_VND_PER_UNIT,
+            priceVnd: calcRobuxItemVnd(350),
             highlights: [
-              "Nhân đôi xác suất rơi trang bị, kiếm và phụ kiện hiếm từ toàn bộ Boss trong 3 Sea.",
+              "Nhân đôi tỷ lệ rơi vũ khí và phụ kiện hiếm từ Boss trên cả 3 Sea.",
             ],
           }),
           slaHours: 1,
@@ -2657,7 +2641,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá gốc game", value: "350 Robux (Rate 20K / 100R$)" },
+            { label: "Giá gốc game", value: "350 Robux (Rate 25K / 100R$)" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
@@ -2667,16 +2651,16 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Fast Boats (350R$)",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 350 * ROBUX_RATE_VND_PER_UNIT,
+          price: calcRobuxItemVnd(350),
           gameServiceType: "item",
           shortDescription:
-            "Gift Gamepass Fast Boats (350 Robux) — mở khóa thuyền Miracle & The Sentinel siêu tốc đi săn Sea Event.",
+            "Gift Gamepass Fast Boats (350 R$) — mở khóa thuyền Miracle & Sentinel siêu tốc.",
           description: buildGiftItemDescription({
             itemTitle: "Gamepass Fast Boats (Thuyền Nhanh)",
             robuxCost: 350,
-            priceVnd: 350 * ROBUX_RATE_VND_PER_UNIT,
+            priceVnd: calcRobuxItemVnd(350),
             highlights: [
-              "Mở khóa các dòng thuyền tốc độ cao (Miracle & The Sentinel) giúp săn Sea Beast, Mirage Island và Đảo Cáo nhanh vượt trội.",
+              "Mở thuyền tốc độ cao (Miracle & The Sentinel) săn Sea Event, Mirage & Đảo Cáo cực nhanh.",
             ],
           }),
           slaHours: 1,
@@ -2684,7 +2668,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá gốc game", value: "350 Robux (Rate 20K / 100R$)" },
+            { label: "Giá gốc game", value: "350 Robux (Rate 25K / 100R$)" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
@@ -2694,17 +2678,17 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           variantLabel: "Fruit Notifier (2.700R$)",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 2_700 * ROBUX_RATE_VND_PER_UNIT,
+          price: calcRobuxItemVnd(2_700),
           badgeText: "2.700 R$",
           gameServiceType: "item",
           shortDescription:
-            "Gift Gamepass Fruit Notifier (2.700 Robux) — định vị chính xác khoảng cách (mét) mỗi khi Trái Ác Quỷ xuất hiện.",
+            "Gift Gamepass Fruit Notifier (2.700 R$) — định vị khoảng cách khi Trái Ác Quỷ xuất hiện.",
           description: buildGiftItemDescription({
             itemTitle: "Gamepass Fruit Notifier (Định Vị Trái Ác Quỷ)",
             robuxCost: 2_700,
-            priceVnd: 2_700 * ROBUX_RATE_VND_PER_UNIT,
+            priceVnd: calcRobuxItemVnd(2_700),
             highlights: [
-              "Thông báo ngay bằng âm thanh và hiển thị khoảng cách theo mét mỗi khi Trái Ác Quỷ mọc trên bản đồ.",
+              "Báo âm thanh & khoảng cách (mét) ngay khi Trái Ác Quỷ mọc trên bản đồ.",
             ],
           }),
           slaHours: 1,
@@ -2712,14 +2696,14 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá gốc game", value: "2.700 Robux (Rate 20K / 100R$)" },
+            { label: "Giá gốc game", value: "2.700 Robux (Rate 25K / 100R$)" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
       ],
     },
 
-    // 13. TRÁI ÁC QUỶ VĨNH VIỄN MYTHICAL (13 TRÁI · THEO RATE 20K / 100 ROBUX)
+    // 13. TRÁI ÁC QUỶ VĨNH VIỄN MYTHICAL (13 TRÁI · THEO RATE 25K / 100 ROBUX)
     {
       id: "bf_perm_fruits_mythical",
       variantGroup: "bf-perm-fruits-mythical",
@@ -2727,7 +2711,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Perm Mythical",
       icon: "perm_fruit",
       summary:
-        "13 Trái Vĩnh Viễn Mythical tính đúng theo rate 20K/100R$: Gravity (460k) đến Kitsune/Control (800k) và Dragon (1.000k).",
+        "13 Trái Vĩnh Viễn Mythical theo rate 25K/100R$: Gravity (575k) đến Kitsune/Control (1.000k) và Dragon (1.250k).",
       accentTone: "rose",
       sortOrderBase: 130,
       packages: [
@@ -2855,7 +2839,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       ],
     },
 
-    // 14. TRÁI ÁC QUỶ VĨNH VIỄN FARM & PHỔ THÔNG (20 TRÁI · THEO RATE 20K / 100 ROBUX)
+    // 14. TRÁI ÁC QUỶ VĨNH VIỄN FARM & PHỔ THÔNG (20 TRÁI · THEO RATE 25K / 100 ROBUX)
     {
       id: "bf_perm_fruits_farm",
       variantGroup: "bf-perm-fruits-farm",
@@ -2863,7 +2847,7 @@ const RAW_BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] =
       shortTitle: "Perm Farm & Legend",
       icon: "perm_fruit",
       summary:
-        "20 Trái Vĩnh Viễn từ Rocket (10k), Flame (110k), Magma (260k), Buddha (330k), Portal (400k) đến Blizzard (450k) — tính chuẩn rate 20K/100R$.",
+        "20 Trái Vĩnh Viễn từ Rocket (13k), Flame (138k), Magma (325k), Buddha (413k), Portal (500k) đến Blizzard (563k) — theo rate 25K/100R$.",
       accentTone: "indigo",
       sortOrderBase: 150,
       packages: [
@@ -3132,7 +3116,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
     shortTitle: "Beli, Frag & Raid",
     icon: "currency",
     summary:
-      "9 gói: Beli 5M–100M (15k–300k), Fragment 5K–20K (8k–30k), Raid Thường V2 Full (23k) và Raid Mochi V2 Full (30k).",
+      "9 gói: Beli 5M–100M (25k–460k), Fragment 5K–20K (15k–55k), Raid Thường V2 Full (35k) & Raid Mochi Full (45k) — mua nhiều/gói lớn giảm nhẹ.",
     accentTone: "emerald",
     sortOrderBase: 35,
     primarySlug: "bf-cay-5m-beli",
@@ -3162,7 +3146,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
     shortTitle: "Tộc V1–V4 & Boss",
     icon: "race_v4",
     summary:
-      "21 gói: Đủ Tộc V1/V2/V3 từ 3k (Cyborg V2 kèm V3), Gạt cần A–Z (30k), 1–3 Gear, Full Gear Thường (60k) / Cyborg (75k), Rip Indra & Dough King (15k).",
+      "21 gói: Đủ Tộc V1/V2/V3 từ 5k (Cyborg V2 kèm V3), Gạt cần A–Z (45k), 1–3 Gear (25k–70k), Full Gear Thường (95k) / Cyborg (115k), Rip Indra & Dough King (25k).",
     accentTone: "sky",
     sortOrderBase: 70,
     primarySlug: "bf-gat-can-a-z",
@@ -3181,7 +3165,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
     shortTitle: "Trái Vĩnh Viễn",
     icon: "perm_fruit",
     summary:
-      "Đủ 33 Trái Vĩnh Viễn (Mythical, Legendary, Farm) tính đúng rate 20K/100R$: Rocket (10k), Magma (260k), Buddha (330k), Portal (400k), Dough (480k), Kitsune (800k), Dragon (1.000k).",
+      "Đủ 33 Trái Vĩnh Viễn theo rate 25K/100R$: Rocket (13k), Magma (325k), Buddha (413k), Portal (500k), Dough (600k), Kitsune (1.000k), Dragon (1.250k).",
     accentTone: "indigo",
     sortOrderBase: 130,
     primarySlug: "bf-perm-buddha",
@@ -3235,6 +3219,7 @@ export interface BloxFruitsGroupInstalledStatus {
   installedCount: number;
   activeCount: number;
   totalCount: number;
+  outdatedCount: number;
 }
 
 export function computeBloxFruitsTemplateStatuses(
@@ -3242,17 +3227,41 @@ export function computeBloxFruitsTemplateStatuses(
     slug?: string | null;
     is_visible?: boolean | null;
     is_on_sale?: boolean | null;
+    price?: number | null;
+    variant_group?: string | null;
+    product_specs?: unknown;
   }>
 ): Record<string, BloxFruitsGroupInstalledStatus> {
   const bySlug = new Map<
     string,
-    { is_visible: boolean; is_on_sale: boolean }
+    {
+      is_visible: boolean;
+      is_on_sale: boolean;
+      price?: number;
+      variant_group?: string | null;
+      template_version?: string | null;
+    }
   >();
   for (const row of existingProducts) {
     if (typeof row.slug !== "string" || !row.slug) continue;
+    const specsObj =
+      row.product_specs &&
+      typeof row.product_specs === "object" &&
+      !Array.isArray(row.product_specs)
+        ? (row.product_specs as Record<string, unknown>)
+        : null;
     bySlug.set(row.slug.toLowerCase(), {
       is_visible: Boolean(row.is_visible),
       is_on_sale: Boolean(row.is_on_sale),
+      price: typeof row.price === "number" ? row.price : undefined,
+      variant_group:
+        row.variant_group !== undefined ? row.variant_group : undefined,
+      template_version:
+        specsObj && typeof specsObj.template_version === "string"
+          ? specsObj.template_version
+          : specsObj
+            ? null
+            : undefined,
     });
   }
 
@@ -3260,12 +3269,28 @@ export function computeBloxFruitsTemplateStatuses(
   for (const group of BLOX_FRUITS_TEMPLATE_GROUPS) {
     let installedCount = 0;
     let activeCount = 0;
+    let outdatedCount = 0;
     for (const pkg of group.packages) {
       const hit = bySlug.get(pkg.slug.toLowerCase());
       if (hit) {
         installedCount += 1;
         if (hit.is_visible && hit.is_on_sale) {
           activeCount += 1;
+        }
+        const isCurrentVersion =
+          hit.template_version === BLOX_FRUITS_CATALOG_VERSION;
+        const priceMismatch =
+          !isCurrentVersion &&
+          hit.price !== undefined &&
+          hit.price !== pkg.price;
+        const groupMismatch =
+          !isCurrentVersion &&
+          hit.variant_group !== undefined &&
+          (hit.variant_group ?? null) !== (group.variantGroup ?? null);
+        const versionMismatch =
+          hit.template_version !== undefined && !isCurrentVersion;
+        if (priceMismatch || groupMismatch || versionMismatch) {
+          outdatedCount += 1;
         }
       }
     }
@@ -3274,6 +3299,7 @@ export function computeBloxFruitsTemplateStatuses(
       installedCount,
       activeCount,
       totalCount: group.packages.length,
+      outdatedCount,
     };
   }
   return statuses;

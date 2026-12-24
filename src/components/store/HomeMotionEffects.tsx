@@ -134,7 +134,7 @@ export function HomeLoopMarquee({
     {
       id: "hl-instant",
       badge: "BLOX FRUITS",
-      label: "Cày thuê từ 3K · Robux 120h (20K/100R$) · Gamepass & Trái Vĩnh Viễn",
+      label: "Cày thuê từ 5K · Robux 120h (25K/100R$) · Gamepass & Trái Vĩnh Viễn",
       href: "/store",
     },
     {
@@ -166,16 +166,16 @@ export function HomeLoopMarquee({
   });
 
   const serviceLoopChips: TickerChip[] = [
-    { id: "svc-combo", badge: "70K", label: "Combo Blox Fruits A–Z", href: "/store?q=Combo" },
-    { id: "svc-lv", badge: "TỪ 10K", label: "Cày Level 1 → Max 2800", href: "/store?q=Level" },
-    { id: "svc-mas", badge: "TỪ 5K", label: "Cày Mastery 300 / 600", href: "/store?q=Mastery" },
-    { id: "svc-beli", badge: "TỪ 5K", label: "Cày Beli & Fragment", href: "/store?q=Beli" },
-    { id: "svc-cdk", badge: "30K", label: "Song Kiếm Oden (CDK)", href: "/store?q=CDK" },
-    { id: "svc-fox", badge: "20K", label: "Fox Lamp & Full Đảo Cáo", href: "/store?q=Fox" },
-    { id: "svc-v3", badge: "TỪ 2K", label: "Lấy Tộc V1 · V2 · V3", href: "/store?q=T%E1%BB%99c%20V1" },
-    { id: "svc-v4", badge: "TỪ 10K", label: "Tộc V4 · Gạt Cần · Full Gear", href: "/store?q=V4" },
-    { id: "svc-raid", badge: "TỪ 15K", label: "Raid Trái Ác Quỷ Full Chiêu", href: "/store?q=Raid" },
-    { id: "svc-draco", badge: "TỪ 10K", label: "Tộc Draco V1–V4 & 8 Đai Dojo", href: "/store?q=Draco" },
+    { id: "svc-combo", badge: "160K", label: "Combo Blox Fruits A–Z", href: "/store?q=Combo" },
+    { id: "svc-robux", badge: "25K/100R$", label: "Robux 120h Chính Hãng", href: "/store?q=Robux" },
+    { id: "svc-gp", badge: "TỪ 88K", label: "7 Gamepass Blox Fruits", href: "/store?q=Gamepass" },
+    { id: "svc-perm", badge: "TỪ 13K", label: "33 Trái Ác Quỷ Vĩnh Viễn", href: "/store?q=Tr%C3%A1i%20V%C4%A9nh%20Vi%E1%BB%85n" },
+    { id: "svc-lv", badge: "TỪ 25K", label: "Cày Level 1 → Max 2800", href: "/store?q=Level" },
+    { id: "svc-mas", badge: "TỪ 15K", label: "Cày Mastery 300 / 600", href: "/store?q=Mastery" },
+    { id: "svc-beli", badge: "TỪ 15K", label: "Cày Beli & Fragment", href: "/store?q=Beli" },
+    { id: "svc-cdk", badge: "70K", label: "Song Kiếm Oden (CDK)", href: "/store?q=CDK" },
+    { id: "svc-v3", badge: "TỪ 5K", label: "Lấy Tộc V1 · V2 · V3 · V4", href: "/store?q=V4" },
+    { id: "svc-draco", badge: "TỪ 25K", label: "Tộc Draco V1–V4 & 8 Đai Dojo", href: "/store?q=Draco" },
   ];
 
   const items = [...productChips, ...staticHighlights];

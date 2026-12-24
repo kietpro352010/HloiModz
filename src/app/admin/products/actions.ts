@@ -24,6 +24,7 @@ import {
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import {
   BLOX_FRUITS_ALL_PACKAGES,
+  BLOX_FRUITS_CATALOG_VERSION,
   BLOX_FRUITS_CATEGORY_SLUG,
   BLOX_FRUITS_TEMPLATE_GROUPS,
 } from "@/lib/game/blox-fruits-catalog";
@@ -528,6 +529,30 @@ export async function upsertProductAction(
         !Array.isArray(oldRow.product_specs)
           ? (oldRow.product_specs as Record<string, unknown>)
           : {};
+      if (
+        typeof oldSpecs.template_version === "string" &&
+        !syncedSpecs.template_version
+      ) {
+        syncedSpecs.template_version = oldSpecs.template_version;
+      }
+      if (
+        typeof oldSpecs.group_title === "string" &&
+        !syncedSpecs.group_title
+      ) {
+        syncedSpecs.group_title = oldSpecs.group_title;
+      }
+      if (
+        typeof oldSpecs.group_min_price === "number" &&
+        typeof syncedSpecs.group_min_price !== "number"
+      ) {
+        syncedSpecs.group_min_price = oldSpecs.group_min_price;
+      }
+      if (
+        typeof oldSpecs.group_package_count === "number" &&
+        typeof syncedSpecs.group_package_count !== "number"
+      ) {
+        syncedSpecs.group_package_count = oldSpecs.group_package_count;
+      }
       let requiresReapprovalFromApproved = false;
 
       if (isSeller) {
@@ -1286,6 +1311,7 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
         auto_delivery_kind: "key_pool",
         game_service_type: pkg.gameServiceType ?? "boosting",
         service_prerequisite: pkg.servicePrerequisite,
+        template_version: BLOX_FRUITS_CATALOG_VERSION,
         ...(pkg.isPrimaryCard && pkg.variantGroup && pkg.groupPackageCount > 1
           ? {
               group_title: pkg.groupTitle,
@@ -1326,21 +1352,29 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
       existingIdBySlug.has(pkg.slug.toLowerCase())
     );
     if (parsed.data.resetExisting && existingTargets.length > 0) {
-      for (const pkg of existingTargets) {
-        const existingId = existingIdBySlug.get(pkg.slug.toLowerCase())!;
-        const { gallery_urls: _preserveGallery, ...resetPayload } = toPayload(pkg);
-        void _preserveGallery;
-        const { error: updErr } = await db
-          .from("products")
-          .update(resetPayload)
-          .eq("id", existingId);
-        if (updErr) {
+      const BATCH_SIZE = 10;
+      for (let i = 0; i < existingTargets.length; i += BATCH_SIZE) {
+        const batch = existingTargets.slice(i, i + BATCH_SIZE);
+        const results = await Promise.all(
+          batch.map((pkg) => {
+            const existingId = existingIdBySlug.get(pkg.slug.toLowerCase())!;
+            const { gallery_urls: _preserveGallery, ...resetPayload } =
+              toPayload(pkg);
+            void _preserveGallery;
+            return db
+              .from("products")
+              .update(resetPayload)
+              .eq("id", existingId);
+          })
+        );
+        const firstErr = results.find((r) => r.error)?.error;
+        if (firstErr) {
           return {
             ok: false,
-            message: mapRpcErrorToVietnamese(updErr),
+            message: mapRpcErrorToVietnamese(firstErr),
           };
         }
-        updated += 1;
+        updated += batch.length;
       }
     } else {
       skipped = existingTargets.length;

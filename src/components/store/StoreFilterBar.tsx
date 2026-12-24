@@ -87,7 +87,7 @@ const PRICE_PRESETS = [
 ] as const;
 
 const STORE_QUICK_KEYWORDS = [
-  { label: "Combo 105K", q: "Combo" },
+  { label: "Combo 160K", q: "Combo" },
   { label: "Robux 120h", q: "Robux" },
   { label: "Gamepass", q: "Gamepass" },
   { label: "Trái Vĩnh Viễn", q: "Trái Vĩnh Viễn" },

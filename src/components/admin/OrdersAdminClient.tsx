@@ -94,8 +94,10 @@ interface OrdersAdminClientProps {
 const SAVED_SNIPPETS_STORAGE_KEY = "hloi_admin_delivery_snippets_v1";
 
 const DEFAULT_DELIVERY_SNIPPETS = [
-  "Đã hoàn thành gói cày thuê, mời bạn kiểm tra ảnh bàn giao bên dưới và đổi mật khẩu nhé.",
-  "Đã gift vật phẩm / bàn giao đầy đủ thông tin đơn hàng.",
+  "Đã hoàn thành gói cày thuê, mời bạn kiểm tra ảnh bàn giao bên dưới và đổi mật khẩu Roblox ngay nhé.",
+  "Đã mua Gamepass nạp Robux 120h cho tài khoản của bạn. Robux sẽ tự cộng sau đúng 120 giờ (5 ngày Pending chuẩn Roblox).",
+  "Đã Gift Gamepass / Trái Vĩnh Viễn trực tiếp vào tài khoản Roblox của bạn. Mời bạn vào game kiểm tra rương đồ nhé.",
+  "Đã bàn giao đầy đủ thông tin đơn hàng. Mời bạn kiểm tra và đổi mật khẩu bảo mật ngay nhé.",
 ];
 
 const ORDER_STATUS_META: Record<

@@ -757,7 +757,7 @@ export default async function HomePage() {
                 <div className="group/m min-w-0 px-2 py-2 transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] sm:px-3.5 sm:py-3">
                   <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
                     <Swords className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] transition-transform duration-200 group-hover/m:scale-110 group-hover/m:-rotate-6" aria-hidden="true" />
-                    <span>Từ 3K</span>
+                    <span>Từ 5K</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
                     <span className="sm:hidden">Cày &amp; Robux</span>
@@ -904,10 +904,10 @@ export default async function HomePage() {
                       Cày thuê
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      Blox Fruits từ 3K
+                      Blox Fruits từ 5K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Level, Mastery, CDK, Tộc V4, Draco và Combo 105K — xử lý theo mốc yêu cầu, gửi ảnh bàn giao tại Đơn hàng.
+                      Level, Mastery, CDK, Tộc V4, Draco và Combo 160K — xử lý theo mốc yêu cầu, gửi ảnh bàn giao tại Đơn hàng.
                     </p>
                   </div>
                 </div>
@@ -976,10 +976,10 @@ export default async function HomePage() {
                       Robux &amp; Vật phẩm
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      20K/100R$ · Gift
+                      25K/100R$ · Gift
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Robux 120h (20K/100R$ giảm mua nhiều), 7 Gamepass &amp; 33 Trái Vĩnh Viễn tặng qua Username — không hỏi mật khẩu.
+                      Robux 120h (25K/100R$ giảm nhẹ gói lớn), 7 Gamepass &amp; 33 Trái Vĩnh Viễn tặng qua Username — không hỏi mật khẩu.
                     </p>
                   </div>
                 </div>
@@ -1002,7 +1002,7 @@ export default async function HomePage() {
               <span>Gói Blox Fruits nhanh:</span>
             </span>
             {[
-              { label: "Combo 105K", q: "Combo", hot: true },
+              { label: "Combo 160K", q: "Combo", hot: true },
               { label: "Robux 120h", q: "Robux", hot: true },
               { label: "Gamepass", q: "Gamepass", hot: false },
               { label: "Trái Vĩnh Viễn", q: "Trái Vĩnh Viễn", hot: false },

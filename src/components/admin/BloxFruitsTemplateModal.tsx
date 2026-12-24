@@ -122,7 +122,7 @@ export function BloxFruitsTemplateModal({
               </span>
             </p>
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Gom siêu gọn thành <strong>9 thẻ trên Cửa hàng</strong> (<strong>6 thẻ Cày Thuê</strong> giá +50% từ 3K · Combo 105K và <strong>3 thẻ Robux / Gift</strong>: Robux 120h giảm sỉ tới 15%, 7 Gamepass, 33 Trái Vĩnh Viễn). Bấm vào thẻ sẽ hiện đủ lựa chọn nhỏ bên trong.
+              Setup sẵn <strong>9 thẻ trên Cửa hàng</strong> (<strong>6 thẻ Cày Thuê</strong> từ 5K · Combo 160K và <strong>3 thẻ Robux / Gift</strong>: Robux 120h rate 25K/100R$ giảm nhẹ tối đa 4.8%, 7 Gamepass, 33 Trái Vĩnh Viễn). Đã gắn sẵn giảm giá số lượng / gói lớn và form đặt đơn.
             </p>
           </div>
 
@@ -220,6 +220,7 @@ export function BloxFruitsTemplateModal({
               installedCount: 0,
               activeCount: 0,
               totalCount: group.packages.length,
+              outdatedCount: 0,
             };
             const range = getBloxFruitsGroupPriceRange(group);
             const isFullyInstalled = st.installedCount === st.totalCount;
@@ -254,16 +255,20 @@ export function BloxFruitsTemplateModal({
                       className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                         st.installedCount === 0
                           ? "border-slate-200 bg-slate-50 text-slate-500"
-                          : isGroupOn
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-amber-200 bg-amber-50 text-amber-800"
+                          : (st.outdatedCount ?? 0) > 0
+                            ? "border-blue-200 bg-blue-50 text-[#1447E6]"
+                            : isGroupOn
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                              : "border-amber-200 bg-amber-50 text-amber-800"
                       }`}
                     >
                       {st.installedCount === 0
                         ? "Chưa cài"
-                        : isGroupOn
-                          ? `Đang bật ${st.activeCount}/${st.totalCount}`
-                          : `Đang ẩn (${st.installedCount})`}
+                        : (st.outdatedCount ?? 0) > 0
+                          ? `Có giá mới (${st.outdatedCount})`
+                          : isGroupOn
+                            ? `Đang bật ${st.activeCount}/${st.totalCount}`
+                            : `Đang ẩn (${st.installedCount})`}
                     </span>
                   </div>
 
