@@ -468,6 +468,7 @@ export function SettingsAdminClient({
   const isBrandReady = Boolean(storeName.trim() && storeTagline.trim());
   const isBankReady = Boolean(
     bankInfo.enabled &&
+      (bankInfo.bank_code?.trim() || bankInfo.bank_name.trim()) &&
       (bankInfo.va_account_number?.trim() || bankInfo.account_number.trim()) &&
       bankInfo.account_holder.trim()
   );
@@ -1664,6 +1665,22 @@ export function SettingsAdminClient({
                           </span>
                         </button>
                       </div>
+                    </div>
+
+                    <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                      <p className="font-semibold">
+                        Kênh Nạp Thẻ Cào (75% · Duyệt tay) đang bật sẵn
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] opacity-90">
+                        4 nhà mạng (Viettel, Mobifone, Vinaphone, Garena) · 7 mệnh giá (20k–500k) · Tự tính cộng 75% vào ví khi Admin duyệt tại{" "}
+                        <Link
+                          href="/admin/transactions?tab=deposits"
+                          className="font-semibold underline"
+                        >
+                          Đơn &amp; Nạp ví
+                        </Link>
+                        .
+                      </p>
                     </div>
 
                     <p className="text-[11px] leading-relaxed text-slate-500">

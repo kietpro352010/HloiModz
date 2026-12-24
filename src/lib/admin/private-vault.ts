@@ -33,6 +33,99 @@ export function extractPrivateVaultObjectPath(
   return extractUnifiedPrivateVaultObjectPath(rawUrl, configuredSupabaseUrl);
 }
 
+function mentionsPrivateVaultPath(rawValue: string): boolean {
+  if (/private-vault/i.test(rawValue)) return true;
+  try {
+    return /private-vault/i.test(decodeURIComponent(rawValue));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Enforces cross-tenant `private-vault` isolation on product/order delivery fields:
+ * - Blocks ALL `tickets/*` vault paths from being re-signed via product or order delivery flows.
+ * - For Sellers (`isSeller = true`), permits ONLY `deliveries/seller-<userId>/*` vault paths.
+ */
+export function validatePrivateVaultUrlsForActor(
+  rawValues: ReadonlyArray<string | null | undefined>,
+  actor: { isSeller: boolean; userId: string }
+): { ok: true } | { ok: false; error: string } {
+  const sellerPrefix = `deliveries/seller-${actor.userId.trim().toLowerCase()}/`;
+
+  for (const raw of rawValues) {
+    if (!raw) continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    const vaultPath = extractPrivateVaultObjectPath(trimmed);
+    const hasVaultMarker = mentionsPrivateVaultPath(trimmed);
+
+    if (!vaultPath && !hasVaultMarker) {
+      continue;
+    }
+
+    if (!vaultPath) {
+      return {
+        ok: false,
+        error:
+          "Đường dẫn tệp két bảo mật (private-vault) không hợp lệ hoặc không thuộc quyền sở hữu của bạn.",
+      };
+    }
+
+    const lowerPath = vaultPath.toLowerCase();
+    if (lowerPath.startsWith("tickets/")) {
+      return {
+        ok: false,
+        error:
+          "Không được phép đính kèm tệp từ thư mục hỗ trợ (tickets) vào sản phẩm hoặc bàn giao đơn hàng.",
+      };
+    }
+
+    if (actor.isSeller && !lowerPath.startsWith(sellerPrefix)) {
+      return {
+        ok: false,
+        error:
+          "Đối tác (Seller) chỉ được đính kèm tệp két bảo mật do chính mình tải lên.",
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
+export function validateDeliveryNoteVaultOwnership(
+  rawNote: string | null | undefined,
+  actor: { isSeller: boolean; userId: string }
+): { ok: true } | { ok: false; error: string } {
+  if (!rawNote || !rawNote.trim()) return { ok: true };
+  const parsed = parseStructuredDeliveryPayload(rawNote);
+  const candidates: string[] = [
+    ...parsed.images,
+    ...parsed.files.map((f) => f.url),
+  ];
+  return validatePrivateVaultUrlsForActor(candidates, actor);
+}
+
+export function validateKeyLinesVaultOwnership(
+  keyLines: readonly string[],
+  actor: { isSeller: boolean; userId: string }
+): { ok: true } | { ok: false; error: string } {
+  if (!keyLines || keyLines.length === 0) return { ok: true };
+  const candidates: string[] = [];
+  for (const line of keyLines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const classified = classifySingleDeliveredItem(trimmed);
+    if (classified.kind === "image" || classified.kind === "file") {
+      candidates.push(classified.value);
+    } else if (mentionsPrivateVaultPath(trimmed)) {
+      candidates.push(trimmed);
+    }
+  }
+  return validatePrivateVaultUrlsForActor(candidates, actor);
+}
+
 export async function signPrivateVaultUrl(
   rawUrl: string | null | undefined,
   options?: { expiresInSeconds?: number; downloadFileName?: string }

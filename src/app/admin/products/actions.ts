@@ -7,6 +7,8 @@ import { computeAuditJsonDiff, writeAdminAuditLog } from "@/lib/admin/audit";
 import {
   buildSignedPreviewMapForDeliveryNote,
   removeReplacedPublicMediaUrls,
+  validateKeyLinesVaultOwnership,
+  validatePrivateVaultUrlsForActor,
 } from "@/lib/admin/private-vault";
 import {
   AuthorizationError,
@@ -312,6 +314,14 @@ export async function upsertProductAction(
       };
     }
 
+    const productVaultCheck = validatePrivateVaultUrlsForActor(
+      [rawFields.download_url, rawFields.free_public_code],
+      { isSeller, userId: ctx.userId }
+    );
+    if (!productVaultCheck.ok) {
+      return { ok: false, message: productVaultCheck.error };
+    }
+
     const isFixedAuto =
       effectiveMode === "paid_auto" &&
       rawFields.product_specs?.auto_delivery_kind === "fixed";
@@ -335,7 +345,6 @@ export async function upsertProductAction(
     if (
       effectiveGameServiceType === "item" ||
       effectiveGameServiceType === "boosting" ||
-      effectiveGameServiceType === "account_random" ||
       !syncedSpecs.account_code
     ) {
       delete syncedSpecs.account_code;
@@ -2071,6 +2080,14 @@ export async function importPoolKeysAction(
       };
     }
 
+    const poolKeyVaultCheck = validateKeyLinesVaultOwnership(
+      batch.validUniqueKeys,
+      { isSeller: isSellerProfile(ctx.profile), userId: ctx.userId }
+    );
+    if (!poolKeyVaultCheck.ok) {
+      return { ok: false, message: poolKeyVaultCheck.error };
+    }
+
     const supabase = await tryCreateClient();
     if (!supabase) {
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
@@ -2376,6 +2393,14 @@ export async function importProductKeysAction(
         ok: false,
         message: "Mỗi lần nhập tối đa 5.000 mục.",
       };
+    }
+
+    const prodKeyVaultCheck = validateKeyLinesVaultOwnership(
+      batch.validUniqueKeys,
+      { isSeller: isSellerProfile(ctx.profile), userId: ctx.userId }
+    );
+    if (!prodKeyVaultCheck.ok) {
+      return { ok: false, message: prodKeyVaultCheck.error };
     }
 
     const supabase = await tryCreateClient();
@@ -3683,6 +3708,237 @@ export async function bulkUpdateProductsAction(input: {
     return {
       ok: false,
       message: "Lỗi hệ thống khi cập nhật hàng loạt sản phẩm.",
+    };
+  }
+}
+
+const bulkDeleteProductsSchema = z.object({
+  productIds: z
+    .array(z.string().uuid("Mã sản phẩm không hợp lệ."))
+    .min(1, "Vui lòng chọn ít nhất 1 sản phẩm để xóa.")
+    .max(50, "Tối đa xóa 50 sản phẩm mỗi lần."),
+});
+
+export async function bulkDeleteProductsAction(input: {
+  productIds: string[];
+}): Promise<
+  AdminProductActionResult & {
+    deletedCount?: number;
+    deletedIds?: string[];
+    skippedCount?: number;
+    skippedIds?: string[];
+  }
+> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const isSeller = isSellerProfile(ctx.profile);
+
+    const rl = await checkRateLimit(
+      "purchase",
+      `admin-bulk-del-prod:${ctx.userId}`
+    );
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn thao tác xóa hàng loạt quá nhanh. Vui lòng chờ giây lát.",
+      };
+    }
+
+    const parsed = bulkDeleteProductsSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Danh sách sản phẩm cần xóa không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const db = isSeller ? tryCreateAdminClient() : supabase;
+    if (!db) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
+      };
+    }
+
+    const uniqueIds = Array.from(new Set(parsed.data.productIds));
+    const { data: candidateRows, error: fetchErr } = await db
+      .from("products")
+      .select("id, name, slug, thumbnail_url, gallery_urls, product_specs")
+      .in("id", uniqueIds);
+
+    if (fetchErr || !candidateRows || candidateRows.length === 0) {
+      return { ok: false, message: "Không tìm thấy sản phẩm nào để xóa." };
+    }
+
+    const eligibleRows = isSeller
+      ? candidateRows.filter((row) => isProductOwnedBySeller(row, ctx.userId))
+      : candidateRows;
+
+    if (eligibleRows.length === 0) {
+      return {
+        ok: false,
+        message: isSeller
+          ? "Bạn chỉ có quyền xóa sản phẩm do chính bạn đăng bán."
+          : "Không có sản phẩm hợp lệ nào để xóa.",
+      };
+    }
+
+    const eligibleIds = eligibleRows.map((row) => row.id);
+    const orderCheckDb = tryCreateAdminClient() ?? db;
+    const { data: linkedOrderRows } = await orderCheckDb
+      .from("orders")
+      .select("product_id")
+      .in("product_id", eligibleIds);
+
+    const orderProtectedIds = new Set(
+      (linkedOrderRows ?? [])
+        .map((r) => r.product_id)
+        .filter((pid): pid is string => typeof pid === "string")
+    );
+
+    const skippedOrderRows = eligibleRows.filter((row) =>
+      orderProtectedIds.has(row.id)
+    );
+    const deletableRows = eligibleRows.filter(
+      (row) => !orderProtectedIds.has(row.id)
+    );
+
+    const deletedRows: typeof eligibleRows = [];
+    const failedRows: typeof eligibleRows = [];
+
+    if (deletableRows.length > 0) {
+      const deletableIds = deletableRows.map((row) => row.id);
+      const { error: batchDelErr } = await db
+        .from("products")
+        .delete()
+        .in("id", deletableIds);
+
+      if (!batchDelErr) {
+        deletedRows.push(...deletableRows);
+      } else if (batchDelErr.code === "23503") {
+        // Rare concurrent order or FK protection: delete row-by-row so clean items still succeed
+        for (const row of deletableRows) {
+          const { error: singleErr } = await db
+            .from("products")
+            .delete()
+            .eq("id", row.id);
+          if (!singleErr) {
+            deletedRows.push(row);
+          } else if (singleErr.code === "23503") {
+            skippedOrderRows.push(row);
+          } else {
+            failedRows.push(row);
+          }
+        }
+      } else {
+        return {
+          ok: false,
+          message: "Không thể xóa hàng loạt sản phẩm lúc này.",
+        };
+      }
+    }
+
+    if (deletedRows.length === 0) {
+      const skippedIds = skippedOrderRows.map((r) => r.id);
+      if (skippedOrderRows.length > 0) {
+        return {
+          ok: false,
+          deletedCount: 0,
+          deletedIds: [],
+          skippedCount: skippedOrderRows.length,
+          skippedIds,
+          message: `Không thể xóa ${skippedOrderRows.length} sản phẩm đã chọn vì đều đã có đơn hàng. Hãy chọn Ẩn hoặc Ngừng bán.`,
+        };
+      }
+      return {
+        ok: false,
+        deletedCount: 0,
+        deletedIds: [],
+        message: "Không thể xóa các sản phẩm đã chọn.",
+      };
+    }
+
+    const deletedIds = deletedRows.map((r) => r.id);
+    const skippedIds = skippedOrderRows.map((r) => r.id);
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_bulk_delete_products",
+      targetType: "product",
+      targetId: deletedIds[0] ?? null,
+      reason: `Xóa hàng loạt ${deletedRows.length} sản phẩm${skippedOrderRows.length > 0 ? ` (giữ lại ${skippedOrderRows.length} SP có đơn hàng)` : ""}`,
+      oldData: {
+        deleted_count: deletedRows.length,
+        skipped_with_orders_count: skippedOrderRows.length,
+        failed_count: failedRows.length,
+        deleted_products: deletedRows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          slug: r.slug,
+        })),
+      } as Json,
+      newData: null,
+    });
+
+    const deletedMediaUrls: Array<string | null | undefined> = [];
+    for (const row of deletedRows) {
+      deletedMediaUrls.push(row.thumbnail_url);
+      if (Array.isArray(row.gallery_urls)) {
+        for (const u of row.gallery_urls) {
+          if (typeof u === "string") deletedMediaUrls.push(u);
+        }
+      }
+    }
+    await removeReplacedPublicMediaUrls(
+      deletedMediaUrls,
+      [],
+      isSeller ? [`products/seller-${ctx.userId}`] : ["products"]
+    );
+
+    invalidateCatalogCache();
+    revalidatePath("/admin");
+    revalidatePath("/admin/products");
+    revalidatePath("/admin/sellers");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+    for (const row of deletedRows) {
+      revalidatePath(`/store/${row.slug}`);
+    }
+
+    const parts: string[] = [`Đã xóa ${deletedRows.length} sản phẩm.`];
+    if (skippedOrderRows.length > 0) {
+      parts.push(
+        `Giữ lại ${skippedOrderRows.length} sản phẩm đã có đơn hàng (hãy ẩn hoặc ngừng bán).`
+      );
+    }
+    if (failedRows.length > 0) {
+      parts.push(`Có ${failedRows.length} sản phẩm chưa thể xóa.`);
+    }
+
+    return {
+      ok: true,
+      deletedCount: deletedRows.length,
+      deletedIds,
+      skippedCount: skippedOrderRows.length,
+      skippedIds,
+      message: parts.join(" "),
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi xóa hàng loạt sản phẩm.",
     };
   }
 }

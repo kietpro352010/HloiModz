@@ -876,11 +876,13 @@ export function TransactionsAdminClient({
                                 <span>
                                   {isScratchCard
                                     ? "Thẻ cào (75%)"
-                                    : isManual
-                                      ? bankWebhookConfigured
-                                        ? "VietQR (Tự động)"
-                                        : "VietQR (Duyệt tay)"
-                                      : "Chuyển khoản QR"}
+                                    : dep.provider === "sepay"
+                                      ? "SePay (Tự động)"
+                                      : isManual
+                                        ? bankWebhookConfigured
+                                          ? "VietQR (Tự động)"
+                                          : "VietQR (Duyệt tay)"
+                                        : "Chuyển khoản QR"}
                                 </span>
                               </span>
                               <span>{formatShortVnDateTime(dep.created_at)}</span>
@@ -1190,11 +1192,13 @@ export function TransactionsAdminClient({
                                   <span>
                                     {isScratchCard
                                       ? "Thẻ cào (75%)"
-                                      : isManual
-                                        ? bankWebhookConfigured
-                                          ? "VietQR (Tự động)"
-                                          : "VietQR (Duyệt tay)"
-                                        : "Chuyển khoản QR"}
+                                      : dep.provider === "sepay"
+                                        ? "SePay (Tự động)"
+                                        : isManual
+                                          ? bankWebhookConfigured
+                                            ? "VietQR (Tự động)"
+                                            : "VietQR (Duyệt tay)"
+                                          : "Chuyển khoản QR"}
                                   </span>
                                 </span>
                               </td>

@@ -118,7 +118,7 @@ export function ProductGallery({
         className={`vault-card group relative w-full overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] sm:rounded-2xl ${
           activeItem
             ? "aspect-[16/9] sm:aspect-[16/10]"
-            : "min-h-[212px] sm:min-h-[260px]"
+            : "min-h-0 lg:min-h-[260px]"
         }`}
       >
         {activeItem ? (
@@ -210,7 +210,7 @@ export function ProductGallery({
         ) : (
           <div
             data-testid="pdp-branded-visual-card"
-            className="relative flex h-full min-h-[204px] w-full flex-col justify-between gap-2.5 overflow-hidden bg-gradient-to-br from-[#F2F7FF] via-white to-[#E6F0FF] p-4 dark:from-[#0C1324] dark:via-[#111A2E] dark:to-[#09101F] sm:min-h-0 sm:gap-3 sm:p-5"
+            className="relative flex h-full w-full flex-col justify-between gap-2 overflow-hidden bg-gradient-to-br from-[#F2F7FF] via-white to-[#E6F0FF] p-3 dark:from-[#0C1324] dark:via-[#111A2E] dark:to-[#09101F] lg:min-h-[260px] lg:gap-3 lg:p-5"
           >
             <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#1447E6] dark:border-white/15 dark:bg-[#161F33] dark:text-[#60A5FA]">
@@ -244,7 +244,7 @@ export function ProductGallery({
               ) : null}
             </div>
 
-            <div className="relative z-[1] my-auto space-y-2 py-2 sm:space-y-3">
+            <div className="relative z-[1] my-auto hidden space-y-2 py-2 lg:block lg:space-y-3">
               {variantLabel?.trim() && (
                 <span className="inline-flex items-center rounded-md bg-[#1447E6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#1447E6] dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]">
                   Gói đang xem: {variantLabel.trim()}
@@ -270,7 +270,7 @@ export function ProductGallery({
               )}
             </div>
 
-            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/10 pt-2.5 text-[11px] dark:border-white/10">
+            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/10 pt-2 text-[11px] dark:border-white/10 lg:pt-2.5">
               <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
                 {slaLabel?.trim() ? (
                   <>
@@ -292,11 +292,11 @@ export function ProductGallery({
               </span>
 
               {typeof displayPrice === "number" && displayPrice > 0 ? (
-                <span className="rounded-lg bg-[#1447E6] px-2.5 py-0.5 font-mono text-xs font-bold text-white tabular-nums dark:bg-[#2563EB]">
+                <span className="hidden rounded-lg bg-[#1447E6] px-2.5 py-0.5 font-mono text-xs font-bold text-white tabular-nums dark:bg-[#2563EB] lg:inline-flex">
                   {displayPrice.toLocaleString("vi-VN")} ₫
                 </span>
               ) : (
-                <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="hidden font-mono text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 lg:inline">
                   KetStore
                 </span>
               )}

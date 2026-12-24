@@ -1305,7 +1305,7 @@ export function AppearanceAdminClient({
                     Sản phẩm Tự động · Nhận &lt; 1 giây 24/7
                   </div>
                   <div className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[10px] font-semibold text-[#1447E6]">
-                    Sản phẩm Thủ công · Xử lý &amp; Hỗ trợ 1-1
+                    Sản phẩm Thủ công · Cày tay &amp; Cập nhật tiến độ
                   </div>
                 </div>
               </div>

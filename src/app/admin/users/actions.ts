@@ -92,6 +92,7 @@ export async function adminSetUserBanAction(
     }
 
     const adminClient = tryCreateAdminClient();
+    let targetIsSeller = false;
     if (adminClient && typeof adminClient.from === "function") {
       const { data: targetProfile } = await adminClient
         .from("profiles")
@@ -99,6 +100,7 @@ export async function adminSetUserBanAction(
         .eq("id", parsed.data.targetUserId)
         .maybeSingle();
       if (targetProfile) {
+        targetIsSeller = isSellerProfile(targetProfile);
         if (isDeletedTombstoneProfile(targetProfile)) {
           return {
             ok: false,
@@ -141,6 +143,34 @@ export async function adminSetUserBanAction(
     }
 
     if (adminClient) {
+      if (parsed.data.isBanned && targetIsSeller) {
+        try {
+          const { data: sellerProducts } = await adminClient
+            .from("products")
+            .select("id, slug, product_specs")
+            .contains("product_specs", { seller_id: parsed.data.targetUserId });
+          const ownedProducts = (sellerProducts ?? []).filter(
+            (p) =>
+              getProductSellerInfo(p.product_specs).sellerId ===
+              parsed.data.targetUserId
+          );
+          if (ownedProducts.length > 0) {
+            const ownedIds = ownedProducts.map((p) => p.id);
+            await adminClient
+              .from("products")
+              .update({ is_visible: false, is_on_sale: false })
+              .in("id", ownedIds);
+            try {
+              invalidateProductCatalogCache(ownedProducts.map((p) => p.slug));
+            } catch {
+              // Safe fallback outside Next.js cache context
+            }
+          }
+        } catch {
+          // Best-effort secondary sweep; DB trigger also enforces product pause & order block
+        }
+      }
+
       try {
         await adminClient.auth.admin.updateUserById(
           parsed.data.targetUserId,

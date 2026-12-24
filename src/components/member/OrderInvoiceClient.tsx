@@ -788,7 +788,7 @@ export function OrderInvoiceClient({
           <button
             type="button"
             onClick={handleDownloadInvoiceFile}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
+            className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 sm:inline-flex"
           >
             <FileText className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
             <span>Tải hóa đơn (.HTML)</span>
@@ -830,7 +830,7 @@ export function OrderInvoiceClient({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+            className="hidden min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 sm:inline-flex"
           >
             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
             <span>In hóa đơn</span>
@@ -2321,7 +2321,25 @@ export function OrderInvoiceClient({
           </section>
         )}
 
-        <footer className="border-t border-slate-200 pt-3 text-[11px] text-slate-500 print:border-slate-300 print:text-slate-600">
+        <footer className="space-y-3 border-t border-slate-200 pt-3 text-[11px] text-slate-500 print:border-slate-300 print:text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 sm:hidden print:hidden">
+            <button
+              type="button"
+              onClick={handleDownloadInvoiceFile}
+              className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-800"
+            >
+              <FileText className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
+              <span>Tải hóa đơn (.HTML)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>In hóa đơn</span>
+            </button>
+          </div>
           <p>
             Không chia sẻ sản phẩm / mã bàn giao cho bên thứ ba. Khi cần hỗ trợ, vui lòng cung cấp mã đơn{" "}
             <span className="font-mono font-semibold text-slate-800 print:text-slate-950">

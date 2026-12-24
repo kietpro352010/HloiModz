@@ -54,20 +54,19 @@ export const BLOX_FRUITS_BASE_ACCOUNT_FIELDS: readonly ServiceFieldConfig[] = [
   {
     id: "game_username",
     label: "Tài khoản Roblox (Username)",
-    placeholder: "Nhập chính xác tên đăng nhập Roblox (không nhập tên hiển thị)",
+    placeholder: "Tên đăng nhập Roblox (không nhập tên hiển thị)",
     required: true,
   },
   {
     id: "game_password",
     label: "Mật khẩu Roblox",
-    placeholder: "Phân biệt chữ HOA / thường (ô nhập tự động che kín)",
+    placeholder: "Mật khẩu Roblox (phân biệt HOA/thường)",
     required: true,
   },
   {
     id: "backup_code",
     label: "Mã dự phòng 2FA (Backup Code)",
-    placeholder:
-      "Điền 2–3 mã dự phòng nếu acc bật xác minh 2 bước (để trống nếu chưa bật)",
+    placeholder: "2–3 mã dự phòng nếu bật 2FA (tùy chọn)",
     required: false,
   },
 ] as const;

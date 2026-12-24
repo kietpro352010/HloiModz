@@ -645,13 +645,18 @@ export default async function HomePage() {
     ],
   };
 
-  const marqueeTrendingProducts =
+  const rawMarqueeSource =
     homeSnapshot.configured && !homeSnapshot.error
-      ? (homeSnapshot.trendingProducts.length > 0
+      ? homeSnapshot.trendingProducts.length > 0
           ? homeSnapshot.trendingProducts
           : homeSnapshot.featuredProducts
-        ).slice(0, 6)
       : [];
+  const inStockMarquee = rawMarqueeSource.filter(
+    (p) => p.is_on_sale !== false && (p.in_stock || p.allow_preorder)
+  );
+  const marqueeTrendingProducts = (
+    inStockMarquee.length > 0 ? inStockMarquee : rawMarqueeSource
+  ).slice(0, 6);
 
   return (
     <div className="pb-6 sm:pb-12">

@@ -967,6 +967,36 @@ export default function PurchaseModalDialog({
             </div>
 
             <div className={PURCHASE_DIALOG_SCROLL_CLASS}>
+              {!liveAuth && (
+                <div
+                  data-testid="purchase-guest-auth-top-banner"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-200"
+                >
+                  <span className="min-w-0 flex-1 font-medium leading-snug">
+                    Đăng nhập hoặc tạo tài khoản 10 giây để thanh toán bằng Ví.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const authEl = document.getElementById(
+                        `${baseId}-inline-auth`
+                      );
+                      authEl?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                      });
+                      const firstInput = authEl?.querySelector("input");
+                      if (firstInput instanceof HTMLInputElement) {
+                        firstInput.focus();
+                      }
+                    }}
+                    className="inline-flex min-h-8 shrink-0 items-center rounded-lg bg-[var(--accent-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:brightness-110"
+                  >
+                    Đăng nhập ngay
+                  </button>
+                </div>
+              )}
+
               {gameServiceType && gameServiceType !== "other" && (
                 <div
                   data-testid="purchase-game-safety-box"
@@ -1729,8 +1759,11 @@ export default function PurchaseModalDialog({
                       setCouponInput(e.target.value.toUpperCase())
                     }
                     onKeyDown={(e) => {
+                      if (e.key === "Process") return;
                       if (e.key === "Enter") {
-                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                          return;
+                        }
                         e.preventDefault();
                         if (
                           !isPending &&
@@ -1881,9 +1914,11 @@ export default function PurchaseModalDialog({
                 transition={motionTokens.spring.height}
               >
                 {!liveAuth ? (
-                  <LazyInlineQuickAuth
-                    onAuthenticated={handleQuickAuthenticated}
-                  />
+                  <div id={`${baseId}-inline-auth`}>
+                    <LazyInlineQuickAuth
+                      onAuthenticated={handleQuickAuthenticated}
+                    />
+                  </div>
                 ) : (
                   insufficientBalance && (
                     <div className="space-y-3">
@@ -1933,9 +1968,25 @@ export default function PurchaseModalDialog({
               </button>
               <button
                 type="button"
-                onClick={handleConfirmPurchase}
+                onClick={() => {
+                  if (!liveAuth) {
+                    const authEl = document.getElementById(
+                      `${baseId}-inline-auth`
+                    );
+                    authEl?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center",
+                    });
+                    const firstInput = authEl?.querySelector("input");
+                    if (firstInput instanceof HTMLInputElement) {
+                      firstInput.focus();
+                    }
+                    return;
+                  }
+                  handleConfirmPurchase();
+                }}
                 aria-describedby={errorMsg ? modalErrorId : undefined}
-                disabled={!liveAuth || isPending || effectiveMax < 1}
+                disabled={isPending || effectiveMax < 1}
                 className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
                   insufficientBalance
                     ? "border border-amber-700/30 bg-amber-700 text-white hover:bg-amber-600 dark:border-amber-400/50 dark:bg-amber-500/25 dark:text-amber-200 dark:hover:bg-amber-500/35"
@@ -1949,6 +2000,11 @@ export default function PurchaseModalDialog({
                       aria-hidden="true"
                     />
                     <span>Đang thanh toán...</span>
+                  </>
+                ) : !liveAuth ? (
+                  <>
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>Đăng nhập / Đăng ký để đặt đơn</span>
                   </>
                 ) : insufficientBalance ? (
                   <>

@@ -37,6 +37,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import {
+  bulkDeleteProductsAction,
   bulkUpdateProductsAction,
   clearAvailablePoolKeysAction,
   clearAvailableProductKeysAction,
@@ -562,6 +563,7 @@ export function ProductsAdminClient({
   // Bulk product selection + inline quick price editor
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [bulkPercentDraft, setBulkPercentDraft] = useState("");
+  const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
   const [quickPriceTargetId, setQuickPriceTargetId] = useState<string | null>(null);
   const [quickPriceDraft, setQuickPriceDraft] = useState("");
 
@@ -688,6 +690,16 @@ export function ProductsAdminClient({
     [selectedProductIds]
   );
 
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedProductIdSet.has(p.id)),
+    [products, selectedProductIdSet]
+  );
+
+  const selectedActiveIds = useMemo(
+    () => selectedProducts.map((p) => p.id),
+    [selectedProducts]
+  );
+
   const toggleProductSelection = (id: string) => {
     setSelectedProductIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -714,11 +726,11 @@ export function ProductsAdminClient({
       | "adjust_price_percent",
     percentDelta?: number
   ) => {
-    if (selectedProductIds.length === 0) return;
+    if (selectedActiveIds.length === 0) return;
     setFeedback(null);
     startTransition(async () => {
       const res = await bulkUpdateProductsAction({
-        productIds: selectedProductIds,
+        productIds: selectedActiveIds,
         operation,
         percentDelta,
       });
@@ -726,6 +738,23 @@ export function ProductsAdminClient({
       if (res.ok) {
         setSelectedProductIds([]);
         setBulkPercentDraft("");
+        router.refresh();
+      }
+    });
+  };
+
+  const handleConfirmBulkDeleteProducts = () => {
+    if (selectedActiveIds.length === 0) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await bulkDeleteProductsAction({
+        productIds: selectedActiveIds,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      setBulkDeleteDialogOpen(false);
+      if (res.ok) {
+        setSelectedProductIds([]);
+        setConfirmDeleteProductId(null);
         router.refresh();
       }
     });
@@ -1270,11 +1299,8 @@ export function ProductsAdminClient({
             : "paid_manual"
           : "paid_auto";
 
-    const resolvedAllowPreorder = isFixedAuto
-      ? false
-      : isAutoOrder || isManualOrder
-        ? productForm.allow_preorder
-        : false;
+    const resolvedAllowPreorder =
+      isAutoOrder && !isFixedAuto ? productForm.allow_preorder : false;
 
     const resolvedPrice =
       isFreeLink || isFreeDirect
@@ -2144,13 +2170,13 @@ export function ProductsAdminClient({
             ) : (
               <>
                 {/* Bulk Action Toolbar */}
-                {permissions.canProducts && selectedProductIds.length > 0 && (
+                {permissions.canProducts && selectedActiveIds.length > 0 && (
                   <div
                     data-testid="admin-products-bulk-bar"
                     className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs dark:border-blue-500/35 dark:bg-blue-500/15"
                   >
                     <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
-                      Đã chọn {selectedProductIds.length} sản phẩm
+                      Đã chọn {selectedActiveIds.length} sản phẩm
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
@@ -2221,12 +2247,47 @@ export function ProductsAdminClient({
                       </div>
                       <button
                         type="button"
+                        data-testid="admin-products-bulk-delete-btn"
+                        disabled={isPending}
+                        onClick={() => setBulkDeleteDialogOpen(true)}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 bg-rose-600 px-2.5 py-1 font-semibold text-white transition hover:bg-rose-500 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Xóa ({selectedActiveIds.length})</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setSelectedProductIds([])}
                         className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-rose-600 hover:underline"
                       >
                         Bỏ chọn
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* Mobile Select-All Bar (375px) */}
+                {permissions.canProducts && products.length > 0 && (
+                  <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs md:hidden dark:border-[#272D3D] dark:bg-white/[0.03]">
+                    <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        data-testid="admin-products-mobile-select-all"
+                        aria-label="Chọn tất cả sản phẩm trên trang này"
+                        checked={
+                          products.length > 0 &&
+                          products.every((p) => selectedProductIdSet.has(p.id))
+                        }
+                        onChange={toggleAllProductsOnPage}
+                        className="h-4 w-4 rounded border-slate-300 accent-[var(--accent-primary)]"
+                      />
+                      <span>Chọn tất cả trang này ({products.length})</span>
+                    </label>
+                    {selectedActiveIds.length > 0 && (
+                      <span className="font-mono text-[11px] font-semibold text-[var(--accent-text)] tabular-nums">
+                        Đã chọn: {selectedActiveIds.length}
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -4361,7 +4422,8 @@ export function ProductsAdminClient({
                               ...prev.product_specs,
                               game_service_type: nextType,
                               account_code:
-                                nextType === "account"
+                                nextType === "account" ||
+                                nextType === "account_random"
                                   ? prev.product_specs.account_code
                                   : "",
                               service_prerequisite:
@@ -5149,7 +5211,7 @@ export function ProductsAdminClient({
                                     }))
                                   }
                                 />
-                                <span>Cho phép đặt trước khi tạm hết hàng</span>
+                                <span>Cho phép đặt trước khi tạm hết kho key</span>
                               </label>
                               <div className="grid gap-2 sm:grid-cols-2">
                                 <div className="space-y-1">
@@ -5220,28 +5282,6 @@ export function ProductsAdminClient({
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                       />
                     </div>
-                    <details
-                      className="rounded-xl border border-amber-200/70 bg-white px-3 py-2"
-                    >
-                      <summary className="cursor-pointer font-medium text-amber-800 select-none">
-                        Tùy chọn thêm (Đặt trước khi hết suất)
-                      </summary>
-                      <label className="mt-2 inline-flex items-center gap-2 text-amber-800">
-                        <input
-                          type="checkbox"
-                          checked={productForm.allow_preorder}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              allow_preorder: e.target.checked,
-                            }))
-                          }
-                        />
-                        <span>
-                          Cho phép khách đặt trước khi số lượng nhận đơn tạm về 0
-                        </span>
-                      </label>
-                    </details>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-medium text-amber-800">
@@ -6525,6 +6565,71 @@ export function ProductsAdminClient({
             </div>
           );
         })()}
+      </AdminDialog>
+
+      {/* Bulk Delete Products Confirmation Modal */}
+      <AdminDialog
+        open={bulkDeleteDialogOpen && selectedProducts.length > 0}
+        onClose={() => {
+          if (!isPending) setBulkDeleteDialogOpen(false);
+        }}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={`Xóa ${selectedProducts.length} sản phẩm đã chọn?`}
+        subtitle="Thao tác xóa vĩnh viễn và không thể hoàn tác."
+      >
+        <div
+          data-testid="admin-products-bulk-delete-dialog"
+          className="space-y-3.5 text-xs"
+        >
+          <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-rose-800 dark:border-rose-500/35 dark:text-rose-200">
+            <p className="font-semibold">
+              Danh sách sản phẩm sẽ xóa ({selectedProducts.length}):
+            </p>
+            <ul className="max-h-40 space-y-1 overflow-y-auto pl-4 list-disc text-[11px]">
+              {selectedProducts.slice(0, 8).map((item) => (
+                <li key={item.id} className="truncate">
+                  {item.name}
+                </li>
+              ))}
+              {selectedProducts.length > 8 && (
+                <li className="list-none font-semibold">
+                  ...và {selectedProducts.length - 8} sản phẩm khác
+                </li>
+              )}
+            </ul>
+            <p className="pt-1 text-[11px] opacity-90">
+              Lưu ý: Sản phẩm nào đã phát sinh đơn hàng sẽ tự động được giữ lại
+              để bảo toàn lịch sử đơn hàng (bạn có thể Ẩn hoặc Ngừng bán thay vì
+              xóa).
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => setBulkDeleteDialogOpen(false)}
+              className="min-h-9 rounded-xl border border-slate-200 px-4 py-2 font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              data-testid="admin-products-bulk-delete-confirm"
+              disabled={isPending}
+              onClick={handleConfirmBulkDeleteProducts}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white transition hover:bg-rose-500 active:scale-[0.98] disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {isPending
+                  ? "Đang xóa..."
+                  : `Xác nhận xóa ${selectedProducts.length} sản phẩm`}
+              </span>
+            </button>
+          </div>
+        </div>
       </AdminDialog>
 
       {/* Reject Seller Product Modal */}

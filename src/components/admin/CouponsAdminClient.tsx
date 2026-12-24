@@ -173,9 +173,10 @@ export function CouponsAdminClient({
     e.preventDefault();
     setFeedback(null);
     const parsedDiscount = Number.parseInt(form.discount_value, 10);
-    const parsedMaxDiscount = form.max_discount_amount.trim()
-      ? Number.parseInt(form.max_discount_amount, 10)
-      : null;
+    const parsedMaxDiscount =
+      form.discount_type === "percent" && form.max_discount_amount.trim()
+        ? Number.parseInt(form.max_discount_amount, 10)
+        : null;
     const parsedMinOrder = form.min_order_amount.trim()
       ? Number.parseInt(form.min_order_amount, 10)
       : 0;
@@ -354,15 +355,33 @@ export function CouponsAdminClient({
                           <p className="text-[11px] text-slate-500">{c.title}</p>
                         )}
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] ${
-                          c.is_active
-                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                            : "border-slate-500/35 bg-slate-500/10 text-slate-400"
-                        }`}
-                      >
-                        {c.is_active ? "Đang bật" : "Tạm dừng"}
-                      </span>
+                      {(() => {
+                        const isExpired =
+                          Boolean(c.expires_at) &&
+                          Date.parse(c.expires_at!) < Date.now();
+                        const isExhausted =
+                          typeof c.max_uses === "number" &&
+                          c.used_count >= c.max_uses;
+                        const label = !c.is_active
+                          ? "Tạm dừng"
+                          : isExpired
+                            ? "Hết hạn"
+                            : isExhausted
+                              ? "Hết lượt"
+                              : "Đang bật";
+                        const toneClass = !c.is_active
+                          ? "border-slate-500/35 bg-slate-500/10 text-slate-500"
+                          : isExpired || isExhausted
+                            ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                            : "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+                        return (
+                          <span
+                            className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${toneClass}`}
+                          >
+                            {label}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
@@ -384,6 +403,9 @@ export function CouponsAdminClient({
                       Phạm vi: <span className="text-slate-800">{scopeName}</span>
                       {c.min_order_amount > 0
                         ? ` · Đơn từ ${c.min_order_amount.toLocaleString("vi-VN")} ₫`
+                        : ""}
+                      {c.expires_at
+                        ? ` · HSD: ${new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(c.expires_at))}`
                         : ""}
                     </p>
 
@@ -481,15 +503,44 @@ export function CouponsAdminClient({
                         </p>
                       </td>
                       <td className="py-3 pr-4">
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                            c.is_active
-                              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                              : "border-slate-500/35 bg-slate-500/10 text-slate-400"
-                          }`}
-                        >
-                          {c.is_active ? "Đang bật" : "Tạm dừng"}
-                        </span>
+                        {(() => {
+                          const isExpired =
+                            Boolean(c.expires_at) &&
+                            Date.parse(c.expires_at!) < Date.now();
+                          const isExhausted =
+                            typeof c.max_uses === "number" &&
+                            c.used_count >= c.max_uses;
+                          const label = !c.is_active
+                            ? "Tạm dừng"
+                            : isExpired
+                              ? "Hết hạn"
+                              : isExhausted
+                                ? "Hết lượt"
+                                : "Đang bật";
+                          const toneClass = !c.is_active
+                            ? "border-slate-500/35 bg-slate-500/10 text-slate-500"
+                            : isExpired || isExhausted
+                              ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                              : "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+                          return (
+                            <div className="space-y-1">
+                              <span
+                                className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${toneClass}`}
+                              >
+                                {label}
+                              </span>
+                              {c.expires_at && (
+                                <p className="whitespace-nowrap font-mono text-[10.5px] text-slate-500 tabular-nums">
+                                  HSD:{" "}
+                                  {new Intl.DateTimeFormat("vi-VN", {
+                                    dateStyle: "short",
+                                    timeZone: "Asia/Ho_Chi_Minh",
+                                  }).format(new Date(c.expires_at))}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">

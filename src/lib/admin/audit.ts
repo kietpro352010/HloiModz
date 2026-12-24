@@ -380,6 +380,8 @@ export async function updateSiteSettingsSection(
 
   invalidateSiteSettings();
   if (sectionName === "daily_announcement") {
+    revalidatePath("/");
+    revalidatePath("/store");
     revalidatePath("/admin");
     revalidatePath("/admin/appearance");
   } else {

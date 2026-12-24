@@ -88,8 +88,9 @@ async function AdminSellersContent() {
       .select(
         "id, name, slug, price, product_mode, available_keys, stock_limit, product_specs, category_id, short_description, description, original_price, flash_sale_price, flash_sale_ends_at, badge_text, thumbnail_url, gallery_urls, operational_status, sla_label, volume_tiers, service_fields, created_at"
       )
+      .not("product_specs->seller_id", "is", null)
       .order("created_at", { ascending: false })
-      .limit(500),
+      .limit(1000),
     canProducts
       ? db.from("categories").select("id, name")
       : Promise.resolve({ data: [] }),

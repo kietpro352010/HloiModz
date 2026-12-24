@@ -530,14 +530,14 @@ export const productUpsertSchema = z
       });
     }
     if (
-      (data.product_mode === "service" ||
-        (data.product_mode === "paid_manual" && data.service_fields.length > 0)) &&
+      data.product_mode !== "free_link" &&
+      data.product_mode !== "free_direct" &&
       data.price <= 0
     ) {
       ctx.addIssue({
         code: "custom",
         path: ["price"],
-        message: "Hàng thủ công có ô nhập thông tin cần mức giá lớn hơn 0 ₫.",
+        message: "Sản phẩm thương mại phải có giá bán lớn hơn 0 ₫.",
       });
     }
     if (

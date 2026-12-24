@@ -92,8 +92,12 @@ export function verifyReceivingBankAccount(
   if (mainAcc) expectedAccounts.add(mainAcc);
   if (vaAcc) expectedAccounts.add(vaAcc);
 
-  // If the shop has not configured any bank account yet (e.g. isolated unit tests), skip account pin check
+  // Fail-closed in production when no receiving bank account/VA is configured yet;
+  // allow fallback only in non-production / isolated unit tests.
   if (expectedAccounts.size === 0) {
+    if (process.env.NODE_ENV === "production") {
+      return { ok: false, reason: "wrong_receiving_account" };
+    }
     return { ok: true };
   }
 

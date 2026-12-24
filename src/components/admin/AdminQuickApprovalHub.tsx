@@ -501,7 +501,13 @@ export function AdminQuickApprovalHub({
                     : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                 }`}
               >
-                {totalActionable > 0 ? `${totalActionable} mục chờ xử lý` : "Sạch hàng đợi"}
+                {totalActionable > 0
+                  ? inHubQueueCount > 0 &&
+                    unmatchedTransfersCount > 0 &&
+                    permissions.canDeposits
+                    ? `${totalActionable} mục chờ xử lý (${inHubQueueCount} duyệt · ${unmatchedTransfersCount} lệch)`
+                    : `${totalActionable} mục chờ xử lý`
+                  : "Sạch hàng đợi"}
               </span>
             </div>
             <p className="text-[11px] text-slate-500">

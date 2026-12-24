@@ -1074,16 +1074,15 @@ export function upgradeLegacyDefaultSettings(
 
   if (/^hloi\s*mod[sz]?$/i.test(next.store_name.trim())) {
     next.store_name = DEFAULT_SITE_SETTINGS.store_name;
-  }
-
-  // Hide legacy dark fallback showcase cards unless admin uploaded custom media
-  const allSlotsDefaultFallback = (["gojo", "sukuna", "leon"] as const).every(
-    (key) =>
-      next.character_slots[key].media_type === "fallback" &&
-      !next.character_slots[key].media_url
-  );
-  if (allSlotsDefaultFallback) {
-    next.homepage_sections.show_character_showcase = false;
+    // Hide legacy dark fallback showcase cards ONLY when migrating old HLoi Mods seeds
+    const allSlotsDefaultFallback = (["gojo", "sukuna", "leon"] as const).every(
+      (key) =>
+        next.character_slots[key].media_type === "fallback" &&
+        !next.character_slots[key].media_url
+    );
+    if (allSlotsDefaultFallback) {
+      next.homepage_sections.show_character_showcase = false;
+    }
   }
 
   if (next.support.content_md.includes("HLoi Mods")) {

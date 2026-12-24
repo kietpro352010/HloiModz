@@ -38,6 +38,14 @@ const BLOCKED_EXTENSIONS = new Set([
   "ps1",
 ]);
 
+const SELLER_BLOCKED_BINARY_EXTENSIONS = new Set([
+  "exe",
+  "dll",
+  "apk",
+  "ipa",
+  "bin",
+]);
+
 const SAFE_FILE_EXT_TO_MIME: Record<string, string> = {
   zip: "application/zip",
   rar: "application/x-rar-compressed",
@@ -199,10 +207,15 @@ export async function uploadAdminDeliveryAssetAction(
   }
 
   const ext = getFileExtension(file.name);
-  if (BLOCKED_EXTENSIONS.has(ext)) {
+  if (
+    BLOCKED_EXTENSIONS.has(ext) ||
+    (auth.isSeller && SELLER_BLOCKED_BINARY_EXTENSIONS.has(ext))
+  ) {
     return {
       ok: false,
-      error: "Định dạng tệp này bị chặn vì lý do bảo mật.",
+      error: auth.isSeller && SELLER_BLOCKED_BINARY_EXTENSIONS.has(ext)
+        ? "Đối tác (Seller) không được phép tải tệp thực thi (.exe, .dll, .apk, .ipa, .bin). Vui lòng dùng ảnh minh họa, file văn bản hoặc nén lưu trữ hợp lệ."
+        : "Định dạng tệp này bị chặn vì lý do bảo mật.",
     };
   }
 

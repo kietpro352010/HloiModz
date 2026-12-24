@@ -1114,9 +1114,25 @@ export function DepositClient({
       </div>
 
       {returnToHref && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-[#1447E6] dark:border-blue-500/30 dark:bg-blue-950/30 dark:text-blue-200">
-          <span>
-            Sau khi nạp đủ tiền vào ví, quay lại trang sản phẩm/giỏ hàng để hoàn tất thanh toán.
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-[#1447E6] dark:border-blue-500/30 dark:bg-blue-950/30 dark:text-blue-200 sm:px-4 sm:py-3">
+          <span className="min-w-0 flex-1 leading-snug">
+            {effectiveShortfallAmount !== null &&
+            effectiveShortfallAmount <= effectiveMaxAmount &&
+            typeof initialRequestedAmount === "number" ? (
+              <>
+                Bạn đang thiếu{" "}
+                <strong className="font-mono tabular-nums">
+                  {effectiveShortfallAmount.toLocaleString("vi-VN")} ₫
+                </strong>{" "}
+                (đã điền sẵn{" "}
+                <strong className="font-mono tabular-nums">
+                  {initialRequestedAmount.toLocaleString("vi-VN")} ₫
+                </strong>
+                ). Nạp xong quay lại thanh toán ngay.
+              </>
+            ) : (
+              "Sau khi nạp đủ tiền vào ví, quay lại trang sản phẩm/giỏ hàng để hoàn tất thanh toán."
+            )}
           </span>
           <Link
             href={returnToHref}
@@ -1235,7 +1251,8 @@ export function DepositClient({
                     (phần dư giữ nguyên trong Ví để mua đơn tiếp theo).
                   </span>
                 </div>
-              ) : effectiveShortfallAmount !== null &&
+              ) : !returnToHref &&
+                effectiveShortfallAmount !== null &&
                 typeof initialRequestedAmount === "number" &&
                 effectiveShortfallAmount === initialRequestedAmount ? (
                 <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-cyan-500/10 p-3 text-xs text-sky-700">

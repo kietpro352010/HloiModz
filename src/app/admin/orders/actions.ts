@@ -6,6 +6,8 @@ import { writeAdminAuditLog } from "@/lib/admin/audit";
 import {
   signAdminDeliveryNoteForView,
   signDeliveredKeyLineForView,
+  validateDeliveryNoteVaultOwnership,
+  validateKeyLinesVaultOwnership,
 } from "@/lib/admin/private-vault";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import {
@@ -124,6 +126,25 @@ export async function adminApproveManualOrderAction(
 
     const keys = parseRawKeysList(parsed.data.rawKeys);
     const deliveryNote = parsed.data.deliveryNote;
+
+    const actorVaultScope = {
+      isSeller: isSellerProfile(ctx.profile),
+      userId: ctx.userId,
+    };
+    const noteVaultCheck = validateDeliveryNoteVaultOwnership(
+      deliveryNote,
+      actorVaultScope
+    );
+    if (!noteVaultCheck.ok) {
+      return { ok: false, message: noteVaultCheck.error };
+    }
+    const keysVaultCheck = validateKeyLinesVaultOwnership(
+      keys,
+      actorVaultScope
+    );
+    if (!keysVaultCheck.ok) {
+      return { ok: false, message: keysVaultCheck.error };
+    }
 
     const supabase = await tryCreateClient();
     if (!supabase) {

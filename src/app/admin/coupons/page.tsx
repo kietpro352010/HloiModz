@@ -128,6 +128,25 @@ async function CouponsAdminContent({
     .map(({ id, name }) => ({ id, name }));
 
   const couponRows = (couponsRes.data ?? []) as Coupon[];
+  const existingProductIdSet = new Set(filteredProducts.map((p) => p.id));
+  const missingCouponProductIds = Array.from(
+    new Set(
+      couponRows
+        .map((c) => c.product_id)
+        .filter((pid): pid is string => Boolean(pid && !existingProductIdSet.has(pid)))
+    )
+  );
+  if (missingCouponProductIds.length > 0) {
+    const { data: extraProducts } = await db
+      .from("products")
+      .select("id, name, product_specs")
+      .in("id", missingCouponProductIds);
+    for (const p of extraProducts ?? []) {
+      if (!scopedSellerId || isProductOwnedBySeller(p, scopedSellerId)) {
+        filteredProducts.push({ id: p.id, name: p.name });
+      }
+    }
+  }
   const creatorIds = Array.from(
     new Set(
       couponRows
