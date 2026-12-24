@@ -180,6 +180,24 @@ export function ProductCard({
               : "Thanh toán bằng số dư ví và nhận hàng ngay.";
 
   const hasVariantGroup = Boolean(product.variant_group?.trim());
+  const cardDisplayTitle =
+    hasVariantGroup && parsedSpecs.group_title
+      ? parsedSpecs.group_title
+      : product.name;
+  const groupMinPrice =
+    !isFreeMode &&
+    hasVariantGroup &&
+    typeof parsedSpecs.group_min_price === "number" &&
+    parsedSpecs.group_min_price >= 0 &&
+    parsedSpecs.group_min_price < displayPrice
+      ? parsedSpecs.group_min_price
+      : null;
+  const variantBadgeText =
+    hasVariantGroup &&
+    typeof parsedSpecs.group_package_count === "number" &&
+    parsedSpecs.group_package_count > 1
+      ? `${parsedSpecs.group_package_count} gói`
+      : "Nhiều gói";
 
   const isOutOfStock = !isMaintenance && !isFreeMode && !isAvailable;
 
@@ -359,7 +377,7 @@ export function ProductCard({
                 {hasVariantGroup && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-white/95 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1447E6] shadow-2xs dark:border-blue-500/40 dark:bg-[#161F33] dark:text-[#60A5FA] sm:px-2 sm:text-[10px]">
                     <Layers className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                    <span>Nhiều gói</span>
+                    <span>{variantBadgeText}</span>
                   </span>
                 )}
               </div>
@@ -511,7 +529,7 @@ export function ProductCard({
               href={`/store/${product.slug}`}
               className="transition-colors hover:text-[var(--accent-primary)]"
             >
-              {product.name}
+              {cardDisplayTitle}
             </Link>
           </h3>
 
@@ -649,9 +667,18 @@ export function ProductCard({
               <>
                 <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 sm:block">
                   <p className="font-mono text-[13.5px] font-bold tracking-tight text-[var(--accent-primary)] tabular-nums sm:text-lg">
-                    {displayPrice.toLocaleString("vi-VN")} ₫
+                    {groupMinPrice !== null ? (
+                      <>
+                        <span className="mr-1 font-sans text-[10.5px] font-semibold text-slate-500 sm:text-xs">
+                          Từ
+                        </span>
+                        {groupMinPrice.toLocaleString("vi-VN")} ₫
+                      </>
+                    ) : (
+                      `${displayPrice.toLocaleString("vi-VN")} ₫`
+                    )}
                   </p>
-                  {hasDiscount && strikePrice && (
+                  {groupMinPrice === null && hasDiscount && strikePrice && (
                     <div className="inline-flex flex-wrap items-center gap-1.5 sm:flex">
                       <p className="font-mono text-[9.5px] text-slate-500 line-through tabular-nums sm:text-[11px]">
                         {strikePrice.toLocaleString("vi-VN")} ₫

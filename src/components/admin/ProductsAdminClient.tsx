@@ -103,9 +103,11 @@ import {
   BLOX_FRUITS_ALL_PACKAGES,
   BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
   BLOX_FRUITS_CATEGORY_SLUG,
+  BLOX_FRUITS_GIFT_UID_FIELDS,
   BLOX_FRUITS_MASTERY_FIELDS,
   BLOX_FRUITS_RACE_FIELDS,
   BLOX_FRUITS_RAID_FIELDS,
+  BLOX_FRUITS_ROBUX_120H_FIELDS,
   type BloxFruitsGroupInstalledStatus,
 } from "@/lib/game/blox-fruits-catalog";
 import {
@@ -5401,6 +5403,34 @@ export function ProductsAdminClient({
                         className="rounded-md border border-emerald-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 hover:bg-emerald-50"
                       >
                         + Ô Tên Trái cần Raid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: BLOX_FRUITS_ROBUX_120H_FIELDS.map(
+                              (f) => ({ ...f })
+                            ),
+                          }))
+                        }
+                        className="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-50"
+                      >
+                        Form Robux 120h (Link GP)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: BLOX_FRUITS_GIFT_UID_FIELDS.map(
+                              (f) => ({ ...f })
+                            ),
+                          }))
+                        }
+                        className="rounded-md border border-rose-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-rose-700 hover:bg-rose-50"
+                      >
+                        Form Gift (Gamepass / Perm)
                       </button>
                     </div>
 

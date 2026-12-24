@@ -134,8 +134,8 @@ export function HomeLoopMarquee({
     {
       id: "hl-instant",
       badge: "BLOX FRUITS",
-      label: "Cày thuê đủ 10 nhóm từ 2K · Gửi ảnh bàn giao tại Đơn hàng",
-      href: "/store?service=boosting",
+      label: "Cày thuê từ 3K · Robux 120h (20K/100R$) · Gamepass & Trái Vĩnh Viễn",
+      href: "/store",
     },
     {
       id: "hl-vietqr",

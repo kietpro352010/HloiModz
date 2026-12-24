@@ -87,14 +87,14 @@ const PRICE_PRESETS = [
 ] as const;
 
 const STORE_QUICK_KEYWORDS = [
-  { label: "Combo 70K", q: "Combo" },
+  { label: "Combo 105K", q: "Combo" },
+  { label: "Robux 120h", q: "Robux" },
+  { label: "Gamepass", q: "Gamepass" },
+  { label: "Trái Vĩnh Viễn", q: "Trái Vĩnh Viễn" },
   { label: "Level", q: "Level" },
   { label: "Mastery", q: "Mastery" },
-  { label: "Beli / Frag", q: "Beli" },
   { label: "CDK", q: "CDK" },
   { label: "Tộc V4", q: "V4" },
-  { label: "Raid", q: "Raid" },
-  { label: "Godhuman", q: "Godhuman" },
   { label: "Draco", q: "Draco" },
 ] as const;
 

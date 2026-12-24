@@ -362,6 +362,15 @@ export async function upsertProductAction(
     if (!syncedSpecs.preview_video_url) {
       delete syncedSpecs.preview_video_url;
     }
+    if (!syncedSpecs.group_title) {
+      delete syncedSpecs.group_title;
+    }
+    if (typeof syncedSpecs.group_min_price !== "number") {
+      delete syncedSpecs.group_min_price;
+    }
+    if (typeof syncedSpecs.group_package_count !== "number") {
+      delete syncedSpecs.group_package_count;
+    }
 
     const nowIso = new Date().toISOString();
 
@@ -642,6 +651,23 @@ export async function upsertProductAction(
           syncedSpecs.admin_hidden = fields.is_visible
             ? false
             : oldApproval.status === "approved" || oldSpecs.admin_hidden === true;
+        }
+      }
+      if (fields.variant_group && !fields.hide_from_store_grid) {
+        if (!syncedSpecs.group_title && typeof oldSpecs.group_title === "string" && oldSpecs.group_title.trim()) {
+          syncedSpecs.group_title = oldSpecs.group_title.trim();
+        }
+        if (
+          typeof syncedSpecs.group_min_price !== "number" &&
+          typeof oldSpecs.group_min_price === "number"
+        ) {
+          syncedSpecs.group_min_price = oldSpecs.group_min_price;
+        }
+        if (
+          typeof syncedSpecs.group_package_count !== "number" &&
+          typeof oldSpecs.group_package_count === "number"
+        ) {
+          syncedSpecs.group_package_count = oldSpecs.group_package_count;
         }
       }
       fields.product_specs = syncedSpecs as unknown as Json;
@@ -1251,12 +1277,22 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
       download_visibility: "buyers_only",
       allow_preorder: false,
       low_stock_threshold: 0,
-      volume_tiers: [] as unknown as Json,
+      volume_tiers: (pkg.volumeTiers ?? []).map((t) => ({
+        min_qty: t.min_qty,
+        unit_price: t.unit_price,
+      })) as unknown as Json,
       gallery_urls: [] as unknown as Json,
       product_specs: {
         auto_delivery_kind: "key_pool",
-        game_service_type: "boosting",
+        game_service_type: pkg.gameServiceType ?? "boosting",
         service_prerequisite: pkg.servicePrerequisite,
+        ...(pkg.isPrimaryCard && pkg.variantGroup && pkg.groupPackageCount > 1
+          ? {
+              group_title: pkg.groupTitle,
+              group_min_price: pkg.groupMinPrice,
+              group_package_count: pkg.groupPackageCount,
+            }
+          : {}),
         custom_specs: pkg.customSpecs.map((s) => ({
           label: s.label,
           value: s.value,

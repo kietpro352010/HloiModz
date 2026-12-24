@@ -114,6 +114,9 @@ export interface ProductSpecsConfig {
   game_service_type?: GameServiceType | null;
   account_code?: string | null;
   service_prerequisite?: string | null;
+  group_title?: string | null;
+  group_min_price?: number | null;
+  group_package_count?: number | null;
   custom_specs?: ProductCustomSpecItem[];
   seller_id?: string | null;
   seller_handle?: string | null;

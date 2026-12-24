@@ -38,9 +38,9 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
     src: "",
     alt: "Bước 1: Chọn gói Cày Thuê Blox Fruits hoặc Acc Game",
     stepBadge: "01 · Chọn dịch vụ",
-    title: "Chọn gói Cày Thuê Blox Fruits & Acc",
+    title: "Chọn gói Cày Thuê, Robux 120h & Trái Vĩnh Viễn",
     description:
-      "Đủ 10 nhóm từ 2K: Cày Level, Mastery, CDK, Tộc V4, Draco & Combo 70K.",
+      "Gọn 9 nhóm · 110 gói từ 3K: Cày Thuê (+50%), Combo 105K, Robux 120h (giảm sỉ tới 15%), Gamepass & Trái Vĩnh Viễn.",
   },
   {
     src: "",
@@ -133,7 +133,7 @@ function CleanOceanSlideGraphic({
           </span>
           <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>10 nhóm · Từ 2K</span>
+            <span>9 nhóm · Từ 3K</span>
           </span>
         </div>
 
@@ -141,7 +141,7 @@ function CleanOceanSlideGraphic({
           <div className="home-float-slow rounded-xl border-2 border-[#1447E6] bg-blue-50/75 p-2.5 shadow-2xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15 sm:p-3">
             <div className="flex items-center justify-between gap-1">
               <span className="truncate font-mono text-[10px] font-bold text-[#1447E6] dark:text-[#60A5FA] sm:text-[10.5px]">
-                COMBO 70K
+                COMBO 105K
               </span>
               <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white dark:bg-[#3B82F6]">
                 ✓
@@ -151,7 +151,7 @@ function CleanOceanSlideGraphic({
               Cày Max Level + V4
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-[#60A5FA]">
-              70.000 ₫
+              105.000 ₫
             </p>
             <p className="mt-1 truncate text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
               Gửi ảnh bàn giao
@@ -159,24 +159,24 @@ function CleanOceanSlideGraphic({
           </div>
 
           <div className="home-float-delayed rounded-xl border border-slate-900/20 bg-white p-2.5 dark:border-[#272D3D] dark:bg-[#161B26] sm:p-3">
-            <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-slate-700 dark:bg-[#242C40] dark:text-slate-200">
-              DRACO · V4
+            <span className="inline-block rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+              ROBUX 120H
             </span>
             <p className="mt-1 truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
-              Tộc Draco &amp; 8 Đai
+              Rate 20K / 100R$
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
-              Từ 10.000 ₫
+              20.000 ₫
             </p>
             <p className="mt-1 truncate text-[10px] font-medium text-slate-600 dark:text-[#9F9FA9]">
-              Theo dõi tiến độ
+              Gamepass &amp; Trái Perm
             </p>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/25 bg-white px-3 py-2 text-[11px] dark:border-[#272D3D] dark:bg-[#161B26]">
           <span className="truncate font-medium text-slate-700 dark:text-slate-300">
-            Level · Mastery · Vũ khí · Tộc V4 · Draco
+            Cày Thuê · Robux 120h · Gamepass · Trái Vĩnh Viễn
           </span>
           <span className="shrink-0 rounded-lg bg-[#1447E6] px-2.5 py-1 font-semibold text-white dark:bg-[#2563EB]">
             Xem bảng giá

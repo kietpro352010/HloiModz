@@ -219,6 +219,30 @@ export const productSpecsSchema = z
       .optional()
       .transform((v) => (!v || v.length === 0 ? null : v))
       .default(null),
+    group_title: z
+      .string()
+      .trim()
+      .max(120, "Tiêu đề nhóm tối đa 120 ký tự.")
+      .nullable()
+      .optional()
+      .transform((v) => (!v || v.length === 0 ? null : v))
+      .default(null),
+    group_min_price: z
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000_000)
+      .nullable()
+      .optional()
+      .default(null),
+    group_package_count: z
+      .number()
+      .int()
+      .min(2)
+      .max(200)
+      .nullable()
+      .optional()
+      .default(null),
     custom_specs: z
       .array(customSpecItemSchema)
       .max(20, "Tối đa 20 thông số kỹ thuật tùy chỉnh.")
@@ -288,6 +312,9 @@ export const productSpecsSchema = z
     game_service_type: null,
     account_code: null,
     service_prerequisite: null,
+    group_title: null,
+    group_min_price: null,
+    group_package_count: null,
     custom_specs: [],
     key_type: "",
     duration_label: "",

@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Flame,
+  Gift,
   Power,
   RefreshCw,
   ScrollText,
@@ -63,6 +64,12 @@ function renderGroupIcon(icon: BloxFruitsGroupIconKey) {
       return <ScrollText className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
     case "draco":
       return <Shield className="h-4 w-4 text-amber-600" aria-hidden="true" />;
+    case "robux":
+      return <Coins className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
+    case "gamepass":
+      return <Gift className="h-4 w-4 text-sky-600" aria-hidden="true" />;
+    case "perm_fruit":
+      return <Flame className="h-4 w-4 text-rose-600" aria-hidden="true" />;
   }
 }
 
@@ -78,7 +85,9 @@ export function BloxFruitsTemplateModal({
   const [confirmResetGroupId, setConfirmResetGroupId] = useState<string | null>(
     null
   );
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
   const totalTemplates = BLOX_FRUITS_ALL_PACKAGES.length;
+  const totalGroups = BLOX_FRUITS_TEMPLATE_GROUPS.length;
   const totalInstalled = Object.values(statuses).reduce(
     (sum, s) => sum + s.installedCount,
     0
@@ -94,9 +103,10 @@ export function BloxFruitsTemplateModal({
       open={open}
       onClose={() => {
         setConfirmResetGroupId(null);
+        setConfirmResetAll(false);
         onClose();
       }}
-      title="Bộ mẫu Cày Thuê Blox Fruits (10 nhóm · 63 gói)"
+      title={`Bộ mẫu Blox Fruits (${totalGroups} nhóm · ${totalTemplates} gói)`}
       maxWidthClassName="max-w-4xl"
     >
       <div
@@ -112,7 +122,7 @@ export function BloxFruitsTemplateModal({
               </span>
             </p>
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Mỗi nhóm gom gọn thành <strong>1 thẻ trên Cửa hàng</strong> kèm danh sách gói con chuẩn điều kiện game Blox Fruits (Level 2800/3000, CDK, V4, Draco, 8 Đai Dojo). Bấm <strong>Sửa từng gói</strong> để tùy chỉnh giá hoặc nội dung riêng.
+              Gom siêu gọn thành <strong>9 thẻ trên Cửa hàng</strong> (<strong>6 thẻ Cày Thuê</strong> giá +50% từ 3K · Combo 105K và <strong>3 thẻ Robux / Gift</strong>: Robux 120h giảm sỉ tới 15%, 7 Gamepass, 33 Trái Vĩnh Viễn). Bấm vào thẻ sẽ hiện đủ lựa chọn nhỏ bên trong.
             </p>
           </div>
 
@@ -132,7 +142,7 @@ export function BloxFruitsTemplateModal({
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {totalInstalled === 0
-                  ? "Cài & Mở bán tất cả (63 gói)"
+                  ? `Cài & Mở bán tất cả (${totalTemplates} gói)`
                   : totalInstalled < totalTemplates
                     ? `Cài nốt ${totalTemplates - totalInstalled} gói còn thiếu`
                     : "Kiểm tra đồng bộ"}
@@ -140,6 +150,46 @@ export function BloxFruitsTemplateModal({
             </button>
             {totalInstalled > 0 && (
               <>
+                {confirmResetAll ? (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5">
+                    <span className="text-[11px] font-semibold text-amber-900">
+                      Cập nhật giá &amp; mẫu mới cho tất cả?
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => {
+                        setConfirmResetAll(false);
+                        onInstallGroups({
+                          activateImmediately: true,
+                          resetExisting: true,
+                        });
+                      }}
+                      className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Xác nhận
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => setConfirmResetAll(false)}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600"
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    title="Cập nhật toàn bộ gói đã cài sang bảng giá mẫu mới và cài nốt gói mới (giữ nguyên ảnh đã tải lên)"
+                    onClick={() => setConfirmResetAll(true)}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Đồng bộ giá mới</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={isPending}

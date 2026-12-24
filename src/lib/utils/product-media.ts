@@ -259,6 +259,21 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
       ? normalizeAccountCode(obj.account_code)
       : "";
   const rawServicePrerequisite = readStr("service_prerequisite", 240);
+  const rawGroupTitle = readStr("group_title", 120);
+  const rawGroupMinPrice = obj.group_min_price;
+  const groupMinPrice =
+    typeof rawGroupMinPrice === "number" &&
+    Number.isInteger(rawGroupMinPrice) &&
+    rawGroupMinPrice >= 0
+      ? rawGroupMinPrice
+      : null;
+  const rawGroupPkgCount = obj.group_package_count;
+  const groupPackageCount =
+    typeof rawGroupPkgCount === "number" &&
+    Number.isInteger(rawGroupPkgCount) &&
+    rawGroupPkgCount >= 2
+      ? rawGroupPkgCount
+      : null;
 
   return {
     auto_delivery_kind: obj.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
@@ -270,6 +285,9 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
     game_service_type: gameServiceType,
     account_code: rawAccountCode || null,
     service_prerequisite: rawServicePrerequisite || null,
+    group_title: rawGroupTitle || null,
+    group_min_price: groupMinPrice,
+    group_package_count: groupPackageCount,
     custom_specs: customSpecs,
     key_type: readStr("key_type", 120),
     duration_label: readStr("duration_label", 120),

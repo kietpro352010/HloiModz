@@ -140,12 +140,12 @@ interface AppearanceAdminClientProps {
 const HOME_STYLE_PRESETS = [
   {
     id: "digital-247",
-    label: "Cày Thuê Blox Fruits",
+    label: "Blox Fruits · Robux 120h",
     hint: "Mặc định KetStore",
-    badge: "Cày Thuê Blox Fruits · Hỗ trợ 08:00–23:00",
-    title: "Cày Thuê Blox Fruits & Dịch Vụ Game",
+    badge: "Blox Fruits · Robux 120h & Cày Thuê",
+    title: "Cày Thuê Blox Fruits, Robux 120h & Gamepass",
     subtitle:
-      "Đủ gói từ 2K: Level, Mastery, CDK, Tộc V4, Draco và Combo 70K. Nạp ví VietQR hoặc thẻ cào, theo dõi tiến độ trực tiếp tại Đơn hàng.",
+      "Cày thuê từ 3K (Combo 105K, Level, CDK, V4, Draco), Robux 120h rate 20K/100R$ giảm khi mua nhiều, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Nạp ví",
