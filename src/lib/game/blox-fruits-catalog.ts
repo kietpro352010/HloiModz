@@ -6,7 +6,7 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-25-r10";
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r11";
 export const ROBUX_RATE_VND_PER_100 = 25_000;
 export const ROBUX_RATE_VND_PER_UNIT = 250;
 
@@ -333,32 +333,32 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       icon: "level",
       thumbnailUrl: "/images/catalog/bf-cay-level.webp",
       summary:
-        "Đủ 5 mốc cày cấp chất lượng: Lv 1→700 (40K), 700→1500 (50K), 1500→Max 2800 (60K), trọn gói Lv 1→Max (120K) & Nhiệm vụ ẩn 2800→3000 (100K).",
+        "Đủ 5 mốc cày cấp chất lượng: Lv 1→700 (40K), 700→1500 (50K), 1500→Max 2800 (80K), trọn gói Lv 1→Max (150K) & Nhiệm vụ ẩn 2800→3000 (100K).",
       accentTone: "blue",
       sortOrderBase: 100,
       packages: [
         {
           slug: "bf-cay-level-1-max",
           name: "Cày Level Blox Fruits · Level 1 → Max (2800)",
-          variantLabel: "Level 1 → Max (120K)",
+          variantLabel: "Level 1 → Max (150K)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 120_000,
-          originalPrice: 150_000,
+          price: 150_000,
+          originalPrice: 170_000,
           badgeText: "5 GÓI",
           isFeatured: true,
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 2, unit_price: 115_000 },
-            { min_qty: 3, unit_price: 110_000 },
+            { min_qty: 2, unit_price: 145_000 },
+            { min_qty: 3, unit_price: 140_000 },
           ],
           shortDescription:
-            "Cày xuyên suốt Lv 1 → Max 2800 qua đủ 3 Sea, giữ nguyên kho đồ & tài nguyên. Đặt nhiều acc còn 115K (x2) / 110K (x3).",
+            "Cày xuyên suốt Lv 1 → Max 2800 qua đủ 3 Sea, giữ nguyên kho đồ & tài nguyên. Đặt nhiều acc còn 145K (x2) / 140K (x3).",
           description: buildBoostingDescription({
             summary: "Cày cấp liền mạch từ Lv 1 lên mốc Max 2800 (Sea 1 → Sea 3)",
             highlights: [
               "Bao gồm toàn bộ nhiệm vụ mở qua Sea 2 & Sea 3, giữ nguyên Beli, Fragment và trái trong rương.",
-              "Gói trọn bộ tiết kiệm 30K so với đặt từng Sea; đặt nhiều tài khoản giảm còn **115K (x2)** · **110K (x3)**.",
+              "Gói trọn bộ tiết kiệm 20K so với đặt từng Sea; đặt nhiều tài khoản giảm còn **145K (x2)** · **140K (x3)**.",
             ],
             requirement:
               "Nhận từ Lv 1 trở lên (có sẵn trái farm như Buddha / Light sẽ xong nhanh hơn).",
@@ -432,10 +432,10 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-cay-level-1500-max",
           name: "Cày Level Blox Fruits · Lv 1500 → Max (2800)",
-          variantLabel: "Lv 1500 → Max (60K)",
+          variantLabel: "Lv 1500 → Max (80K)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 60_000,
+          price: 80_000,
           shortDescription:
             "Cày trọn Sea 3 từ Lv 1500 lên mốc Max 2800, giữ nguyên Beli, Fragment và vật phẩm sẵn có.",
           description: buildBoostingDescription({

@@ -138,6 +138,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/images/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
         source: "/media/:path*",
         headers: [
           {
@@ -243,6 +252,15 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/favicon.ico",
+        headers: [
+          {
+            key: "Cross-Origin-Resource-Policy",
+            value: "cross-origin",
+          },
+        ],
+      },
+      {
+        source: "/images/:path*",
         headers: [
           {
             key: "Cross-Origin-Resource-Policy",
