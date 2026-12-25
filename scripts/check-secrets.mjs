@@ -7,6 +7,7 @@ const serverAppDir = path.resolve(process.cwd(), ".next", "server", "app");
 
 const FORBIDDEN_IDENTIFIERS = [
   "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_SECRET_KEY",
   "INITIAL_ADMIN_PASSWORD",
   "ADMIN_PASSWORD",
   "BANK_WEBHOOK_SECRET",

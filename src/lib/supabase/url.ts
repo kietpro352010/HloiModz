@@ -3,12 +3,16 @@ export interface PublicSupabaseEnv {
   anonKey: string;
 }
 
+const INVISIBLE_FORMAT_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+
 function stripOuterQuotes(value: string): string {
-  const trimmed = value.trim();
+  const trimmed = value.replace(INVISIBLE_FORMAT_CHARS_RE, "").trim();
   if (
     trimmed.length >= 2 &&
     ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+      (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+      (trimmed.startsWith("\u201C") && trimmed.endsWith("\u201D")) ||
+      (trimmed.startsWith("\u2018") && trimmed.endsWith("\u2019")))
   ) {
     return trimmed.slice(1, -1).trim();
   }
@@ -59,7 +63,10 @@ export function normalizeSupabaseKey(
   raw: string | undefined | null
 ): string | null {
   if (typeof raw !== "string") return null;
-  const cleaned = stripOuterQuotes(raw);
+  let cleaned = stripOuterQuotes(raw);
+  if (/^bearer\s+/i.test(cleaned)) {
+    cleaned = stripOuterQuotes(cleaned.replace(/^bearer\s+/i, ""));
+  }
   if (!cleaned || /\s/.test(cleaned)) return null;
   return cleaned;
 }

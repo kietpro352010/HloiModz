@@ -6,9 +6,9 @@ import {
   recordL1AuthFailure,
 } from "@/lib/http/request-guard";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
+import { isSupabaseAdminConfigured } from "@/lib/supabase/admin";
 import {
   isPublicSupabaseConfigured,
-  normalizeSupabaseKey,
   normalizeSupabaseUrl,
 } from "@/lib/supabase/url";
 
@@ -88,10 +88,7 @@ export async function GET(request?: Request): Promise<Response> {
           supabaseConfigured: isPublicSupabaseConfigured(),
           supabaseUrlValid:
             normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) !== null,
-          supabaseAdminConfigured: Boolean(
-            normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-              normalizeSupabaseKey(process.env.SUPABASE_SERVICE_ROLE_KEY)
-          ),
+          supabaseAdminConfigured: isSupabaseAdminConfigured(),
           initialAdminPasswordConfigured: Boolean(
             (process.env.INITIAL_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD)?.trim()
           ),

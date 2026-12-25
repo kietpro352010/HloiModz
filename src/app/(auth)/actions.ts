@@ -14,7 +14,10 @@ import {
   RESERVED_ADMIN_USERNAME,
   usernameToInternalEmail,
 } from "@/lib/auth/username";
-import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import {
+  inspectConfiguredAdminKeyMetadata,
+  tryCreateAdminClient,
+} from "@/lib/supabase/admin";
 import {
   areForwardedHeadersTrusted,
   buildSessionModeCookieOptions,
@@ -230,12 +233,134 @@ function matchesInitialAdminBootstrapPassword(candidate: string): boolean {
   return crypto.timingSafeEqual(candidateDigest, configuredDigest);
 }
 
-function mapAdminServiceError(err: {
+interface AdminServiceErrorLike {
   message?: string;
   code?: string;
   status?: number;
-}): string {
+}
+
+function isTransientSupabaseGatewayError(
+  err: AdminServiceErrorLike | null | undefined
+): boolean {
+  if (!err) return false;
   const text = `${err.code ?? ""} ${err.message ?? ""}`.toLowerCase();
+  return (
+    text.includes("pgrst303") ||
+    text.includes("jwt issued at future") ||
+    text.includes("unrecognized jwt kid")
+  );
+}
+
+async function runWithTransientGatewayRetry<
+  T extends { error?: AdminServiceErrorLike | null; status?: number },
+>(op: () => Promise<T>): Promise<T> {
+  const retryDelaysMs = process.env.NODE_ENV === "test" ? [0, 0] : [200, 500];
+  let result = await op();
+  for (const delayMs of retryDelaysMs) {
+    if (!result.error || !isTransientSupabaseGatewayError(result.error)) {
+      return result;
+    }
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+    result = await op();
+  }
+  return result;
+}
+
+function attachHttpStatus(
+  err: AdminServiceErrorLike,
+  httpStatus?: number
+): AdminServiceErrorLike {
+  if (typeof err.status === "number") return err;
+  if (typeof httpStatus === "number" && httpStatus >= 400) {
+    return { ...err, status: httpStatus };
+  }
+  return err;
+}
+
+function mapAdminServiceError(
+  err: AdminServiceErrorLike,
+  stage = "admin_bootstrap"
+): string {
+  const code = (err.code ?? "").trim();
+  const codeLower = code.toLowerCase();
+  const message = (err.message ?? "").trim();
+  const messageLower = message.toLowerCase();
+  const text = `${codeLower} ${messageLower}`;
+  const keyMeta = inspectConfiguredAdminKeyMetadata();
+
+  // Structured redacted telemetry only (never logs any key, password, or email)
+  console.error("[admin-bootstrap]", {
+    stage,
+    status: err.status ?? null,
+    code: code || null,
+    keyKind: keyMeta.kind,
+    projectRefMatch: keyMeta.projectRefMatch,
+    sameAsAnonKey: keyMeta.sameAsAnonKey,
+  });
+
+  // 1. Business guards from bootstrap_default_admin_account RPC
+  if (messageLower.includes("admin_already_exists")) {
+    return "Hệ thống đã có tài khoản Admin khác nên tự động khởi tạo 'admin' mặc định đã khóa. Hãy đăng nhập bằng tài khoản Admin hiện có.";
+  }
+  if (messageLower.includes("invalid_default_admin")) {
+    return "Hồ sơ khớp email quản trị nội bộ nhưng không có username='admin' nên không thể tự nâng quyền. Hãy kiểm tra bảng public.profiles trên Supabase.";
+  }
+  if (
+    codeLower === "p0002" ||
+    messageLower.includes("user_not_found")
+  ) {
+    return "Không tìm thấy hồ sơ trong public.profiles sau khi tạo tài khoản Admin (mã P0002). Hãy kiểm tra trigger on_auth_user_created và chạy đủ 5 phần SQL cài đặt.";
+  }
+
+  // 2. Wrong key format/project explicitly detected from non-secret metadata
+  if (keyMeta.kind === "sb_publishable") {
+    return "Biến SUPABASE_SERVICE_ROLE_KEY trên Render đang dán nhầm khóa công khai (sb_publishable_...). Hãy thay bằng khóa Secret (sb_secret_...) hoặc Legacy service_role từ Supabase rồi Redeploy.";
+  }
+  if (keyMeta.kind === "legacy_anon_jwt" || keyMeta.sameAsAnonKey) {
+    return "Biến SUPABASE_SERVICE_ROLE_KEY trên Render đang dùng nhầm khóa anon (public). Hãy dán đúng khóa service_role (secret) từ Supabase vào Render rồi Redeploy.";
+  }
+  if (keyMeta.projectRefMatch === false) {
+    return "Khóa SUPABASE_SERVICE_ROLE_KEY đang thuộc một project Supabase khác với NEXT_PUBLIC_SUPABASE_URL. Hãy copy đúng khóa từ đúng project trên Supabase vào Render rồi Redeploy.";
+  }
+
+  // 3. Postgres 42501 table/schema/function grant missing on service_role
+  //    (e.g. only part-1/2/3 was run on Supabase, missing GRANT ALL ... TO service_role in part-4/5)
+  const isPostgresObjectPermissionDenied =
+    (codeLower === "42501" && messageLower.includes("permission denied")) ||
+    /permission denied for (table|relation|schema|function|sequence|view)/i.test(
+      message
+    );
+  if (isPostgresObjectPermissionDenied) {
+    return "Khóa SUPABASE_SERVICE_ROLE_KEY hợp lệ, nhưng database Supabase chưa chạy đủ 5 phần SQL cài đặt nên vai trò service_role bị thiếu quyền truy cập bảng (mã Postgres 42501). Hãy chạy lần lượt đủ part-2.sql → part-3.sql → part-4.sql → part-5.sql trên Supabase SQL Editor (chờ mỗi phần báo Success) rồi đăng nhập lại.";
+  }
+
+  // 4. Incomplete SQL schema (missing table, column, or RPC)
+  if (
+    codeLower === "42p01" ||
+    codeLower === "42703" ||
+    codeLower === "pgrst202" ||
+    codeLower === "pgrst205" ||
+    text.includes("42p01") ||
+    text.includes("does not exist") ||
+    text.includes("could not find the function") ||
+    text.includes("schema cache")
+  ) {
+    return `Cơ sở dữ liệu Supabase chưa chạy đủ 5 phần SQL cài đặt (thiếu bảng/cột/hàm mới nhất${code ? ` · mã ${code}` : ""}). Hãy chạy đủ lần lượt part-1 → part-2 → part-3 → part-4 → part-5.sql trên Supabase SQL Editor rồi thử lại.`;
+  }
+
+  // 5. Supabase Auth password strength error
+  if (text.includes("password") || text.includes("weak")) {
+    return "Mật khẩu trong INITIAL_ADMIN_PASSWORD không đạt yêu cầu của Supabase Auth (cần tối thiểu 6 ký tự; nếu bạn bật kiểm tra mật khẩu mạnh trên Supabase, hãy đặt mật khẩu gồm chữ và số).";
+  }
+
+  // 6. Persistent Supabase gateway sb_secret_ clock-skew / kid bug even after retries
+  if (isTransientSupabaseGatewayError(err)) {
+    return `Supabase Gateway đang trả lỗi token nội bộ cho khóa sb_secret_ (${code || err.status || "gateway"}). Hãy thử đăng nhập lại sau vài giây, hoặc chuyển tạm SUPABASE_SERVICE_ROLE_KEY sang khóa Legacy service_role (eyJ...) trên Supabase Settings → API Keys.`;
+  }
+
+  // 7. Genuine API key / Auth Admin authorization failure
   if (
     err.status === 401 ||
     err.status === 403 ||
@@ -243,17 +368,17 @@ function mapAdminServiceError(err: {
     text.includes("not allowed") ||
     text.includes("invalid api key") ||
     text.includes("invalid jwt") ||
+    text.includes("bad_jwt") ||
+    text.includes("pgrst301") ||
     text.includes("permission denied")
   ) {
+    if (keyMeta.kind === "legacy_service_role_jwt") {
+      return `Khóa Legacy service_role (eyJ...) khớp project nhưng bị Supabase từ chối tại bước ${stage}${err.status ? ` (HTTP ${err.status})` : ""}. Hãy vào Supabase → Settings → API Keys kiểm tra xem Legacy keys có đang bị tắt/xoay không, hoặc đổi sang khóa sb_secret_... rồi Redeploy.`;
+    }
     return "Khóa SUPABASE_SERVICE_ROLE_KEY trên máy chủ không hợp lệ hoặc đang dùng nhầm anon key. Hãy dán đúng khóa service_role (secret) từ Supabase vào Render rồi Redeploy.";
   }
-  if (text.includes("42p01") || text.includes("does not exist")) {
-    return "Cơ sở dữ liệu chưa được khởi tạo đủ bảng (thiếu public.profiles). Hãy chạy lại file supabase/full-setup.sql trên Supabase SQL Editor.";
-  }
-  if (text.includes("password") || text.includes("weak")) {
-    return "Mật khẩu trong INITIAL_ADMIN_PASSWORD không đạt yêu cầu của Supabase Auth (cần tối thiểu 6 ký tự; nếu bạn bật kiểm tra mật khẩu mạnh trên Supabase, hãy đặt mật khẩu gồm chữ và số).";
-  }
-  return "Không thể khởi tạo/đồng bộ tài khoản Admin trên Supabase. Hãy kiểm tra SUPABASE_SERVICE_ROLE_KEY và database Supabase.";
+
+  return `Không thể khởi tạo/đồng bộ tài khoản Admin trên Supabase (bước ${stage}${code ? ` · mã ${code}` : ""}). Hãy kiểm tra SUPABASE_SERVICE_ROLE_KEY và chạy đủ 5 phần SQL trên Supabase.`;
 }
 
 export interface AuthActionResult {
@@ -326,16 +451,28 @@ async function tryBootstrapOrSyncDefaultAdmin(
     };
   }
 
-  const { data: existingAdminProfile, error: profileErr } = await adminClient
-    .from("profiles")
-    .select("id, username, email, role, is_banned")
-    .or(
-      `username.eq.${RESERVED_ADMIN_USERNAME},email.eq.${internalEmail}`
-    )
-    .maybeSingle();
+  const {
+    data: existingAdminProfile,
+    error: profileErr,
+    status: profileStatus,
+  } = await runWithTransientGatewayRetry(async () =>
+    adminClient
+      .from("profiles")
+      .select("id, username, email, role, is_banned")
+      .or(
+        `username.eq.${RESERVED_ADMIN_USERNAME},email.eq.${internalEmail}`
+      )
+      .maybeSingle()
+  );
 
   if (profileErr) {
-    return { ok: false, message: mapAdminServiceError(profileErr) };
+    return {
+      ok: false,
+      message: mapAdminServiceError(
+        attachHttpStatus(profileErr, profileStatus),
+        "profiles_lookup"
+      ),
+    };
   }
 
   if (existingAdminProfile?.role === "admin") {
@@ -346,14 +483,26 @@ async function tryBootstrapOrSyncDefaultAdmin(
     };
   }
 
-  const { count: otherAdminCount, error: otherCountErr } = await adminClient
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("role", "admin")
-    .neq("username", RESERVED_ADMIN_USERNAME);
+  const {
+    count: otherAdminCount,
+    error: otherCountErr,
+    status: otherCountStatus,
+  } = await runWithTransientGatewayRetry(async () =>
+    adminClient
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin")
+      .neq("username", RESERVED_ADMIN_USERNAME)
+  );
 
   if (otherCountErr) {
-    return { ok: false, message: mapAdminServiceError(otherCountErr) };
+    return {
+      ok: false,
+      message: mapAdminServiceError(
+        attachHttpStatus(otherCountErr, otherCountStatus),
+        "profiles_admin_count"
+      ),
+    };
   }
 
   if (!existingAdminProfile && (otherAdminCount ?? 0) > 0) {
@@ -367,14 +516,13 @@ async function tryBootstrapOrSyncDefaultAdmin(
   let targetUserId: string | null = existingAdminProfile?.id ?? null;
 
   if (existingAdminProfile) {
-    const { error: syncErr } = await adminClient.auth.admin.updateUserById(
-      existingAdminProfile.id,
-      {
+    const { error: syncErr } = await runWithTransientGatewayRetry(async () =>
+      adminClient.auth.admin.updateUserById(existingAdminProfile.id, {
         email: existingAdminProfile.email || internalEmail,
         password,
         email_confirm: true,
         ban_duration: "none",
-      }
+      })
     );
 
     if (syncErr) {
@@ -382,7 +530,10 @@ async function tryBootstrapOrSyncDefaultAdmin(
       if (msg.includes("not found")) {
         targetUserId = null;
       } else {
-        return { ok: false, message: mapAdminServiceError(syncErr) };
+        return {
+          ok: false,
+          message: mapAdminServiceError(syncErr, "auth_update_user"),
+        };
       }
     } else if (existingAdminProfile.is_banned) {
       await adminClient
@@ -394,35 +545,42 @@ async function tryBootstrapOrSyncDefaultAdmin(
 
   if (!targetUserId) {
     const { data: created, error: createErr } =
-      await adminClient.auth.admin.createUser({
-        email: internalEmail,
-        password,
-        email_confirm: true,
-        user_metadata: {
-          username: RESERVED_ADMIN_USERNAME,
-          full_name: "Administrator",
-        },
-      });
+      await runWithTransientGatewayRetry(async () =>
+        adminClient.auth.admin.createUser({
+          email: internalEmail,
+          password,
+          email_confirm: true,
+          user_metadata: {
+            username: RESERVED_ADMIN_USERNAME,
+            full_name: "Administrator",
+          },
+        })
+      );
 
     if (!createErr && created?.user?.id) {
       targetUserId = created.user.id;
     } else {
       const foundId = await findAuthUserIdByEmail(adminClient, internalEmail);
       if (foundId) {
-        const { error: syncErr } = await adminClient.auth.admin.updateUserById(
-          foundId,
-          {
+        const { error: syncErr } = await runWithTransientGatewayRetry(async () =>
+          adminClient.auth.admin.updateUserById(foundId, {
             password,
             email_confirm: true,
             ban_duration: "none",
-          }
+          })
         );
         if (syncErr) {
-          return { ok: false, message: mapAdminServiceError(syncErr) };
+          return {
+            ok: false,
+            message: mapAdminServiceError(syncErr, "auth_resync_user"),
+          };
         }
         targetUserId = foundId;
       } else if (createErr) {
-        return { ok: false, message: mapAdminServiceError(createErr) };
+        return {
+          ok: false,
+          message: mapAdminServiceError(createErr, "auth_create_user"),
+        };
       }
     }
   }
@@ -436,30 +594,45 @@ async function tryBootstrapOrSyncDefaultAdmin(
   }
 
   if (!existingAdminProfile) {
-    const { error: upsertErr } = await adminClient.from("profiles").upsert(
-      {
-        id: targetUserId,
-        username: RESERVED_ADMIN_USERNAME,
-        email: internalEmail,
-        full_name: "Administrator",
-        role: "member",
-      },
-      { onConflict: "id", ignoreDuplicates: true }
-    );
+    const { error: upsertErr, status: upsertStatus } =
+      await runWithTransientGatewayRetry(async () =>
+        adminClient.from("profiles").upsert(
+          {
+            id: targetUserId,
+            username: RESERVED_ADMIN_USERNAME,
+            email: internalEmail,
+            full_name: "Administrator",
+            role: "member",
+          },
+          { onConflict: "id", ignoreDuplicates: true }
+        )
+      );
     if (upsertErr) {
-      return { ok: false, message: mapAdminServiceError(upsertErr) };
+      return {
+        ok: false,
+        message: mapAdminServiceError(
+          attachHttpStatus(upsertErr, upsertStatus),
+          "profiles_upsert"
+        ),
+      };
     }
   }
 
-  const { error: bootErr } = await adminClient.rpc(
-    "bootstrap_default_admin_account",
-    {
-      p_user_id: targetUserId,
-    }
-  );
+  const { error: bootErr, status: bootStatus } =
+    await runWithTransientGatewayRetry(async () =>
+      adminClient.rpc("bootstrap_default_admin_account", {
+        p_user_id: targetUserId,
+      })
+    );
 
   if (bootErr) {
-    return { ok: false, message: mapAdminServiceError(bootErr) };
+    return {
+      ok: false,
+      message: mapAdminServiceError(
+        attachHttpStatus(bootErr, bootStatus),
+        "bootstrap_admin_rpc"
+      ),
+    };
   }
 
   return { ok: true };
