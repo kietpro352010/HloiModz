@@ -103,6 +103,7 @@ import {
   BLOX_FRUITS_ALL_PACKAGES,
   BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
   BLOX_FRUITS_CATEGORY_SLUG,
+  BLOX_FRUITS_CHEST_FRUIT_FIELDS,
   BLOX_FRUITS_GIFT_UID_FIELDS,
   BLOX_FRUITS_MASTERY_FIELDS,
   BLOX_FRUITS_RACE_FIELDS,
@@ -1883,14 +1884,14 @@ export function ProductsAdminClient({
                   />
                   <span>
                     {totalInstalled === 0
-                      ? `Bộ mẫu Blox Fruits đã setup sẵn (6 nhóm gọn · ${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
-                      : `Có ${totalOutdated + Math.max(0, missingCount)} gói Blox Fruits cần đồng bộ cấu trúc 6 nhóm & bảng giá mới`}
+                      ? `Bộ mẫu Blox Fruits đã setup sẵn (3 mục · 13 thẻ · ${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
+                      : `Có ${totalOutdated + Math.max(0, missingCount)} gói Blox Fruits cần đồng bộ bố cục 3 mục & bảng giá mới`}
                   </span>
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   {totalInstalled === 0
-                    ? "Gồm 3 nhóm Cày Thuê gọn gàng, 3 hạng Acc Random (Mini 9K · Pro 29K · Ultra 49K), Robux 120h & Gamepass/Trái Vĩnh Viễn — bấm 1 lần là bán ngay."
-                    : "Bấm 1 lần để gom gọn còn 6 thẻ Cửa hàng, thêm sẵn Acc Random 9K/29K/49K, cập nhật giá & ưu đãi mới (giữ nguyên ảnh đã tải lên)."}
+                    ? "Đủ 13 ảnh bìa WebP riêng theo 3 mục dọc: Robux, Gamepass & Trái Rương (4 thẻ), Cày Thuê chất lượng (6 chủ đề từ 8K) & Random Acc (3 thẻ Mini 9K · Pro 29K · Ultra 49K) — bấm 1 lần là bán ngay."
+                    : `Bấm 1 lần để cập nhật 13 ảnh bìa riêng theo 3 mục dọc (Robux/Gamepass/Trái Rương · Cày Thuê · 3 thẻ Random Acc), đủ ${BLOX_FRUITS_ALL_PACKAGES.length} gói (tự dọn Combo cũ) & rate Robux 25K → 22.5K → 20K.`}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -5503,6 +5504,20 @@ export function ProductsAdminClient({
                         className="rounded-md border border-rose-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-rose-700 hover:bg-rose-50"
                       >
                         Form Gift (Gamepass / Perm)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: BLOX_FRUITS_CHEST_FRUIT_FIELDS.map(
+                              (f) => ({ ...f })
+                            ),
+                          }))
+                        }
+                        className="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-50"
+                      >
+                        Form Trái Rương (Trade Sea 2/3)
                       </button>
                     </div>
 

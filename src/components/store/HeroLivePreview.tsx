@@ -40,7 +40,7 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
     stepBadge: "01 · Chọn dịch vụ",
     title: "Chọn gói Cày Thuê, Acc Random & Robux 120h",
     description:
-      "Gọn 6 nhóm · 113 gói: 3 nhóm Cày Thuê từ 5K, Acc Random (9K/29K/49K), Robux 120h (25K/100R$) & Gamepass/Trái Vĩnh Viễn.",
+      "3 mục dọc rõ ràng (115 gói): Robux 120h, Gamepass/Scrolls, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê từ 8K & 3 hạng Random Acc (9K/29K/49K).",
   },
   {
     src: "",
@@ -133,7 +133,7 @@ function CleanOceanSlideGraphic({
           </span>
           <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>6 nhóm · Từ 5K</span>
+            <span>3 mục · 115 gói</span>
           </span>
         </div>
 
@@ -141,17 +141,17 @@ function CleanOceanSlideGraphic({
           <div className="home-float-slow rounded-xl border-2 border-[#1447E6] bg-blue-50/75 p-2.5 shadow-2xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15 sm:p-3">
             <div className="flex items-center justify-between gap-1">
               <span className="truncate font-mono text-[10px] font-bold text-[#1447E6] dark:text-[#60A5FA] sm:text-[10.5px]">
-                COMBO 160K
+                LEVEL 1 → MAX
               </span>
               <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white dark:bg-[#3B82F6]">
                 ✓
               </span>
             </div>
             <p className="mt-0.5 truncate text-[11px] font-bold text-slate-900 dark:text-white">
-              Cày Max Level + V4
+              Cày Max Level 2800
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-[#60A5FA]">
-              160.000 ₫
+              85.000 ₫
             </p>
             <p className="mt-1 truncate text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
               Gửi ảnh bàn giao
@@ -163,20 +163,20 @@ function CleanOceanSlideGraphic({
               ROBUX 120H
             </span>
             <p className="mt-1 truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
-              Rate 25K / 100R$
+              25K → 22.5K → 20K
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
               25.000 ₫
             </p>
             <p className="mt-1 truncate text-[10px] font-medium text-slate-600 dark:text-[#9F9FA9]">
-              Gamepass &amp; Trái Perm
+              Acc Random 9K–49K
             </p>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/25 bg-white px-3 py-2 text-[11px] dark:border-[#272D3D] dark:bg-[#161B26]">
           <span className="truncate font-medium text-slate-700 dark:text-slate-300">
-            Cày Thuê · Robux 120h · Gamepass · Trái Vĩnh Viễn
+            Cày Thuê · Robux 120h · Gamepass · Trái Perm &amp; Trái Rương
           </span>
           <span className="shrink-0 rounded-lg bg-[#1447E6] px-2.5 py-1 font-semibold text-white dark:bg-[#2563EB]">
             Xem bảng giá

@@ -3,6 +3,7 @@
 import {
   ChevronDown,
   ChevronUp,
+  Compass,
   Gamepad2,
   Loader2,
   RotateCcw,
@@ -12,8 +13,10 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useTransition,
@@ -21,6 +24,11 @@ import {
 } from "react";
 import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import type { StoreServiceFilter } from "@/lib/game/presets";
+import {
+  STORE_MAIN_SECTIONS,
+  STORE_OTHER_SECTION,
+  type StoreSectionId,
+} from "@/lib/game/store-sections";
 
 export interface StoreCategoryOption {
   id: string;
@@ -47,19 +55,9 @@ interface StoreFilterBarProps {
   initialMinPrice?: string;
   initialMaxPrice?: string;
   totalCount?: number;
+  presentSectionIds?: readonly StoreSectionId[];
   children?: ReactNode;
 }
-
-const SERVICE_TYPE_OPTIONS: readonly {
-  value: StoreServiceFilter;
-  label: string;
-  shortLabel: string;
-}[] = [
-  { value: "all", label: "Tất cả dịch vụ", shortLabel: "Tất cả" },
-  { value: "boosting", label: "Cày thuê", shortLabel: "Cày thuê" },
-  { value: "acc", label: "Bán Acc", shortLabel: "Bán Acc" },
-  { value: "item", label: "Vật phẩm", shortLabel: "Vật phẩm" },
-] as const;
 
 const MODE_OPTIONS: readonly {
   value: StorePricingMode;
@@ -86,19 +84,6 @@ const PRICE_PRESETS = [
   { label: "Trên 200k", min: "200000", max: "" },
 ] as const;
 
-const STORE_QUICK_KEYWORDS = [
-  { label: "Combo 160K", q: "Combo" },
-  { label: "Acc Random", q: "Acc Random" },
-  { label: "Robux 120h", q: "Robux" },
-  { label: "Gamepass", q: "Gamepass" },
-  { label: "Trái Vĩnh Viễn", q: "Trái Vĩnh Viễn" },
-  { label: "Level", q: "Level" },
-  { label: "Mastery", q: "Mastery" },
-  { label: "CDK", q: "CDK" },
-  { label: "Tộc V4", q: "V4" },
-  { label: "Draco", q: "Draco" },
-] as const;
-
 function normalizePriceValue(raw: string): string {
   const digits = raw.replace(/[^\d]/g, "");
   if (!digits) return "";
@@ -118,17 +103,21 @@ export function StoreFilterBar({
   initialMinPrice = "",
   initialMaxPrice = "",
   totalCount,
+  presentSectionIds,
   children,
 }: StoreFilterBarProps) {
   const router = useRouter();
   const instanceId = useId();
   const [isPending, startTransition] = useTransition();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [activeSectionId, setActiveSectionId] =
+    useState<StoreSectionId>("sec-robux");
   const mobileDialogRef = useRef<HTMLDialogElement | null>(null);
   const mobileBackdropDownRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const filterBarRef = useRef<HTMLElement | null>(null);
   const productListTopRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollSectionRef = useRef<StoreSectionId | null>(null);
   const lastCommittedQueryRef = useRef(initialQuery.trim());
   const lastCommittedPriceRef = useRef(`${initialMinPrice}|${initialMaxPrice}`);
   const [query, setQuery] = useState(initialQuery);
@@ -140,6 +129,126 @@ export function StoreFilterBar({
     useState<StoreServiceFilter>(initialServiceType);
   const [minPrice, setMinPrice] = useState(initialMinPrice);
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
+
+  const quickJumpSections = useMemo(() => {
+    const hasOther = presentSectionIds?.includes("sec-khac") ?? false;
+    return hasOther
+      ? [...STORE_MAIN_SECTIONS, STORE_OTHER_SECTION]
+      : [...STORE_MAIN_SECTIONS];
+  }, [presentSectionIds]);
+
+  const scrollToSectionAnchor = useCallback((sectionId: StoreSectionId): boolean => {
+    if (typeof window === "undefined") return false;
+    const el = document.getElementById(sectionId);
+    if (!el) return false;
+    const headerOffset = window.innerWidth >= 640 ? 64 : 52;
+    const stickyBarHeight =
+      filterBarRef.current?.getBoundingClientRect().height ?? 0;
+    const desiredTop = headerOffset + stickyBarHeight + 12;
+    const rect = el.getBoundingClientRect();
+    const targetY = Math.max(0, window.scrollY + rect.top - desiredTop);
+    const prefersReduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setActiveSectionId(sectionId);
+    window.scrollTo({
+      top: targetY,
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
+    try {
+      const url = new URL(window.location.href);
+      url.hash = sectionId;
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    } catch {
+      // Ignore history restriction
+    }
+    window.dispatchEvent(
+      new CustomEvent<string>("ketstore:highlight-section", { detail: sectionId })
+    );
+    return true;
+  }, []);
+
+  const handleQuickJumpSection = useCallback(
+    (sectionId: StoreSectionId) => {
+      // Smoothly jump to the target section without hiding any other products
+      if (scrollToSectionAnchor(sectionId)) {
+        pendingScrollSectionRef.current = null;
+        return;
+      }
+
+      // If an active filter or flat price sort hid the section, reset filters so all sections appear, then scroll to it
+      pendingScrollSectionRef.current = sectionId;
+      setActiveSectionId(sectionId);
+      lastCommittedQueryRef.current = "";
+      lastCommittedPriceRef.current = "|";
+      setQuery("");
+      setCategory("");
+      setSort("featured");
+      setInStock(false);
+      setMode("all");
+      setServiceType("all");
+      setMinPrice("");
+      setMaxPrice("");
+      startTransition(() => {
+        router.replace(`/store#${sectionId}`, { scroll: false });
+      });
+    },
+    [router, scrollToSectionAnchor]
+  );
+
+  // Fulfill pending smooth scroll once all sections finish mounting, or handle initial URL #sec-* hash
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hashId = window.location.hash.replace(/^#/, "") as StoreSectionId;
+    const desired =
+      pendingScrollSectionRef.current ??
+      (hashId === "sec-robux" ||
+      hashId === "sec-cay-thue" ||
+      hashId === "sec-random-acc" ||
+      hashId === "sec-khac"
+        ? hashId
+        : null);
+    if (!desired) return;
+
+    const timer = window.setTimeout(() => {
+      if (scrollToSectionAnchor(desired)) {
+        pendingScrollSectionRef.current = null;
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [presentSectionIds, scrollToSectionAnchor]);
+
+  // Lightweight scroll-spy to keep the active Tìm nhanh pill synced while user scrolls through sections
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+    const sectionEls = quickJumpSections
+      .map((s) => document.getElementById(s.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (sectionEls.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) =>
+              a.boundingClientRect.top - b.boundingClientRect.top
+          );
+        const topEntry = visible[0];
+        if (topEntry?.target?.id) {
+          setActiveSectionId(topEntry.target.id as StoreSectionId);
+        }
+      },
+      { rootMargin: "-20% 0px -65% 0px", threshold: 0 }
+    );
+    for (const el of sectionEls) observer.observe(el);
+    return () => observer.disconnect();
+  }, [quickJumpSections, presentSectionIds]);
 
   const scrollToFirstProduct = () => {
     if (typeof window === "undefined") return;
@@ -589,37 +698,34 @@ export function StoreFilterBar({
           </div>
         </div>
 
-        {/* Game Service Type */}
+        {/* Quick-Jump to Sections (scrolls smoothly without hiding other products) */}
         <div className="space-y-2 border-t border-slate-200 pt-4">
-          <p className="text-xs font-semibold text-slate-800">
-            Loại dịch vụ Game
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+            <Compass
+              className="h-3.5 w-3.5 text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <span>Tìm nhanh theo mục</span>
           </p>
           <div
             role="group"
-            aria-label="Loại dịch vụ Game"
-            className="grid grid-cols-2 gap-1.5"
+            aria-label="Tìm nhanh theo mục"
+            className="grid grid-cols-1 gap-1.5"
           >
-            {SERVICE_TYPE_OPTIONS.map((option) => {
-              const isSelected = serviceType === option.value;
+            {quickJumpSections.map((section) => {
+              const isSelected = activeSectionId === section.id;
               return (
                 <button
-                  key={option.value}
+                  key={section.id}
                   type="button"
-                  aria-pressed={isSelected}
+                  aria-current={isSelected ? "location" : undefined}
                   onClick={() => {
-                    setServiceType(option.value);
-                    commitDesktopOnly({
-                      q: query,
-                      category,
-                      sort,
-                      inStock,
-                      mode,
-                      serviceType: option.value,
-                      minPrice,
-                      maxPrice,
-                    });
+                    if (isMobileDrawer) setMobileFiltersOpen(false);
+                    window.setTimeout(() => {
+                      handleQuickJumpSection(section.id);
+                    }, isMobileDrawer ? 80 : 0);
                   }}
-                  className={`relative flex min-h-10 w-full items-center justify-center overflow-hidden rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                  className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
                     isSelected
                       ? "border-transparent text-white"
                       : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200 hover:text-slate-900"
@@ -627,11 +733,11 @@ export function StoreFilterBar({
                 >
                   {isSelected && (
                     <GlidingPillIndicator
-                      layoutId={`${pillPrefix}service-pill`}
+                      layoutId={`${pillPrefix}section-pill`}
                       className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--accent-solid)] shadow-xs"
                     />
                   )}
-                  <span className="relative z-10">{option.shortLabel}</span>
+                  <span className="relative z-10">{section.quickLabel}</span>
                 </button>
               );
             })}
@@ -1066,45 +1172,48 @@ export function StoreFilterBar({
             </div>
           </div>
 
-          {/* Tier 2: Game Service Type Segmented Control (Left) + Desktop Price/Stock Quick Filters (Right) */}
+          {/* Tier 2: Tìm nhanh theo mục (replaces old Dịch vụ filter — scrolls smoothly to section without hiding others) + Desktop Price/Stock */}
           <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-200/80 pt-1.5 dark:border-[#243047] sm:gap-2 sm:pt-2">
             <div
-              role="group"
-              aria-label="Loại dịch vụ Game"
-              data-testid="store-service-filter-group"
-              className="grid w-full grid-cols-4 gap-0.5 rounded-lg border border-slate-200 bg-[var(--bg-primary)] p-0.5 sm:gap-1 sm:rounded-xl sm:p-1 md:inline-flex md:w-auto md:items-center"
+              role="navigation"
+              aria-label="Tìm nhanh theo mục"
+              data-testid="store-bf-quick-chips"
+              className="flex w-full items-center gap-1.5 md:w-auto"
             >
-              {SERVICE_TYPE_OPTIONS.map((option) => {
-                const isSelected = serviceType === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      setServiceType(option.value);
-                      navigateWithFilters({
-                        q: query,
-                        category,
-                        sort,
-                        inStock,
-                        mode,
-                        serviceType: option.value,
-                        minPrice,
-                        maxPrice,
-                      });
-                    }}
-                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-[10.5px] font-semibold transition-colors sm:px-3 sm:text-xs ${
-                      isSelected
-                        ? "bg-[var(--accent-solid)] text-white shadow-xs"
-                        : "text-slate-600 hover:bg-[var(--bg-secondary)] hover:text-[var(--accent-primary)]"
-                    }`}
-                  >
-                    <span className="truncate sm:hidden">{option.shortLabel}</span>
-                    <span className="hidden truncate sm:inline">{option.label}</span>
-                  </button>
-                );
-              })}
+              <span className="hidden shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-500 sm:inline-flex">
+                <Compass
+                  className="h-3.5 w-3.5 text-[var(--accent-text)]"
+                  aria-hidden="true"
+                />
+                <span>Tìm nhanh:</span>
+              </span>
+              <div
+                className={`grid w-full gap-1 rounded-lg border border-slate-200 bg-[var(--bg-primary)] p-0.5 dark:border-[#272D3D] sm:rounded-xl sm:p-1 md:inline-flex md:w-auto md:items-center ${
+                  quickJumpSections.length === 4 ? "grid-cols-4" : "grid-cols-3"
+                }`}
+              >
+                {quickJumpSections.map((section) => {
+                  const isSelected = activeSectionId === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      aria-current={isSelected ? "location" : undefined}
+                      onClick={() => handleQuickJumpSection(section.id)}
+                      className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[10.5px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
+                        isSelected
+                          ? "bg-[var(--accent-solid)] text-white shadow-xs"
+                          : "text-slate-600 hover:bg-[var(--bg-secondary)] hover:text-[var(--accent-primary)] dark:text-slate-300"
+                      }`}
+                    >
+                      <span className="truncate sm:hidden">{section.shortLabel}</span>
+                      <span className="hidden truncate sm:inline">
+                        {section.quickLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Desktop Price Presets + In-Stock + Reset grouped neatly on the right */}
@@ -1194,51 +1303,6 @@ export function StoreFilterBar({
                 </button>
               )}
             </div>
-          </div>
-
-          {/* Tier 3: Quick Blox Fruits Keyword Chips & Game Categories */}
-          <div
-            role="group"
-            aria-label="Tìm nhanh theo nhóm gói Blox Fruits"
-            data-testid="store-bf-quick-chips"
-            className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-200/70 pt-1.5 pb-0.5 dark:border-[#243047] sm:pt-2 md:flex-wrap md:overflow-visible md:pb-0"
-          >
-            <span className="hidden shrink-0 items-center gap-1 pr-1 text-[11px] font-semibold text-slate-500 sm:inline-flex">
-              <span>Tìm nhanh:</span>
-            </span>
-            {STORE_QUICK_KEYWORDS.map((chip) => {
-              const isSelected =
-                query.trim().toLowerCase() === chip.q.toLowerCase();
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    const nextQ = isSelected ? "" : chip.q;
-                    lastCommittedQueryRef.current = nextQ;
-                    setQuery(nextQ);
-                    navigateWithFilters({
-                      q: nextQ,
-                      category,
-                      sort,
-                      inStock,
-                      mode,
-                      serviceType,
-                      minPrice,
-                      maxPrice,
-                    });
-                  }}
-                  className={`inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 text-[10.5px] font-semibold transition-colors sm:h-7.5 sm:px-3 sm:text-[11px] ${
-                    isSelected
-                      ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-white shadow-xs"
-                      : "border-slate-200 bg-[var(--bg-primary)] text-slate-700 hover:border-[#1447E6] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-200"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
           </div>
 
           {categories.length > 0 && (

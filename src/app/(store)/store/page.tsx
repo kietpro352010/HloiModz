@@ -12,6 +12,7 @@ import {
   getFilteredStoreCatalog,
   getPublicCategories,
 } from "@/lib/catalog/store-catalog";
+import { groupStoreProductsBySection } from "@/lib/game/store-sections";
 import {
   normalizeStoreServiceFilter,
   type StoreServiceFilter,
@@ -335,19 +336,19 @@ async function StoreCatalogContent({
         data-testid="store-mode-guide-bar"
         className="hidden items-center gap-3 text-[11px] font-medium text-slate-500 lg:flex"
       >
+        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+          <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Robux &amp; Gamepass</span>
+        </span>
+        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
         <span className="inline-flex items-center gap-1 text-[var(--accent-primary)]">
           <Swords className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Cày thuê Blox Fruits</span>
+          <span>Cày Thuê</span>
         </span>
         <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Bán Acc 24/7</span>
-        </span>
-        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-        <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400">
-          <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Vật phẩm</span>
+          <span>Random Acc 24/7</span>
         </span>
       </div>
     </div>
@@ -520,6 +521,11 @@ async function StoreCatalogContent({
     );
   }
 
+  const useGroupedSections = sort !== "price_asc" && sort !== "price_desc";
+  const presentSectionIds = useGroupedSections
+    ? groupStoreProductsBySection(result.products).map((s) => s.meta.id)
+    : [];
+
   return (
     <>
       {breadcrumbBlock}
@@ -541,6 +547,7 @@ async function StoreCatalogContent({
         initialMinPrice={minPriceStr}
         initialMaxPrice={maxPriceStr}
         totalCount={result.totalCount}
+        presentSectionIds={presentSectionIds}
       >
         {result.products.length === 0 ? (
           hasActiveFilters ? (
@@ -567,6 +574,7 @@ async function StoreCatalogContent({
             <ProductGridAnimated
               products={result.products}
               categoryEntries={Array.from(categoryMap.entries())}
+              groupedSections={useGroupedSections}
             />
 
             <PaginationBar

@@ -30,15 +30,15 @@ export function countActiveCharacterSlots(slots: {
 }
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Cày Thuê Blox Fruits từ 5K",
-  "Acc Random 9K · 29K · 49K",
-  "Robux 120h · 25K / 100R$",
+  "Cày Thuê Blox Fruits từ 8K",
+  "Trái Rương · Gamepass · Perm",
+  "Robux 120h · 25K → 20K/100R$",
 ];
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "BLOX FRUITS",
-  text: "Cày Thuê Blox Fruits từ 5K (Combo 160K) · Acc Random 9K / 29K / 49K · Robux 120h (25K/100R$) · Gamepass & Trái Vĩnh Viễn",
+  text: "Cày Thuê Blox Fruits từ 8K · Trái Rương (16 trái) · Robux 120h (25K → 22.5K → 20K/100R$) · Gamepass & Vật Phẩm · Acc Random 9K / 29K / 49K",
   href: "/store",
 };
 

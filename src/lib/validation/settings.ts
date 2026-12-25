@@ -686,7 +686,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
     title: "Cày Thuê Blox Fruits, Acc Random & Robux 120h",
     subtitle:
-      "Gọn 6 nhóm: Cày thuê từ 5K (Combo 160K), Acc Random Mini 9K / Pro 29K / Ultra 49K (tự động 24/7), Robux 120h rate 25K/100R$, Gamepass & Trái Vĩnh Viễn.",
+      "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K), Gamepass/Vật phẩm, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê chất lượng từ 8K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
     primary_cta_label: "Xem cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp ví",
@@ -814,6 +814,8 @@ const LEGACY_SEED_VALUES = {
     "Cày Thuê Blox Fruits từ 2K (Level, Mastery, CDK, Tộc V4, Draco, Combo 70K) · Nạp ví VietQR tự động 24/7",
     "Cày Thuê Blox Fruits từ 3K (Combo 105K) · Robux 120h (20K/100R$ giảm mua nhiều) · Gamepass & Trái Vĩnh Viễn",
     "Cày Thuê Blox Fruits từ 5K (Combo 160K) · Robux 120h (25K/100R$ giảm nhẹ mua nhiều) · Gamepass & Trái Vĩnh Viễn",
+    "Cày Thuê Blox Fruits từ 5K (Combo 160K) · Acc Random 9K / 29K / 49K · Robux 120h (25K/100R$) · Gamepass & Trái Vĩnh Viễn",
+    "Cày Thuê Blox Fruits từ 5K · Acc Random 9K / 29K / 49K (24/7) · Robux 120h (25K → 22.5K → 20K/100R$) · Gamepass & Trái Vĩnh Viễn",
   ]),
   trust1Title: new Set(["Giao Key Trong 1 Giây", "Giao Key Tự Động 24/7", "Kiểm Duyệt & Bàn Giao Kỹ", "Giao Tự Động 24/7"]),
   trust1Desc: new Set([
@@ -889,6 +891,10 @@ const LEGACY_SEED_VALUES = {
     "Đủ gói từ 2K: Level, Mastery, CDK, Tộc V4, Draco và Combo 70K. Nạp ví VietQR hoặc thẻ cào, theo dõi tiến độ và ảnh bàn giao trực tiếp tại Đơn hàng.",
     "Cày thuê từ 3K (Combo 105K, Level, CDK, V4, Draco), Robux 120h rate 20K/100R$ giảm khi mua nhiều, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
     "Cày thuê từ 5K (Combo 160K, Level, CDK, V4, Draco), Robux 120h rate 25K/100R$ giảm nhẹ gói lớn, đủ 7 Gamepass & 33 Trái Vĩnh Viễn.",
+    "Gọn 6 nhóm: Cày thuê từ 5K (Combo 160K), Acc Random Mini 9K / Pro 29K / Ultra 49K (tự động 24/7), Robux 120h rate 25K/100R$, Gamepass & Trái Vĩnh Viễn.",
+    "Gọn 6 nhóm: Cày thuê từ 5K, Acc Random Mini 9K / Pro 29K / Ultra 49K (tự động 24/7), Robux 120h rate 25K → 22.5K → 20K/100R$, Gamepass & Trái Vĩnh Viễn.",
+    "Đủ 9 chủ đề: Cày thuê từ 5K (Level, Beli/Frag, Mastery/Raid, Vũ Khí/Quest, Tộc Race, Draco), Acc Random 9K/29K/49K (24/7), Robux 120h (25K → 22.5K → 20K) & Gamepass/Perm.",
+    "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K) & Gamepass/Perm, 6 chủ đề Cày Thuê Blox Fruits từ 5K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
   ]),
   heroPrimaryCta: new Set(["Khám phá cửa hàng"]),
   heroSecondaryCta: new Set(["Nạp ví ngay", "Nạp số dư ví"]),

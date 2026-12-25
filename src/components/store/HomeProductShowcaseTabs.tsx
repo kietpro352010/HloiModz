@@ -252,18 +252,28 @@ export function HomeProductShowcaseTabs({
           key={activeTab.id}
           className="ket-fade-up grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5"
         >
-          {visibleProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              categoryName={
-                product.category_id
-                  ? categoryMap.get(product.category_id) ?? null
-                  : null
-              }
-              referenceNowMs={referenceNowMs}
-            />
-          ))}
+          {visibleProducts.map((product, idx) => {
+            const isBalancedMobileTail =
+              visibleProducts.length > 1 &&
+              visibleProducts.length % 2 === 1 &&
+              idx === visibleProducts.length - 1;
+            return (
+              <div
+                key={product.id}
+                className={`min-w-0 ${isBalancedMobileTail ? "col-span-2 lg:col-span-1" : ""}`}
+              >
+                <ProductCard
+                  product={product}
+                  categoryName={
+                    product.category_id
+                      ? categoryMap.get(product.category_id) ?? null
+                      : null
+                  }
+                  referenceNowMs={referenceNowMs}
+                />
+              </div>
+            );
+          })}
         </div>
 
         {totalProductsCount > visibleProducts.length && (

@@ -27,6 +27,7 @@ import {
   BLOX_FRUITS_CATALOG_VERSION,
   BLOX_FRUITS_CATEGORY_SLUG,
   BLOX_FRUITS_TEMPLATE_GROUPS,
+  RETIRED_BLOX_FRUITS_TEMPLATE_SLUGS,
 } from "@/lib/game/blox-fruits-catalog";
 import { DEFAULT_GAME_CATEGORIES } from "@/lib/game/presets";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
@@ -1249,7 +1250,7 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
     const targetSlugs = targetPackages.map((p) => p.slug);
     const { data: existingRows, error: fetchErr } = await db
       .from("products")
-      .select("id, slug")
+      .select("id, slug, thumbnail_url")
       .in("slug", targetSlugs);
 
     if (fetchErr) {
@@ -1259,9 +1260,16 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
       };
     }
 
-    const existingIdBySlug = new Map<string, string>();
+    const existingRowBySlug = new Map<
+      string,
+      { id: string; thumbnail_url: string | null }
+    >();
     for (const row of existingRows ?? []) {
-      existingIdBySlug.set(String(row.slug).toLowerCase(), row.id);
+      existingRowBySlug.set(String(row.slug).toLowerCase(), {
+        id: row.id,
+        thumbnail_url:
+          typeof row.thumbnail_url === "string" ? row.thumbnail_url : null,
+      });
     }
 
     const activate = parsed.data.activateImmediately;
@@ -1279,6 +1287,7 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
         price: pkg.price,
         original_price: pkg.originalPrice ?? null,
         cost_price: 0,
+        thumbnail_url: pkg.thumbnailUrl,
         product_mode: effectiveMode,
         operational_status: "working",
         badge_text: pkg.badgeText ?? null,
@@ -1335,12 +1344,13 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
     };
 
     const missingPayloads = targetPackages
-      .filter((pkg) => !existingIdBySlug.has(pkg.slug.toLowerCase()))
+      .filter((pkg) => !existingRowBySlug.has(pkg.slug.toLowerCase()))
       .map(toPayload);
 
     let inserted = 0;
     let updated = 0;
     let skipped = 0;
+    let cleaned = 0;
 
     if (missingPayloads.length > 0) {
       const { data: insRows, error: insErr } = await db
@@ -1357,7 +1367,7 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
     }
 
     const existingTargets = targetPackages.filter((pkg) =>
-      existingIdBySlug.has(pkg.slug.toLowerCase())
+      existingRowBySlug.has(pkg.slug.toLowerCase())
     );
     if (parsed.data.resetExisting && existingTargets.length > 0) {
       const BATCH_SIZE = 10;
@@ -1365,14 +1375,24 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
         const batch = existingTargets.slice(i, i + BATCH_SIZE);
         const results = await Promise.all(
           batch.map((pkg) => {
-            const existingId = existingIdBySlug.get(pkg.slug.toLowerCase())!;
-            const { gallery_urls: _preserveGallery, ...resetPayload } =
-              toPayload(pkg);
+            const existing = existingRowBySlug.get(pkg.slug.toLowerCase())!;
+            const {
+              gallery_urls: _preserveGallery,
+              thumbnail_url: templateThumb,
+              ...resetPayload
+            } = toPayload(pkg);
             void _preserveGallery;
+            const hasCustomAdminThumb =
+              Boolean(existing.thumbnail_url?.trim()) &&
+              !existing.thumbnail_url!.trim().startsWith("/images/catalog/");
             return db
               .from("products")
-              .update(resetPayload)
-              .eq("id", existingId);
+              .update(
+                hasCustomAdminThumb
+                  ? resetPayload
+                  : { ...resetPayload, thumbnail_url: templateThumb }
+              )
+              .eq("id", existing.id);
           })
         );
         const firstErr = results.find((r) => r.error)?.error;
@@ -1388,6 +1408,58 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
       skipped = existingTargets.length;
     }
 
+    // Safely retire deprecated/merged slugs (e.g. removed Combo & duplicate V2/V3 micro-rows)
+    if (
+      !requestedGroupSet &&
+      parsed.data.resetExisting &&
+      RETIRED_BLOX_FRUITS_TEMPLATE_SLUGS.length > 0
+    ) {
+      const { data: retiredRows } = await db
+        .from("products")
+        .select("id, slug")
+        .in("slug", [...RETIRED_BLOX_FRUITS_TEMPLATE_SLUGS]);
+      const retiredIds = (retiredRows ?? []).map((r) => r.id);
+      if (retiredIds.length > 0) {
+        const [{ data: orderedRefs }, { data: keyRefs }] = await Promise.all([
+          db.from("orders").select("product_id").in("product_id", retiredIds),
+          db
+            .from("product_keys")
+            .select("product_id")
+            .in("product_id", retiredIds),
+        ]);
+        const protectedIds = new Set<string>([
+          ...(orderedRefs ?? [])
+            .map((r) => r.product_id)
+            .filter((v): v is string => typeof v === "string"),
+          ...(keyRefs ?? [])
+            .map((r) => r.product_id)
+            .filter((v): v is string => typeof v === "string"),
+        ]);
+        const deletableIds = retiredIds.filter((id) => !protectedIds.has(id));
+        const hideOnlyIds = retiredIds.filter((id) => protectedIds.has(id));
+
+        if (deletableIds.length > 0) {
+          const { error: delErr } = await db
+            .from("products")
+            .delete()
+            .in("id", deletableIds);
+          if (!delErr) cleaned += deletableIds.length;
+        }
+        if (hideOnlyIds.length > 0) {
+          const { error: hideErr } = await db
+            .from("products")
+            .update({
+              is_visible: false,
+              is_on_sale: false,
+              hide_from_store_grid: true,
+              variant_group: null,
+            })
+            .in("id", hideOnlyIds);
+          if (!hideErr) cleaned += hideOnlyIds.length;
+        }
+      }
+    }
+
     await writeAdminAuditLog(db, {
       actorId: ctx.userId,
       action: "admin_sync_blox_fruits_templates",
@@ -1399,6 +1471,7 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
         inserted,
         updated,
         skipped,
+        cleaned,
         reset_existing: parsed.data.resetExisting,
         activate_immediately: activate,
       } as unknown as Json,
@@ -1412,7 +1485,8 @@ export async function syncBloxFruitsTemplatePackAction(input?: {
 
     const parts: string[] = [];
     if (inserted > 0) parts.push(`tạo mới ${inserted} gói`);
-    if (updated > 0) parts.push(`khôi phục ${updated} gói`);
+    if (updated > 0) parts.push(`cập nhật ${updated} gói`);
+    if (cleaned > 0) parts.push(`dọn gọn ${cleaned} gói cũ`);
     if (skipped > 0) parts.push(`giữ nguyên ${skipped} gói đã có`);
 
     return {

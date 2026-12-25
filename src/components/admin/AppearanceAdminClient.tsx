@@ -145,7 +145,7 @@ const HOME_STYLE_PRESETS = [
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
     title: "Cày Thuê Blox Fruits, Acc Random & Robux 120h",
     subtitle:
-      "Gọn 6 nhóm: Cày thuê từ 5K (Combo 160K), Acc Random Mini 9K / Pro 29K / Ultra 49K (tự động 24/7), Robux 120h rate 25K/100R$, Gamepass & Trái Vĩnh Viễn.",
+      "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K), Gamepass/Vật phẩm, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê chất lượng từ 8K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Nạp ví",

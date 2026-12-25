@@ -9,9 +9,9 @@ import {
   Flame,
   Gift,
   KeyRound,
+  Package,
   Power,
   RefreshCw,
-  ScrollText,
   Settings2,
   Shield,
   Sparkles,
@@ -19,6 +19,7 @@ import {
   Wand2,
   Zap,
 } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import {
@@ -45,34 +46,28 @@ interface BloxFruitsTemplateModalProps {
 
 function renderGroupIcon(icon: BloxFruitsGroupIconKey) {
   switch (icon) {
-    case "combo":
-      return <Crown className="h-4 w-4 text-amber-600" aria-hidden="true" />;
     case "level":
       return <Zap className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />;
+    case "beli":
+      return <Coins className="h-4 w-4 text-amber-600" aria-hidden="true" />;
     case "mastery":
-      return <Swords className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
-    case "currency":
-      return <Coins className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
+      return <Flame className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
     case "weapons":
       return <Swords className="h-4 w-4 text-rose-600" aria-hidden="true" />;
-    case "race_v1_v3":
-      return <Sparkles className="h-4 w-4 text-amber-600" aria-hidden="true" />;
     case "race_v4":
       return <Settings2 className="h-4 w-4 text-sky-600" aria-hidden="true" />;
-    case "raid":
-      return <Flame className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
-    case "items_martial":
-      return <ScrollText className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
     case "draco":
-      return <Shield className="h-4 w-4 text-amber-600" aria-hidden="true" />;
+      return <Crown className="h-4 w-4 text-rose-600" aria-hidden="true" />;
     case "acc_random":
       return <KeyRound className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
     case "robux":
       return <Coins className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
     case "gamepass":
-      return <Gift className="h-4 w-4 text-sky-600" aria-hidden="true" />;
+      return <Gift className="h-4 w-4 text-emerald-600" aria-hidden="true" />;
     case "perm_fruit":
-      return <Flame className="h-4 w-4 text-rose-600" aria-hidden="true" />;
+      return <Shield className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
+    case "chest_fruit":
+      return <Package className="h-4 w-4 text-amber-600" aria-hidden="true" />;
   }
 }
 
@@ -125,7 +120,7 @@ export function BloxFruitsTemplateModal({
               </span>
             </p>
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Gom siêu gọn thành <strong>6 thẻ trên Cửa hàng</strong> (<strong>3 thẻ Cày Thuê</strong> gọn gàng từ 5K · Combo 160K, <strong>1 thẻ Acc Random</strong> Mini 9K / Pro 29K / Ultra 49K giao 24/7, <strong>1 thẻ Robux 120h</strong> rate 25K/100R$ và <strong>1 thẻ Gamepass &amp; Trái Vĩnh Viễn</strong>). Đã gắn sẵn giảm giá số lượng / gói lớn và form đặt đơn.
+              Chia sẵn thành <strong>3 mục dọc trên Cửa hàng (13 thẻ · 115 gói)</strong>: <strong>Mục 1 Robux, Gamepass &amp; Trái</strong> (Robux 120h 25K → 22.5K → 20K, 7 Gamepass + 7 Vật phẩm Robux, 13 Trái Vĩnh Viễn &amp; 16 Trái Lưu Trữ Trong Rương), <strong>Mục 2 Cày Thuê</strong> (6 chủ đề chất lượng từ 8K, bỏ Combo) và <strong>Mục 3 Random Acc</strong> (3 thẻ riêng Mini 9K / Pro 29K / Ultra 49K giao tự động 24/7).
             </p>
           </div>
 
@@ -236,6 +231,15 @@ export function BloxFruitsTemplateModal({
                 className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs"
               >
                 <div className="space-y-2">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-slate-200/80 bg-slate-900">
+                    <Image
+                      src={group.thumbnailUrl}
+                      alt={group.title}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 420px"
+                      className="object-cover"
+                    />
+                  </div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
@@ -381,7 +385,7 @@ export function BloxFruitsTemplateModal({
                     <button
                       type="button"
                       onClick={() => {
-                        onInspectGroup(group.variantGroup ?? group.packages[0]!.slug);
+                        onInspectGroup(group.variantGroup ?? group.shortTitle);
                         onClose();
                       }}
                       className="text-[11px] font-semibold text-[#1447E6] hover:underline"

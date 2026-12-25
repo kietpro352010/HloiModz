@@ -407,15 +407,20 @@ export function ProductCard({
             </span>
           )}
 
-          {galleryUrls.length > 1 && (
+          {galleryUrls.length > 1 ? (
             <span className="pointer-events-none absolute right-2 bottom-2 z-[2] hidden items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700 shadow-xs tabular-nums sm:inline-flex sm:right-3 sm:bottom-2.5">
               <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>{galleryUrls.length} ảnh</span>
             </span>
-          )}
+          ) : hasVariantGroup && isSafeProductImageUrl(product.thumbnail_url) ? (
+            <span className="pointer-events-none absolute right-2 bottom-2 z-[2] inline-flex items-center gap-1 rounded-full border border-white/25 bg-slate-950/75 px-2 py-0.5 font-mono text-[9.5px] font-bold text-white shadow-xs backdrop-blur-xs tabular-nums sm:right-2.5 sm:bottom-2.5 sm:text-[10px]">
+              <Layers className="h-2.5 w-2.5 shrink-0 text-sky-300" aria-hidden="true" />
+              <span>{variantBadgeText}</span>
+            </span>
+          ) : null}
         </div>
 
-        {hasDiscount && discountPercent > 0 && (
+        {groupMinPrice === null && hasDiscount && discountPercent > 0 && (
           <div className="absolute top-2 right-2 z-20 flex items-center gap-1 sm:top-3 sm:right-3 sm:gap-1.5">
             <span className="pointer-events-none rounded-md bg-rose-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs tabular-nums sm:px-2 sm:py-1 sm:text-[11px]">
               -{discountPercent}%
@@ -536,13 +541,13 @@ export function ProductCard({
             </Link>
           </h3>
 
-          {/* Highlight game specs (1 crisp row on mobile, up to 3 on desktop) */}
+          {/* Highlight game specs (1 crisp row on mobile, uniform 2 chips on desktop) */}
           {highlightSpecs.length > 0 && (
             <ul
               data-testid="product-card-game-specs"
-              className="flex flex-wrap items-center gap-1"
+              className="flex min-h-[1.35rem] flex-wrap items-center gap-1"
             >
-              {highlightSpecs.slice(0, 3).map((spec, idx) => (
+              {highlightSpecs.slice(0, 2).map((spec, idx) => (
                 <li
                   key={`${spec.label}-${spec.value}-${idx}`}
                   className={`max-w-full truncate rounded-md bg-slate-100/85 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-600 dark:bg-[#1A2234] dark:text-slate-300 sm:text-[10.5px] ${
