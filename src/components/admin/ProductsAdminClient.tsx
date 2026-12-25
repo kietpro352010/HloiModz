@@ -1890,8 +1890,8 @@ export function ProductsAdminClient({
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   {totalInstalled === 0
-                    ? "Đủ 13 ảnh bìa WebP riêng theo 3 mục dọc: Robux, Gamepass & Trái Rương (4 thẻ), Cày Thuê chất lượng (6 chủ đề từ 8K) & Random Acc (3 thẻ Mini 9K · Pro 29K · Ultra 49K) — bấm 1 lần là bán ngay."
-                    : `Bấm 1 lần để cập nhật 13 ảnh bìa riêng theo 3 mục dọc (Robux/Gamepass/Trái Rương · Cày Thuê · 3 thẻ Random Acc), đủ ${BLOX_FRUITS_ALL_PACKAGES.length} gói (tự dọn Combo cũ) & rate Robux 25K → 22.5K → 20K.`}
+                    ? "Đủ 13 ảnh bìa WebP riêng theo 3 mục dọc: Robux, Gamepass & Trái Rương (4 thẻ), Cày Thuê chất lượng (6 chủ đề từ 20K) & Random Acc (3 thẻ Mini 9K · Pro 29K · Ultra 49K) — bấm 1 lần là bán ngay."
+                    : `Bấm 1 lần để cập nhật 13 ảnh bìa riêng theo 3 mục dọc (Robux/Gamepass/Trái Rương · Cày Thuê · 3 thẻ Random Acc), đủ ${BLOX_FRUITS_ALL_PACKAGES.length} gói (tự dọn gói cũ) & rate Robux 25K → 22.5K → 20K.`}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">

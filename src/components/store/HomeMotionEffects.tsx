@@ -134,7 +134,7 @@ export function HomeLoopMarquee({
     {
       id: "hl-instant",
       badge: "BLOX FRUITS",
-      label: "Cày thuê từ 8K · Trái Rương từ 20K · Robux 120h (25K → 22.5K → 20K) · Gamepass & Scrolls · Acc Random 9K–49K",
+      label: "Cày thuê từ 20K · Trái Rương từ 20K · Robux 120h (25K → 22.5K → 20K) · Gamepass & Scrolls · Acc Random 9K–49K",
       href: "/store",
     },
     {
@@ -170,11 +170,11 @@ export function HomeLoopMarquee({
     { id: "svc-gp", badge: "TỪ 19K", label: "Gamepass & Vật Phẩm Robux", href: "/store?q=Gamepass" },
     { id: "svc-perm", badge: "TỪ 13K", label: "Trái Ác Quỷ Vĩnh Viễn Hot", href: "/store?q=Tr%C3%A1i%20V%C4%A9nh%20Vi%E1%BB%85n" },
     { id: "svc-ruong", badge: "TỪ 20K", label: "16 Trái Lưu Trữ Trong Rương", href: "/store?q=Tr%C3%A1i%20R%C6%B0%C6%A1ng" },
-    { id: "svc-lv", badge: "TỪ 30K", label: "Cày Level & NV Ẩn 2800–3000", href: "/store?q=Level" },
-    { id: "svc-beli", badge: "TỪ 15K", label: "Cày Beli & Fragment", href: "/store?q=Beli" },
-    { id: "svc-mas", badge: "TỪ 20K", label: "Mastery & Raid Thức Tỉnh", href: "/store?q=Mastery" },
+    { id: "svc-lv", badge: "TỪ 40K", label: "Cày Level & NV Ẩn 2800–3000", href: "/store?q=Level" },
+    { id: "svc-beli", badge: "TỪ 20K", label: "Cày Beli & Fragment", href: "/store?q=Beli" },
+    { id: "svc-mas", badge: "TỪ 25K", label: "Mastery & Raid Thức Tỉnh", href: "/store?q=Mastery" },
     { id: "svc-cdk", badge: "TỪ 20K", label: "Vũ Khí, Võ & Boss Quest", href: "/store?q=CDK" },
-    { id: "svc-v3", badge: "TỪ 8K", label: "Tộc Race V1–V4 & Draco Dojo", href: "/store?q=V4" },
+    { id: "svc-v3", badge: "TỪ 30K", label: "Tộc Race V1–V4 & Draco Dojo", href: "/store?q=V4" },
     { id: "svc-random", badge: "9K · 29K · 49K", label: "Acc Random Mini / Pro / Ultra", href: "/store?q=Acc%20Random" },
   ];
 

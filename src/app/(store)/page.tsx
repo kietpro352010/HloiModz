@@ -757,11 +757,11 @@ export default async function HomePage() {
                 <div className="group/m min-w-0 px-2 py-2 transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] sm:px-3.5 sm:py-3">
                   <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
                     <Swords className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] transition-transform duration-200 group-hover/m:scale-110 group-hover/m:-rotate-6" aria-hidden="true" />
-                    <span>Từ 8K</span>
+                    <span>Từ 20K</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
                     <span className="sm:hidden">Cày &amp; Random</span>
-                    <span className="hidden sm:inline">3 mục · 115 gói BF</span>
+                    <span className="hidden sm:inline">3 mục · 104 gói BF</span>
                   </p>
                 </div>
 
@@ -904,10 +904,10 @@ export default async function HomePage() {
                       Cày thuê
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      Blox Fruits từ 8K
+                      Blox Fruits từ 20K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Tách rõ 6 chủ đề chất lượng từ 8K: Level, Beli/Frag, Mastery/Raid, Vũ Khí/Quest, Tộc Race &amp; Draco — gửi ảnh bàn giao tại Đơn hàng.
+                      Tách rõ 6 chủ đề chất lượng từ 20K: Level, Beli/Frag, Mastery/Raid, Vũ Khí/Quest, Tộc Race &amp; Draco — gửi ảnh bàn giao tại Đơn hàng.
                     </p>
                   </div>
                 </div>
