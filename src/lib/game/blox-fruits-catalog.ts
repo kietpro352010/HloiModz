@@ -6,7 +6,7 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r14";
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r15";
 export const ROBUX_RATE_VND_PER_100 = 25_000;
 export const ROBUX_RATE_VND_PER_UNIT = 250;
 
@@ -371,32 +371,33 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-cay-level-4.webp",
       ],
       summary:
-        "Đủ 5 mốc cày cấp chất lượng: Lv 1→700 (40K), 700→1500 (50K), 1500→Max 2800 (80K), trọn gói Lv 1→Max (150K) & Nhiệm vụ ẩn 2800→3000 (100K).",
+        "Đủ 5 mốc cày cấp kèm tặng thêm Beli (10M → 100M Beli, trị giá thêm 30K–240K): Lv 1→700 (40K), 700→1500 (50K), Sea 3 · 1500→2800 (100K), trọn gói Lv 1→Max (160K) & NV Ẩn 2800→3000 (100K).",
       accentTone: "blue",
       sortOrderBase: 100,
       packages: [
         {
           slug: "bf-cay-level-1-max",
           name: "Cày Level Blox Fruits · Level 1 → Max (2800)",
-          variantLabel: "Level 1 → Max (150K)",
+          variantLabel: "Level 1 → Max (160K · +100M Beli)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 150_000,
-          originalPrice: 170_000,
-          badgeText: "5 GÓI",
+          price: 160_000,
+          originalPrice: 190_000,
+          badgeText: "5 GÓI · +100M BELI",
           isFeatured: true,
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 2, unit_price: 145_000 },
-            { min_qty: 3, unit_price: 140_000 },
+            { min_qty: 2, unit_price: 155_000 },
+            { min_qty: 3, unit_price: 150_000 },
           ],
           shortDescription:
-            "Cày xuyên suốt Lv 1 → Max 2800 qua đủ 3 Sea, giữ nguyên kho đồ & tài nguyên. Đặt nhiều acc còn 145K (x2) / 140K (x3).",
+            "Cày xuyên suốt Lv 1 → Max 2800 qua đủ 3 Sea, tặng kèm +100M Beli (trị giá thêm ~240K–300K). Đặt nhiều acc còn 155K (x2) / 150K (x3).",
           description: buildBoostingDescription({
             summary: "Cày cấp liền mạch từ Lv 1 lên mốc Max 2800 (Sea 1 → Sea 3)",
             highlights: [
+              "**Bonus tặng kèm +100M Beli** trong quá trình cày *(trị giá thêm ~240K–300K so với đặt farm Beli lẻ)*.",
               "Bao gồm toàn bộ nhiệm vụ mở qua Sea 2 & Sea 3, giữ nguyên Beli, Fragment và trái trong rương.",
-              "Gói trọn bộ tiết kiệm 20K so với đặt từng Sea; đặt nhiều tài khoản giảm còn **145K (x2)** · **140K (x3)**.",
+              "Gói trọn bộ tiết kiệm 30K so với đặt từng Sea; đặt nhiều tài khoản giảm còn **155K (x2)** · **150K (x3)**.",
             ],
             requirement:
               "Nhận từ Lv 1 trở lên (có sẵn trái farm như Buddha / Light sẽ xong nhanh hơn).",
@@ -409,22 +410,23 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Phạm vi", value: "Lv 1 → 2800 & NV Ẩn 3000" },
-            { label: "Dự kiến", value: "6 – 24 giờ" },
+            { label: "Bonus Beli", value: "+100M Beli (trị giá ~240K)" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
         {
           slug: "bf-cay-level-1-700",
           name: "Cày Level Blox Fruits · Lv 1 → 700 (Mở Sea 2)",
-          variantLabel: "Lv 1 → 700 (40K)",
+          variantLabel: "Lv 1 → 700 (40K · +10M Beli)",
           variantSortOrder: 1,
           isPrimaryCard: false,
           price: 40_000,
           shortDescription:
-            "Cày từ Lv 1 lên Lv 700 tại Sea 1 và làm nhiệm vụ hạ Ice Admiral mở khóa sang Sea 2.",
+            "Cày từ Lv 1 lên Lv 700 tại Sea 1, mở khóa sang Sea 2 & tặng kèm +10M Beli (trị giá thêm ~30K).",
           description: buildBoostingDescription({
             summary: "Cày cấp Sea 1 lên Lv 700 & mở khóa sang Sea 2",
             highlights: [
+              "**Bonus tặng kèm +10M Beli** *(trị giá thêm ~30K theo giá farm Beli)*.",
               "Cày đủ **Level 700**, đánh Boss **Ice Admiral** và đưa nhân vật sang Sea 2 hoàn chỉnh.",
             ],
             requirement: "Tài khoản đang ở Sea 1 (Lv 1 – 699).",
@@ -436,22 +438,23 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc cày", value: "Lv 1 → 700 (Mở Sea 2)" },
-            { label: "Thời gian", value: "2 – 6 giờ" },
+            { label: "Bonus Beli", value: "+10M Beli (trị giá ~30K)" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
         {
           slug: "bf-cay-level-700-1500",
           name: "Cày Level Blox Fruits · Lv 700 → 1500 (Mở Sea 3)",
-          variantLabel: "Lv 700 → 1500 (50K)",
+          variantLabel: "Lv 700 → 1500 (50K · +20M Beli)",
           variantSortOrder: 2,
           isPrimaryCard: false,
           price: 50_000,
           shortDescription:
-            "Cày trọn Sea 2 từ Lv 700 lên 1500 kèm chuỗi nhiệm vụ Bartilo, Don Swan & rip_indra mở khóa Sea 3.",
+            "Cày trọn Sea 2 từ Lv 700 lên 1500, mở khóa Sea 3 & tặng kèm +20M Beli (trị giá thêm ~60K).",
           description: buildBoostingDescription({
             summary: "Cày cấp Sea 2 lên Lv 1500 & hoàn tất mở khóa Sea 3",
             highlights: [
+              "**Bonus tặng kèm +20M Beli** *(trị giá thêm ~60K theo giá farm Beli)*.",
               "Cày từ **Lv 700 → 1500**, hoàn thành chuỗi Bartilo, Don Swan & đánh Boss rip_indra sang Sea 3.",
             ],
             requirement: "Đã mở Sea 2 (Lv 700 – 1499).",
@@ -463,29 +466,30 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc cày", value: "Lv 700 → 1500 (Mở Sea 3)" },
-            { label: "Thời gian", value: "4 – 12 giờ" },
+            { label: "Bonus Beli", value: "+20M Beli (trị giá ~60K)" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
         {
           slug: "bf-cay-level-1500-max",
-          name: "Cày Level Blox Fruits · Lv 1500 → Max (2800)",
-          variantLabel: "Lv 1500 → Max (80K)",
+          name: "Cày Level Blox Fruits · Sea 3 (Lv 1500 → 2800)",
+          variantLabel: "Sea 3 · 1500 → 2800 (100K · +70M Beli)",
           variantSortOrder: 3,
           isPrimaryCard: false,
-          price: 80_000,
+          price: 100_000,
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 2, unit_price: 76_000 },
-            { min_qty: 3, unit_price: 74_000 },
+            { min_qty: 2, unit_price: 95_000 },
+            { min_qty: 3, unit_price: 92_000 },
           ],
           shortDescription:
-            "Cày trọn Sea 3 từ Lv 1500 lên mốc Max 2800, giữ nguyên Beli, Fragment và vật phẩm sẵn có. Đặt nhiều acc còn 76K (x2) / 74K (x3).",
+            "Cày trọn Sea 3 từ Lv 1500 lên Max 2800, tặng kèm +70M Beli (trị giá thêm ~210K). Đặt nhiều acc còn 95K (x2) / 92K (x3).",
           description: buildBoostingDescription({
             summary: "Cày trọn cấp độ Sea 3 từ Lv 1500 lên Max 2800",
             highlights: [
+              "**Bonus tặng kèm +70M Beli** trong quá trình cày *(trị giá thêm ~210K so với farm Beli lẻ)*.",
               "Đẩy cấp nhanh từ **Lv 1500 → 2800** tại Sea 3, bảo toàn toàn bộ đồ đạc & tài nguyên.",
-              "Đặt nhiều tài khoản giảm trực tiếp còn **76K (x2)** · **74K (x3)**.",
+              "Đặt nhiều tài khoản giảm trực tiếp còn **95K (x2)** · **92K (x3)**.",
             ],
             requirement: "Đã mở Sea 3 (Lv 1500 – 2799).",
             slaLabel: "4 – 12 giờ",
@@ -495,8 +499,8 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           servicePrerequisite: "Đã mở Sea 3 (Lv 1500 – 2799)",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Mốc cày", value: "Lv 1500 → Max 2800 (Sea 3)" },
-            { label: "Mua nhiều", value: "x2: 76K · x3: 74K/acc" },
+            { label: "Mốc cày", value: "Lv 1500 → 2800 (Sea 3)" },
+            { label: "Bonus Beli", value: "+70M Beli (trị giá ~210K)" },
           ],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
@@ -834,28 +838,29 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-mastery-raid-4.webp",
       ],
       summary:
-        "Đủ 6 gói nâng cấp chiêu thức: Mastery Vũ Khí 1→300 (25K) / 1→600 (60K), Trái 1→300 (40K) / 1→600 (100K), Raid Thường Full bao Chip & Fragment (60K) & Raid Đặc Biệt Mochi/Phoenix (80K).",
+        "Đủ 6 gói nâng cấp chiêu thức kèm bonus Beli (+5M → +20M Beli, trị giá thêm 15K–60K): Mastery Vũ Khí 1→300 (25K) / 1→600 (60K), Trái 1→300 (40K) / 1→600 (100K), Raid Thường Full bao Chip & Fragment (60K) & Raid Đặc Biệt Mochi/Phoenix (80K).",
       accentTone: "indigo",
       sortOrderBase: 120,
       packages: [
         {
           slug: "bf-mastery-1-600-vu-khi",
           name: "Mastery & Raid · Mastery 1 → 600 (Vũ Khí / Võ)",
-          variantLabel: "Mas 1→600 Vũ Khí (60K)",
+          variantLabel: "Mas 1→600 Vũ Khí (60K · +15M Beli)",
           variantSortOrder: 0,
           isPrimaryCard: true,
           price: 60_000,
-          badgeText: "6 GÓI",
+          badgeText: "6 GÓI · BONUS BELI",
           allowMultiQuantity: true,
           volumeTiers: [
             { min_qty: 2, unit_price: 57_000 },
             { min_qty: 4, unit_price: 55_000 },
           ],
           shortDescription:
-            "Đẩy mốc tối đa 600 Mastery cho Kiếm, Súng hoặc Võ. Cày nhiều món giảm nhẹ (x2: 57K · x4: 55K).",
+            "Đẩy mốc tối đa 600 Mastery cho Kiếm, Súng hoặc Võ — tặng kèm +15M Beli (trị giá thêm ~45K). Cày nhiều món còn 57K (x2) / 55K (x4).",
           description: buildBoostingDescription({
             summary: "Cày Max 600 Mastery cho 1 món Kiếm, Súng hoặc Võ",
             highlights: [
+              "**Bonus tặng kèm +15M Beli** thu được khi cày *(trị giá thêm ~45K theo giá farm Beli)*.",
               "Giữ nguyên trái đang ăn và tài nguyên; acc có 2x Mastery hoàn thành nhanh hơn.",
               "Đặt từ **2 món** còn **57K**, từ **4 món** còn **55K/món**.",
             ],
@@ -868,24 +873,25 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mastery", value: "Vũ Khí 25K/60K · Trái 40K/100K" },
-            { label: "Raid V2", value: "Thường 60K · Đặc biệt 80K" },
+            { label: "Bonus Beli", value: "+5M → +20M Beli (trị giá ~15K–60K)" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
         },
         {
           slug: "bf-mastery-1-300-vu-khi",
           name: "Mastery & Raid · Mastery 1 → 300 (Vũ Khí / Võ)",
-          variantLabel: "Mas 1→300 Vũ Khí (25K)",
+          variantLabel: "Mas 1→300 Vũ Khí (25K · +5M Beli)",
           variantSortOrder: 1,
           isPrimaryCard: false,
           price: 25_000,
           allowMultiQuantity: true,
           volumeTiers: [{ min_qty: 3, unit_price: 23_000 }],
           shortDescription:
-            "Cày mốc 300 Mastery mở đủ chiêu cơ bản cho Kiếm, Súng hoặc Võ. Cày từ 3 món còn 23K/món.",
+            "Cày mốc 300 Mastery mở đủ chiêu cơ bản cho Kiếm, Súng hoặc Võ — tặng kèm +5M Beli (trị giá thêm ~15K). Cày từ 3 món còn 23K/món.",
           description: buildBoostingDescription({
             summary: "Cày 300 Mastery cho 1 món Kiếm, Súng hoặc Võ",
             highlights: [
+              "**Bonus tặng kèm +5M Beli** thu được khi cày *(trị giá thêm ~15K theo giá farm Beli)*.",
               "Mở khóa trọn chiêu thức cơ bản (phù hợp ghép TTK hoặc chuẩn bị lên 350/400).",
               "Đặt từ **3 món** giảm nhẹ còn **23K/món**.",
             ],
@@ -898,24 +904,25 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc Mastery", value: "1 → 300 (Vũ Khí / Võ)" },
-            { label: "Mua nhiều", value: "x3+: 23K/món" },
+            { label: "Bonus Beli", value: "+5M Beli (trị giá ~15K)" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
         },
         {
           slug: "bf-mastery-1-300-trai",
           name: "Mastery & Raid · Mastery 1 → 300 (Trái Ác Quỷ)",
-          variantLabel: "Mas 1→300 Trái (40K)",
+          variantLabel: "Mas 1→300 Trái (40K · +8M Beli)",
           variantSortOrder: 2,
           isPrimaryCard: false,
           price: 40_000,
           allowMultiQuantity: true,
           volumeTiers: [{ min_qty: 3, unit_price: 37_000 }],
           shortDescription:
-            "Cày đủ 300 Mastery mở trọn bộ chiêu Z, X, C, V, F cho Trái Ác Quỷ đang ăn. Đặt từ 3 gói còn 37K.",
+            "Cày đủ 300 Mastery mở trọn bộ chiêu Z, X, C, V, F cho Trái Ác Quỷ — tặng kèm +8M Beli (trị giá thêm ~24K). Đặt từ 3 gói còn 37K.",
           description: buildBoostingDescription({
             summary: "Cày 300 Mastery cho Trái Ác Quỷ đang sử dụng",
             highlights: [
+              "**Bonus tặng kèm +8M Beli** thu được khi cày *(trị giá thêm ~24K theo giá farm Beli)*.",
               "Mở khóa đầy đủ kỹ năng chiến đấu & di chuyển của trái đang ăn hoặc Perm Fruit.",
               "Đặt từ **3 gói** giảm nhẹ còn **37K/gói**.",
             ],
@@ -928,24 +935,25 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc Mastery", value: "1 → 300 (Trái Ác Quỷ)" },
-            { label: "Mua nhiều", value: "x3+: 37K/gói" },
+            { label: "Bonus Beli", value: "+8M Beli (trị giá ~24K)" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
         },
         {
           slug: "bf-mastery-1-600-trai",
           name: "Mastery & Raid · Mastery 1 → 600 (Trái Ác Quỷ)",
-          variantLabel: "Mas 1→600 Trái (100K)",
+          variantLabel: "Mas 1→600 Trái (100K · +20M Beli)",
           variantSortOrder: 3,
           isPrimaryCard: false,
           price: 100_000,
           allowMultiQuantity: true,
           volumeTiers: [{ min_qty: 2, unit_price: 95_000 }],
           shortDescription:
-            "Đẩy mốc tối đa 600 Mastery cho Trái Ác Quỷ tại Sea 3. Đặt từ 2 gói giảm còn 95K/gói.",
+            "Đẩy mốc tối đa 600 Mastery cho Trái Ác Quỷ tại Sea 3 — tặng kèm +20M Beli (trị giá thêm ~60K). Đặt từ 2 gói giảm còn 95K/gói.",
           description: buildBoostingDescription({
             summary: "Cày Max 600 Mastery cho Trái Ác Quỷ tại Sea 3",
             highlights: [
+              "**Bonus tặng kèm +20M Beli** thu được khi cày *(trị giá thêm ~60K theo giá farm Beli)*.",
               "Tối đa hóa sát thương và lực chiến cho trái đang ăn tại Sea 3.",
               "Đặt từ **2 gói** giảm nhẹ còn **95K/gói**.",
             ],
@@ -958,7 +966,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
             { label: "Mốc Mastery", value: "1 → 600 (Trái Ác Quỷ)" },
-            { label: "Mua nhiều", value: "x2+: 95K/gói" },
+            { label: "Bonus Beli", value: "+20M Beli (trị giá ~60K)" },
           ],
           serviceFields: BLOX_FRUITS_MASTERY_FIELDS,
         },
