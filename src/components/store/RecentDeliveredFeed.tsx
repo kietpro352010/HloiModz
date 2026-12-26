@@ -83,6 +83,7 @@ export function RecentDeliveredFeed({
             <li key={sale.order_id}>
               <Link
                 href={`/store/${encodeURIComponent(sale.product_slug.trim())}`}
+                prefetch={false}
                 className="home-card-lift group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 transition-colors hover:border-[var(--accent-primary)]/40 hover:bg-blue-50/40 dark:border-[#272D3D] dark:bg-[#111622] dark:hover:border-[#3B82F6]/50"
               >
                 <div className="flex min-w-0 items-center gap-2.5">

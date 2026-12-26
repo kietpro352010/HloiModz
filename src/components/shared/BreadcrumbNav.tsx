@@ -9,6 +9,7 @@ import {
 
 export interface BreadcrumbItem {
   label: string;
+  displayLabel?: React.ReactNode;
   href?: string;
 }
 
@@ -86,7 +87,9 @@ export function BreadcrumbNav({
                       aria-current={isLast ? "page" : undefined}
                       className="inline-flex min-h-8 max-w-full items-center px-1.5 py-1 font-medium text-slate-900 sm:min-h-9 sm:px-2"
                     >
-                      <span className="max-w-[180px] truncate sm:max-w-sm">{item.label}</span>
+                      <span className="max-w-[180px] truncate sm:max-w-sm">
+                        {item.displayLabel ?? item.label}
+                      </span>
                     </span>
                   )}
                 </li>

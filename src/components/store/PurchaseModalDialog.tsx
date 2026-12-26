@@ -48,6 +48,7 @@ import {
   PURCHASE_DIALOG_SCROLL_CLASS,
   type PurchaseModalProps,
 } from "@/components/store/PurchaseModal";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import {
   isBoostingAccountFieldMatch,
   isSensitiveServiceField,
@@ -132,6 +133,7 @@ export default function PurchaseModalDialog({
   variantSiblings = [],
 }: PurchaseModalDialogProps) {
   const router = useRouter();
+  const pdpCtx = useOptionalPdpVariant();
   const shouldReduceMotion = useShouldReduceMotion();
   const baseId = useId();
   const titleId = `${baseId}-title`;
@@ -526,6 +528,7 @@ export default function PurchaseModalDialog({
       return;
     }
     setSelectedVariantId(nextVariantId);
+    pdpCtx?.selectVariant(nextVariantId);
     setQuantity(1);
     setQtyDraft("1");
     setServiceConfirmChecked(false);

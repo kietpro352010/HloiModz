@@ -3,6 +3,7 @@
 import { ArrowUpRight, Clock, Gift, KeyRound, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import {
   clearRecentlyViewed,
   recordRecentlyViewed,
@@ -18,7 +19,18 @@ export function TrackRecentlyViewed({
 }: {
   product: Omit<RecentlyViewedItem, "viewedAt">;
 }) {
-  const { id, slug, name, price, product_mode, badge_text } = product;
+  const pdpCtx = useOptionalPdpVariant();
+  const activeV = pdpCtx?.activeVariant ?? null;
+  const id = activeV ? activeV.id : product.id;
+  const slug = activeV ? activeV.slug : product.slug;
+  const name = activeV ? activeV.name : product.name;
+  const price = activeV
+    ? activeV.isFree
+      ? 0
+      : activeV.effectiveBasePrice
+    : product.price;
+  const product_mode = activeV ? activeV.productMode : product.product_mode;
+  const badge_text = activeV ? activeV.badgeText : product.badge_text;
 
   useEffect(() => {
     recordRecentlyViewed({
@@ -41,6 +53,8 @@ export function RecentlyViewedSection({
   excludeSlug?: string;
   className?: string;
 }) {
+  const pdpCtx = useOptionalPdpVariant();
+  const effectiveExcludeSlug = pdpCtx?.activeVariant.slug ?? excludeSlug;
   const items = useRecentlyViewed();
   const lastSyncedSignatureRef = useRef<string>("");
 
@@ -88,8 +102,8 @@ export function RecentlyViewedSection({
     };
   }, [items]);
 
-  const visibleItems = excludeSlug
-    ? items.filter((entry) => entry.slug !== excludeSlug)
+  const visibleItems = effectiveExcludeSlug
+    ? items.filter((entry) => entry.slug !== effectiveExcludeSlug)
     : items;
 
   if (visibleItems.length === 0) {
@@ -141,6 +155,7 @@ export function RecentlyViewedSection({
             <Link
               key={item.slug}
               href={`/store/${encodeURIComponent(item.slug)}`}
+              prefetch={false}
               className="group commercial-card-glow flex w-[74%] shrink-0 snap-start flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:w-auto"
             >
               <div className="space-y-2">

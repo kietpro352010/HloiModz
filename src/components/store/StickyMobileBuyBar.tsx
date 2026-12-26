@@ -4,6 +4,7 @@ import { ArrowRight, Check, LifeBuoy, ShoppingBag, ShoppingCart } from "lucide-r
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import {
   PDP_QUANTITY_CHANGE_EVENT,
   PURCHASE_MODAL_OPEN_EVENT,
@@ -34,22 +35,48 @@ export interface StickyMobileBuyBarProps {
 
 export function StickyMobileBuyBar({
   targetElementId,
-  productId,
-  productName,
-  displayPrice,
-  basePrice,
-  flashSalePrice = null,
-  flashSaleEndsAt = null,
-  volumeTiers = [],
-  isAvailable,
-  isSoldAccount = false,
+  productId: propProductId,
+  productName: propProductName,
+  displayPrice: propDisplayPrice,
+  basePrice: propBasePrice,
+  flashSalePrice: propFlashSalePrice = null,
+  flashSaleEndsAt: propFlashSaleEndsAt = null,
+  volumeTiers: propVolumeTiers = [],
+  isAvailable: propIsAvailable,
+  isSoldAccount: propIsSoldAccount = false,
   similarHref = "/store?service=acc",
-  ctaLabel,
-  cartItem = null,
+  ctaLabel: propCtaLabel,
+  cartItem: propCartItem = null,
 }: StickyMobileBuyBarProps) {
+  const pdpCtx = useOptionalPdpVariant();
+  const activeV = pdpCtx?.activeVariant ?? null;
+
+  const productId = activeV ? activeV.id : propProductId;
+  const productName = activeV ? activeV.name : propProductName;
+  const displayPrice = activeV ? activeV.effectiveBasePrice : propDisplayPrice;
+  const basePrice = activeV ? activeV.price : propBasePrice;
+  const flashSalePrice = activeV ? activeV.flashSalePrice : propFlashSalePrice;
+  const flashSaleEndsAt = activeV
+    ? activeV.flashSaleEndsAt
+    : propFlashSaleEndsAt;
+  const volumeTiers = activeV ? activeV.volumeTiers : propVolumeTiers;
+  const isAvailable = activeV ? activeV.isAvailable : propIsAvailable;
+  const isSoldAccount = activeV
+    ? activeV.gameServiceType === "account" &&
+      !activeV.isMaintenance &&
+      activeV.isOnSale
+    : propIsSoldAccount;
+  const ctaLabel = activeV ? activeV.ctaLabel : propCtaLabel;
+  const cartItem = activeV ? activeV.cartItem : propCartItem;
+
   const [visible, setVisible] = useState(false);
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
   const [selectedQty, setSelectedQty] = useState(1);
+  const [prevProductId, setPrevProductId] = useState(productId);
+  if (prevProductId !== productId) {
+    setPrevProductId(productId);
+    setSelectedQty(1);
+  }
   const [justAddedCart, setJustAddedCart] = useState(false);
 
   useEffect(() => {

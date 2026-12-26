@@ -254,11 +254,18 @@ export interface ProductVariantSibling {
   id: string;
   name: string;
   slug: string;
+  short_description?: string | null;
+  description?: string | null;
+  badge_text?: string | null;
   price: number;
   original_price: number | null;
   product_mode: ProductPublic["product_mode"];
   operational_status: OperationalStatus;
   is_on_sale?: boolean;
+  is_demo?: boolean;
+  sold_count?: number;
+  avg_rating?: number;
+  review_count?: number;
   available_keys: number;
   in_stock: boolean;
   variant_label: string;
@@ -267,6 +274,12 @@ export interface ProductVariantSibling {
   flash_sale_ends_at?: string | null;
   allow_preorder?: boolean;
   thumbnail_url?: string | null;
+  gallery_urls?: ProductPublic["gallery_urls"];
+  warranty_label?: string | null;
+  pre_purchase_note?: string | null;
+  public_download_url?: string | null;
+  bypass_url?: string | null;
+  free_instruction?: string | null;
   sla_hours?: number | null;
   sla_label?: string | null;
   service_fields?: ProductPublic["service_fields"];
@@ -1521,7 +1534,7 @@ async function getProductDetailBySlugCached(
             ? supabase
                 .from("products_public")
                 .select(
-                  "id, name, slug, price, original_price, product_mode, operational_status, is_on_sale, available_keys, in_stock, variant_label, variant_sort_order, flash_sale_price, flash_sale_ends_at, allow_preorder, thumbnail_url, sla_hours, sla_label, service_fields, volume_tiers, stock_limit, product_specs"
+                  "id, name, slug, short_description, description, badge_text, price, original_price, product_mode, operational_status, is_on_sale, is_demo, sold_count, avg_rating, review_count, available_keys, in_stock, variant_label, variant_sort_order, flash_sale_price, flash_sale_ends_at, allow_preorder, thumbnail_url, gallery_urls, warranty_label, pre_purchase_note, public_download_url, bypass_url, free_instruction, sla_hours, sla_label, service_fields, volume_tiers, stock_limit, product_specs"
                 )
                 .eq("is_visible", true)
                 .eq("variant_group", variantGroup)

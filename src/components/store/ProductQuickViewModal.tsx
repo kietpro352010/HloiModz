@@ -520,6 +520,7 @@ export function ProductQuickViewButton({
                   )}
                   <Link
                     href={`/store/${product.slug}`}
+                    prefetch={false}
                     onClick={closeModal}
                     className="group/cta inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:brightness-110 active:scale-[0.98] sm:min-h-10"
                   >

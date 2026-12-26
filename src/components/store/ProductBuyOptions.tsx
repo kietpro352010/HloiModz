@@ -2,6 +2,7 @@
 
 import { Minus, Plus, Wallet } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import { PDP_QUANTITY_CHANGE_EVENT } from "@/components/store/PurchaseModal";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
 import type { GameServiceType, VolumeTierConfig } from "@/lib/supabase/types";
@@ -25,21 +26,46 @@ export interface ProductBuyOptionsProps {
 }
 
 export function ProductBuyOptions({
-  productId,
-  availableKeys,
+  productId: propProductId,
+  availableKeys: propAvailableKeys,
   maxPerOrder = MAX_PURCHASE_QUANTITY,
-  productMode,
-  allowPreorder = false,
-  isFixedAuto = false,
-  hasFiniteStock = false,
-  gameServiceType = null,
-  basePrice,
-  flashSalePrice = null,
-  flashSaleEndsAt = null,
-  volumeTiers = [],
+  productMode: propProductMode,
+  allowPreorder: propAllowPreorder = false,
+  isFixedAuto: propIsFixedAuto = false,
+  hasFiniteStock: propHasFiniteStock = false,
+  gameServiceType: propGameServiceType = null,
+  basePrice: propBasePrice,
+  flashSalePrice: propFlashSalePrice = null,
+  flashSaleEndsAt: propFlashSaleEndsAt = null,
+  volumeTiers: propVolumeTiers = [],
   currentBalance = null,
   isAuthenticated = false,
 }: ProductBuyOptionsProps) {
+  const pdpCtx = useOptionalPdpVariant();
+  const activeV = pdpCtx?.activeVariant ?? null;
+
+  const productId = activeV ? activeV.id : propProductId;
+  const availableKeys = activeV ? activeV.effectiveStock : propAvailableKeys;
+  const productMode: "paid_manual" | "paid_auto" | "service" = activeV
+    ? activeV.isServiceMode
+      ? "service"
+      : activeV.isManualMode
+        ? "paid_manual"
+        : "paid_auto"
+    : propProductMode;
+  const allowPreorder = activeV ? activeV.allowPreorder : propAllowPreorder;
+  const isFixedAuto = activeV ? activeV.isFixedAuto : propIsFixedAuto;
+  const hasFiniteStock = activeV
+    ? activeV.finiteStock !== null
+    : propHasFiniteStock;
+  const gameServiceType = activeV ? activeV.gameServiceType : propGameServiceType;
+  const basePrice = activeV ? activeV.price : propBasePrice;
+  const flashSalePrice = activeV ? activeV.flashSalePrice : propFlashSalePrice;
+  const flashSaleEndsAt = activeV
+    ? activeV.flashSaleEndsAt
+    : propFlashSaleEndsAt;
+  const volumeTiers = activeV ? activeV.volumeTiers : propVolumeTiers;
+
   const baseId = useId();
   const qtyInputId = `${baseId}-pdp-qty`;
 
@@ -60,6 +86,12 @@ export function ProductBuyOptions({
 
   const [quantity, setQuantity] = useState(1);
   const [qtyDraft, setQtyDraft] = useState("1");
+  const [prevProductId, setPrevProductId] = useState(productId);
+  if (prevProductId !== productId) {
+    setPrevProductId(productId);
+    setQuantity(1);
+    setQtyDraft("1");
+  }
 
   const clampedQty =
     effectiveMax > 0 ? Math.min(Math.max(1, quantity), effectiveMax) : 1;

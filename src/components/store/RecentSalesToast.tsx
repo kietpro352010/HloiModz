@@ -101,6 +101,7 @@ export function RecentSalesToast({
             {current.product_slug ? (
               <Link
                 href={`/store/${encodeURIComponent(current.product_slug)}`}
+                prefetch={false}
                 className="block truncate text-[11px] text-[var(--accent-text)] hover:underline"
               >
                 {current.product_name}

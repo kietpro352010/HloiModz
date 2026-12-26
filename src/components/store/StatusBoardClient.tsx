@@ -174,6 +174,7 @@ export function StatusBoardClient({
                     <div className="min-w-0">
                       <Link
                         href={`/store/${item.slug}`}
+                        prefetch={false}
                         className="text-base font-bold text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
                       >
                         {item.name}
@@ -282,6 +283,7 @@ export function StatusBoardClient({
                     </span>
                     <Link
                       href={`/store/${item.slug}`}
+                      prefetch={false}
                       className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
                     >
                       <span>Xem gói</span>

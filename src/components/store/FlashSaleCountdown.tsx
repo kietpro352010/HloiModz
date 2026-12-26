@@ -2,6 +2,7 @@
 
 import { Flame } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
 export const FLASH_SALE_EXPIRED_EVENT = "hloi:flash-sale-expired";
@@ -169,15 +170,31 @@ export interface ProductDetailPriceHeaderProps {
 }
 
 export function ProductDetailPriceHeader({
-  productId,
-  basePrice,
-  originalPrice,
-  flashSalePrice,
-  flashSaleEndsAt,
-  initialDisplayPrice,
-  initialIsFlashSale,
-  soldCount,
+  productId: propProductId,
+  basePrice: propBasePrice,
+  originalPrice: propOriginalPrice,
+  flashSalePrice: propFlashSalePrice,
+  flashSaleEndsAt: propFlashSaleEndsAt,
+  initialDisplayPrice: propInitialDisplayPrice,
+  initialIsFlashSale: propInitialIsFlashSale,
+  soldCount: propSoldCount,
 }: ProductDetailPriceHeaderProps) {
+  const pdpCtx = useOptionalPdpVariant();
+  const activeV = pdpCtx?.activeVariant ?? null;
+
+  const productId = activeV ? activeV.id : propProductId;
+  const basePrice = activeV ? activeV.price : propBasePrice;
+  const originalPrice = activeV ? activeV.originalPrice : propOriginalPrice;
+  const flashSalePrice = activeV ? activeV.flashSalePrice : propFlashSalePrice;
+  const flashSaleEndsAt = activeV ? activeV.flashSaleEndsAt : propFlashSaleEndsAt;
+  const initialDisplayPrice = activeV
+    ? activeV.effectiveBasePrice
+    : propInitialDisplayPrice;
+  const initialIsFlashSale = activeV
+    ? activeV.isFlashSaleActive
+    : propInitialIsFlashSale;
+  const soldCount = activeV ? activeV.soldCount : propSoldCount;
+
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
 
   const refreshClock = useCallback(() => {

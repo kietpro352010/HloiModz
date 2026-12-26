@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import type { ProductVariantSibling } from "@/lib/catalog/store-catalog";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
 import { dispatchToast } from "@/components/shared/ToastProvider";
@@ -37,6 +38,7 @@ export interface ProductVariantPickerProps {
   gameServiceType?: GameServiceType | null;
   currentBalance?: number | null;
   isAuthenticated?: boolean;
+  onSelectVariant?: (productId: string) => void;
 }
 
 interface NormalizedSibling {
@@ -52,6 +54,7 @@ interface NormalizedSibling {
   effectivePrice: number;
   savePercent: number;
   slaHint: string;
+  volumeHint: string;
 }
 
 function normalizeSibling(sibling: ProductVariantSibling): NormalizedSibling {
@@ -113,6 +116,15 @@ function normalizeSibling(sibling: ProductVariantSibling): NormalizedSibling {
         )
       : 0;
 
+  const parsedTiers = parseVolumeTiers(sibling.volume_tiers);
+  const firstVolumeTier =
+    !isFree && parsedTiers.length > 0
+      ? parsedTiers.find((t) => t.unit_price < effectivePrice) ?? null
+      : null;
+  const volumeHint = firstVolumeTier
+    ? `x${firstVolumeTier.min_qty}: ${Math.round(firstVolumeTier.unit_price / 1_000).toLocaleString("vi-VN")}K`
+    : "";
+
   return {
     raw: sibling,
     label: sibling.variant_label.trim() || sibling.name,
@@ -126,6 +138,7 @@ function normalizeSibling(sibling: ProductVariantSibling): NormalizedSibling {
     effectivePrice,
     savePercent,
     slaHint: sibling.sla_label?.trim() || "",
+    volumeHint,
   };
 }
 
@@ -135,8 +148,11 @@ export function ProductVariantPicker({
   gameServiceType = null,
   currentBalance = null,
   isAuthenticated = false,
+  onSelectVariant,
 }: ProductVariantPickerProps) {
   const router = useRouter();
+  const pdpCtx = useOptionalPdpVariant();
+  const activeProductId = pdpCtx ? pdpCtx.activeVariant.id : currentProductId;
   const searchInputId = useId();
   const [mode, setMode] = useState<"single" | "multi">("single");
   const [filterText, setFilterText] = useState("");
@@ -226,10 +242,23 @@ export function ProductVariantPicker({
     setSelectedQtyById((prev) => {
       if (Object.keys(prev).length > 0) return prev;
       const current = normalizedSiblings.find(
-        (s) => s.raw.id === currentProductId && s.isPurchasable
+        (s) => s.raw.id === activeProductId && s.isPurchasable
       );
       return current ? { [current.raw.id]: 1 } : {};
     });
+  };
+
+  const handleSelectSingle = (item: NormalizedSibling) => {
+    if (item.raw.id === activeProductId) return;
+    if (pdpCtx) {
+      pdpCtx.selectVariant(item.raw.id);
+      return;
+    }
+    if (onSelectVariant) {
+      onSelectVariant(item.raw.id);
+      return;
+    }
+    router.push(`/store/${encodeURIComponent(item.raw.slug)}`);
   };
 
   const toggleSiblingInCombo = (item: NormalizedSibling) => {
@@ -356,6 +385,10 @@ export function ProductVariantPicker({
     return null;
   }
 
+  const activeSiblingItem =
+    normalizedSiblings.find((item) => item.raw.id === activeProductId) ?? null;
+  const useScrollViewport = visibleSiblings.length > 8;
+
   const walletAfterCombo =
     isAuthenticated && typeof currentBalance === "number"
       ? currentBalance - comboTotalPrice
@@ -378,6 +411,9 @@ export function ProductVariantPicker({
             {siblings.length} gói
             {minEffectivePrice > 0
               ? ` · Từ ${minEffectivePrice.toLocaleString("vi-VN")} ₫`
+              : ""}
+            {mode === "single" && activeSiblingItem
+              ? ` · Đang chọn: ${activeSiblingItem.label}`
               : ""}
           </p>
         </div>
@@ -498,16 +534,27 @@ export function ProductVariantPicker({
           </button>
         </div>
       ) : mode === "single" ? (
-        <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
+        <div
+          role="group"
+          aria-label="Danh sách gói dịch vụ"
+          className={`grid grid-cols-2 gap-1.5 sm:gap-2.5 ${
+            useScrollViewport
+              ? "scroll-panel max-h-[300px] overflow-y-auto overscroll-contain pr-1 sm:max-h-[360px]"
+              : ""
+          }`}
+        >
           {visibleSiblings.map((item) => {
             const sibling = item.raw;
-            const isActive = sibling.id === currentProductId;
+            const isActive = sibling.id === activeProductId;
             return (
-              <Link
+              <button
                 key={sibling.id}
-                href={`/store/${sibling.slug}`}
-                aria-current={isActive ? "page" : undefined}
-                className={`relative flex flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-xs transition sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
+                type="button"
+                aria-pressed={isActive}
+                data-variant-slug={sibling.slug}
+                data-testid={`variant-option-${sibling.slug}`}
+                onClick={() => handleSelectSingle(item)}
+                className={`relative flex min-h-11 flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
                   isActive
                     ? "border-2 border-[var(--accent-primary)] bg-blue-50/75 text-slate-900 shadow-xs dark:bg-blue-500/15 dark:text-white"
                     : "border-slate-200 bg-white text-slate-700 hover:border-[#1447E6]/45 hover:text-slate-900 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-200 dark:hover:border-[#3B82F6]/60"
@@ -527,8 +574,13 @@ export function ProductVariantPicker({
                       {item.label}
                     </span>
                     {item.savePercent > 0 && (
-                      <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums">
+                      <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums dark:bg-emerald-500/20 dark:text-emerald-300">
                         -{item.savePercent}%
+                      </span>
+                    )}
+                    {item.volumeHint && (
+                      <span className="hidden shrink-0 rounded bg-sky-100/90 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-sky-700 tabular-nums dark:bg-sky-500/20 dark:text-sky-300 sm:inline-block">
+                        {item.volumeHint}
                       </span>
                     )}
                   </span>
@@ -551,14 +603,18 @@ export function ProductVariantPicker({
                     `${item.effectivePrice.toLocaleString("vi-VN")} ₫`
                   )}
                 </span>
-              </Link>
+              </button>
             );
           })}
         </div>
       ) : (
         <div
           data-testid="variant-multi-grid"
-          className="grid grid-cols-2 gap-1.5 sm:gap-2.5"
+          className={`grid grid-cols-2 gap-1.5 sm:gap-2.5 ${
+            useScrollViewport
+              ? "scroll-panel max-h-[300px] overflow-y-auto overscroll-contain pr-1 sm:max-h-[360px]"
+              : ""
+          }`}
         >
           {visibleSiblings.map((item) => {
             const sibling = item.raw;

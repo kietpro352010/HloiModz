@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import { GAME_SERVICE_TYPE_META } from "@/lib/game/presets";
 import type { GameServiceType } from "@/lib/supabase/types";
 import { parseProductMediaItems } from "@/lib/utils/product-media";
@@ -37,19 +38,42 @@ export interface ProductGalleryProps {
 }
 
 export function ProductGallery({
-  productName,
-  gallery,
-  previewVideoUrl = null,
+  productName: propProductName,
+  gallery: propGallery,
+  previewVideoUrl: propPreviewVideoUrl = null,
   categoryName = null,
-  gameServiceType = null,
-  variantLabel = null,
-  slaLabel = null,
-  badgeText = null,
-  highlightSpecs = [],
+  gameServiceType: propGameServiceType = null,
+  variantLabel: propVariantLabel = null,
+  slaLabel: propSlaLabel = null,
+  badgeText: propBadgeText = null,
+  highlightSpecs: propHighlightSpecs = [],
   packageCount = 0,
-  displayPrice = null,
+  displayPrice: propDisplayPrice = null,
 }: ProductGalleryProps) {
+  const pdpCtx = useOptionalPdpVariant();
+  const activeV = pdpCtx?.activeVariant ?? null;
+
+  const productName = activeV ? activeV.name : propProductName;
+  const gallery = activeV ? activeV.gallery : propGallery;
+  const previewVideoUrl = activeV ? activeV.previewVideoUrl : propPreviewVideoUrl;
+  const gameServiceType = activeV ? activeV.gameServiceType : propGameServiceType;
+  const variantLabel = activeV ? activeV.variantLabel : propVariantLabel;
+  const slaLabel = activeV ? activeV.slaLabel : propSlaLabel;
+  const badgeText = activeV ? activeV.badgeText : propBadgeText;
+  const highlightSpecs = activeV ? activeV.highlightSpecs : propHighlightSpecs;
+  const displayPrice = activeV
+    ? activeV.isFree
+      ? 0
+      : activeV.effectiveBasePrice
+    : propDisplayPrice;
+  const activeVariantKey = activeV?.id ?? productName;
+
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [prevVariantKey, setPrevVariantKey] = useState(activeVariantKey);
+  if (prevVariantKey !== activeVariantKey) {
+    setPrevVariantKey(activeVariantKey);
+    setSelectedIndex(0);
+  }
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const lightboxRef = useRef<HTMLDialogElement | null>(null);
 

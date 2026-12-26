@@ -4,6 +4,7 @@ import { Check, ShoppingCart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import { PDP_QUANTITY_CHANGE_EVENT } from "@/components/store/PurchaseModal";
 import { addToCart, type AddToCartInput } from "@/lib/store/cart";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
@@ -18,14 +19,25 @@ export interface AddToCartButtonProps {
 }
 
 export function AddToCartButton({
-  item,
+  item: propItem,
   quantity = 1,
   disabled = false,
   variant = "button",
   className = "",
   syncWithPdpQuantity = false,
 }: AddToCartButtonProps) {
+  const pdpCtx = useOptionalPdpVariant();
+  const item =
+    syncWithPdpQuantity && pdpCtx?.activeVariant.cartItem
+      ? pdpCtx.activeVariant.cartItem
+      : propItem;
+
   const [syncedQuantity, setSyncedQuantity] = useState<number | null>(null);
+  const [prevProductId, setPrevProductId] = useState(item.productId);
+  if (prevProductId !== item.productId) {
+    setPrevProductId(item.productId);
+    setSyncedQuantity(null);
+  }
   const [feedback, setFeedback] = useState<
     "idle" | "added" | "cart_full" | "out_of_stock" | "max_qty"
   >("idle");

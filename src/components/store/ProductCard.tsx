@@ -318,6 +318,7 @@ export function ProductCard({
     >
       <Link
         href={`/store/${product.slug}`}
+        prefetch={false}
         aria-label={`Xem chi tiết ${product.name}`}
         tabIndex={-1}
         data-testid="product-card-overlay-link"
@@ -535,6 +536,7 @@ export function ProductCard({
           <h3 className="relative z-[2] line-clamp-2 min-h-[2.45em] text-[12px] font-bold leading-[1.35] tracking-tight text-slate-900 sm:text-[15px] sm:leading-snug">
             <Link
               href={`/store/${product.slug}`}
+              prefetch={false}
               className="transition-colors hover:text-[var(--accent-primary)]"
             >
               {cardDisplayTitle}
@@ -736,6 +738,7 @@ export function ProductCard({
 
             <Link
               href={`/store/${product.slug}`}
+              prefetch={false}
               className={`inline-flex h-7.5 w-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[10.5px] font-semibold transition hover:brightness-105 active:scale-[0.98] sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-xl sm:px-3.5 sm:text-xs ${
                 isMaintenance
                   ? "border border-slate-200 bg-slate-100 text-slate-500"

@@ -5,6 +5,7 @@
  * (<1ms CustomEvent) AND across open browser tabs (BroadcastChannel).
  */
 export const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
+export const PDP_QUANTITY_CHANGE_EVENT = "hloi:pdp-quantity-change";
 
 const SYNC_CHANNEL_NAME = "ketstore:realtime-sync:v1";
 

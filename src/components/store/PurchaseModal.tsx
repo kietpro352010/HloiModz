@@ -4,7 +4,9 @@ import { Calculator, ShoppingBag, Sparkles, Tag } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import type { ProductVariantSibling } from "@/lib/catalog/store-catalog";
+import { PDP_QUANTITY_CHANGE_EVENT } from "@/lib/events/store-sync";
 import { isSensitiveServiceField } from "@/lib/store/cart";
 import type {
   GameServiceType,
@@ -44,7 +46,7 @@ export interface PurchaseModalProps {
 }
 
 export const PURCHASE_MODAL_OPEN_EVENT = "hloi:open-purchase-modal";
-export const PDP_QUANTITY_CHANGE_EVENT = "hloi:pdp-quantity-change";
+export { PDP_QUANTITY_CHANGE_EVENT };
 
 export const PURCHASE_DIALOG_PANEL_CLASS =
   "vault-card flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] text-[var(--text-primary)] shadow-2xl outline-none sm:max-h-[90dvh]";
@@ -87,16 +89,37 @@ export interface VolumeTierQuickSelectProps {
 }
 
 export function VolumeTierQuickSelect({
-  productId,
-  volumeTiers,
-  isAvailable,
-  maxPurchasableQty = null,
-  baseUnitPrice,
-  regularBasePrice,
-  flashSalePrice = null,
-  flashSaleEndsAt = null,
+  productId: propProductId,
+  volumeTiers: propVolumeTiers,
+  isAvailable: propIsAvailable,
+  maxPurchasableQty: propMaxPurchasableQty = null,
+  baseUnitPrice: propBaseUnitPrice,
+  regularBasePrice: propRegularBasePrice,
+  flashSalePrice: propFlashSalePrice = null,
+  flashSaleEndsAt: propFlashSaleEndsAt = null,
 }: VolumeTierQuickSelectProps) {
+  const pdpCtx = useOptionalPdpVariant();
+  const activeV = pdpCtx?.activeVariant ?? null;
+
+  const productId = activeV ? activeV.id : propProductId;
+  const volumeTiers = activeV ? activeV.volumeTiers : propVolumeTiers;
+  const isAvailable = activeV ? activeV.isAvailable : propIsAvailable;
+  const maxPurchasableQty = activeV
+    ? activeV.maxPurchasableQty
+    : propMaxPurchasableQty;
+  const baseUnitPrice = activeV ? activeV.effectiveBasePrice : propBaseUnitPrice;
+  const regularBasePrice = activeV ? activeV.price : propRegularBasePrice;
+  const flashSalePrice = activeV ? activeV.flashSalePrice : propFlashSalePrice;
+  const flashSaleEndsAt = activeV
+    ? activeV.flashSaleEndsAt
+    : propFlashSaleEndsAt;
+
   const [selectedQty, setSelectedQty] = useState(1);
+  const [prevProductId, setPrevProductId] = useState(productId);
+  if (prevProductId !== productId) {
+    setPrevProductId(productId);
+    setSelectedQty(1);
+  }
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
 
   useEffect(() => {
@@ -379,6 +402,37 @@ export function VolumeTierQuickSelect({
 }
 
 export function PurchaseModal(props: PurchaseModalProps) {
+  const pdpCtx = useOptionalPdpVariant();
+  const activeV = pdpCtx?.activeVariant ?? null;
+
+  const resolvedProps: PurchaseModalProps = activeV
+    ? {
+        ...props,
+        productId: activeV.id,
+        productName: activeV.name,
+        productSlug: activeV.slug,
+        unitPrice: activeV.price,
+        availableKeys: activeV.effectiveStock,
+        productMode: activeV.isServiceMode
+          ? "service"
+          : activeV.isManualMode
+            ? "paid_manual"
+            : "paid_auto",
+        serviceFields: activeV.serviceFields,
+        slaHours: activeV.slaHours,
+        slaLabel: activeV.slaLabel,
+        volumeTiers: activeV.volumeTiers,
+        allowPreorder: activeV.allowPreorder,
+        isFixedAuto: activeV.isFixedAuto,
+        hasFiniteStock: activeV.finiteStock !== null,
+        flashSalePrice: activeV.flashSalePrice,
+        flashSaleEndsAt: activeV.flashSaleEndsAt,
+        gameServiceType: activeV.gameServiceType,
+        variantLabel: activeV.variantLabel,
+        servicePrerequisite: activeV.servicePrerequisite,
+      }
+    : props;
+
   const {
     productId,
     availableKeys,
@@ -389,10 +443,15 @@ export function PurchaseModal(props: PurchaseModalProps) {
     hasFiniteStock = false,
     triggerLabel,
     triggerClassName,
-  } = props;
+  } = resolvedProps;
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [selectedQuantity, setSelectedQuantity] = useState(1);
+  const [prevModalProductId, setPrevModalProductId] = useState(productId);
+  if (prevModalProductId !== productId) {
+    setPrevModalProductId(productId);
+    setSelectedQuantity(1);
+  }
   const [shouldLoadDialog, setShouldLoadDialog] = useState(false);
   const [openState, setOpenState] = useState<{
     open: boolean;
@@ -503,9 +562,9 @@ export function PurchaseModal(props: PurchaseModalProps) {
 
   const baseCtaLabel =
     triggerLabel ||
-    (props.gameServiceType === "boosting"
+    (resolvedProps.gameServiceType === "boosting"
       ? "Đặt cày ngay"
-      : props.gameServiceType === "item"
+      : resolvedProps.gameServiceType === "item"
         ? "Mua vật phẩm ngay"
         : isServiceMode
           ? "Đặt dịch vụ ngay"
@@ -538,7 +597,7 @@ export function PurchaseModal(props: PurchaseModalProps) {
 
       {shouldLoadDialog && (
         <LazyPurchaseModalDialog
-          {...props}
+          {...resolvedProps}
           open={openState.open}
           initialQuantity={openState.initialQuantity}
           openSeq={openState.openSeq}
