@@ -69,6 +69,30 @@ function DiscordGlyph() {
   );
 }
 
+function ZaloGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0 text-[#1447E6]"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 2.5C6.75 2.5 2.5 6.32 2.5 11.04c0 2.59 1.29 4.92 3.35 6.48-.12 1.19-.64 2.46-1.45 3.32a.5.5 0 0 0 .45.84c1.73-.32 3.24-.97 4.46-1.76.86.2 1.76.31 2.69.31 5.25 0 9.5-3.82 9.5-8.54S17.25 2.5 12 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+      />
+      <path
+        d="M8.5 9.1h7L8.6 15h6.9"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function TiktokGlyph() {
   return (
     <svg
@@ -106,6 +130,7 @@ export default async function SupportPage() {
     youtube_url,
     zalo_url,
     tiktok_url,
+    floating_dock_buttons,
     working_hours_start,
     working_hours_end,
     anti_phishing_note,
@@ -171,6 +196,89 @@ export default async function SupportPage() {
     },
   ];
 
+  const configuredDockButtons = (floating_dock_buttons ?? []).filter(
+    (btn) => btn.enabled && isSafeExternalUrl(btn.url)
+  );
+  const configuredDockIcons = new Set(configuredDockButtons.map((btn) => btn.icon));
+
+  const dockChannelRows: ChannelRowItem[] = configuredDockButtons.map((btn) => {
+    switch (btn.icon) {
+      case "zalo":
+        return {
+          key: `dock-${btn.id}`,
+          label: btn.label.trim() || "Zalo hỗ trợ",
+          subtitle:
+            btn.description.trim() || "Liên hệ trực tiếp qua Zalo chính thức.",
+          href: btn.url,
+          actionLabel: "Mở Zalo",
+          icon: <ZaloGlyph />,
+          iconBoxClass: "border-blue-200 bg-blue-50",
+        };
+      case "tiktok":
+        return {
+          key: `dock-${btn.id}`,
+          label: btn.label.trim() || "TikTok chính thức",
+          subtitle:
+            btn.description.trim() ||
+            "Thông báo mới nhất, hướng dẫn & hỗ trợ khách.",
+          href: btn.url,
+          actionLabel: "Xem kênh",
+          icon: <TiktokGlyph />,
+          iconBoxClass: "border-fuchsia-400/30 bg-fuchsia-500/12",
+        };
+      case "telegram":
+        return {
+          key: `dock-${btn.id}`,
+          label: btn.label.trim() || "Telegram",
+          subtitle:
+            btn.description.trim() ||
+            "Hỗ trợ trực tiếp qua tin nhắn Telegram chính thức.",
+          href: btn.url,
+          actionLabel: "Mở chat",
+          icon: <Send className="h-4 w-4 text-sky-700" aria-hidden="true" />,
+          iconBoxClass: "border-sky-200 bg-sky-500/12",
+        };
+      case "discord":
+        return {
+          key: `dock-${btn.id}`,
+          label: btn.label.trim() || "Discord cộng đồng",
+          subtitle:
+            btn.description.trim() ||
+            "Thông báo cập nhật & thảo luận cộng đồng chính thức.",
+          href: btn.url,
+          actionLabel: "Tham gia",
+          icon: <DiscordGlyph />,
+          iconBoxClass: "border-blue-200 bg-blue-50",
+        };
+      case "youtube":
+        return {
+          key: `dock-${btn.id}`,
+          label: btn.label.trim() || "YouTube",
+          subtitle:
+            btn.description.trim() || "Video hướng dẫn & cập nhật mới nhất.",
+          href: btn.url,
+          actionLabel: "Xem kênh",
+          icon: (
+            <PlaySquare className="h-4 w-4 text-rose-700" aria-hidden="true" />
+          ),
+          iconBoxClass: "border-rose-200 bg-rose-500/12",
+        };
+      default:
+        return {
+          key: `dock-${btn.id}`,
+          label: btn.label.trim() || "Cộng đồng",
+          subtitle:
+            btn.description.trim() || "Kênh cộng đồng chính thức của shop.",
+          href: btn.url,
+          actionLabel: "Mở link",
+          icon: (
+            <Globe className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
+          ),
+          iconBoxClass: "border-blue-200 bg-blue-500/12",
+        };
+    }
+  });
+
   const optionalChannels: ChannelRowItem[] = [
     ...(email
       ? [
@@ -186,7 +294,8 @@ export default async function SupportPage() {
           },
         ]
       : []),
-    ...(isSafeExternalUrl(discord_url)
+    ...dockChannelRows,
+    ...(!configuredDockIcons.has("discord") && isSafeExternalUrl(discord_url)
       ? [
           {
             key: "discord",
@@ -199,7 +308,7 @@ export default async function SupportPage() {
           },
         ]
       : []),
-    ...(isSafeExternalUrl(telegram_url)
+    ...(!configuredDockIcons.has("telegram") && isSafeExternalUrl(telegram_url)
       ? [
           {
             key: "telegram",
@@ -212,7 +321,7 @@ export default async function SupportPage() {
           },
         ]
       : []),
-    ...(isSafeExternalUrl(zalo_url)
+    ...(!configuredDockIcons.has("zalo") && isSafeExternalUrl(zalo_url)
       ? [
           {
             key: "zalo",
@@ -225,7 +334,7 @@ export default async function SupportPage() {
           },
         ]
       : []),
-    ...(isSafeExternalUrl(facebook_url)
+    ...(!configuredDockIcons.has("facebook") && isSafeExternalUrl(facebook_url)
       ? [
           {
             key: "facebook",
@@ -238,7 +347,7 @@ export default async function SupportPage() {
           },
         ]
       : []),
-    ...(isSafeExternalUrl(youtube_url)
+    ...(!configuredDockIcons.has("youtube") && isSafeExternalUrl(youtube_url)
       ? [
           {
             key: "youtube",
@@ -251,7 +360,7 @@ export default async function SupportPage() {
           },
         ]
       : []),
-    ...(isSafeExternalUrl(tiktok_url)
+    ...(!configuredDockIcons.has("tiktok") && isSafeExternalUrl(tiktok_url)
       ? [
           {
             key: "tiktok",

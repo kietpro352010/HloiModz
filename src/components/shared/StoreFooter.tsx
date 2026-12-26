@@ -12,6 +12,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
+import type { FloatingDockButton } from "@/lib/validation/settings";
 
 export interface StoreFooterProps {
   storeName: string;
@@ -24,6 +25,7 @@ export interface StoreFooterProps {
   youtubeUrl?: string;
   zaloUrl?: string;
   tiktokUrl?: string;
+  communityButtons?: readonly FloatingDockButton[];
   workingHoursStart?: string;
   workingHoursEnd?: string;
   footerSettings?: {
@@ -74,6 +76,7 @@ export function StoreFooter({
   youtubeUrl = "",
   zaloUrl = "",
   tiktokUrl = "",
+  communityButtons,
   workingHoursStart = "08:00",
   workingHoursEnd = "23:00",
   footerSettings,
@@ -84,6 +87,12 @@ export function StoreFooter({
   const syncedAuth = usePaletteAuth();
   const effectiveAuthenticated = isAuthenticated || syncedAuth.isAuthenticated;
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
+  const enabledCommunityButtons = (communityButtons ?? []).filter(
+    (btn) => btn.enabled && isSafeExternalLink(btn.url)
+  );
+  const coveredSocialIcons = new Set(
+    enabledCommunityButtons.map((btn) => btn.icon)
+  );
   const customFooterLinks = (footerSettings?.custom_links ?? []).filter(
     (item) => !isTechnicalDocFooterLink(item.href)
   );
@@ -250,7 +259,20 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              {isSafeExternalLink(discordUrl) && (
+              {enabledCommunityButtons.map((btn) => (
+                <li key={`footer-community-${btn.id}`}>
+                  <a
+                    href={btn.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center gap-1.5 py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                    <span>{btn.label.trim() || btn.icon}</span>
+                  </a>
+                </li>
+              ))}
+              {!coveredSocialIcons.has("discord") && isSafeExternalLink(discordUrl) && (
                 <li>
                   <a
                     href={discordUrl}
@@ -263,7 +285,7 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              {isSafeExternalLink(telegramUrl) && (
+              {!coveredSocialIcons.has("telegram") && isSafeExternalLink(telegramUrl) && (
                 <li>
                   <a
                     href={telegramUrl}
@@ -276,7 +298,7 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              {isSafeExternalLink(facebookUrl) && (
+              {!coveredSocialIcons.has("facebook") && isSafeExternalLink(facebookUrl) && (
                 <li>
                   <a
                     href={facebookUrl}
@@ -289,7 +311,7 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              {isSafeExternalLink(youtubeUrl) && (
+              {!coveredSocialIcons.has("youtube") && isSafeExternalLink(youtubeUrl) && (
                 <li>
                   <a
                     href={youtubeUrl}
@@ -302,7 +324,7 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              {isSafeExternalLink(zaloUrl) && (
+              {!coveredSocialIcons.has("zalo") && isSafeExternalLink(zaloUrl) && (
                 <li>
                   <a
                     href={zaloUrl}
@@ -315,7 +337,7 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              {isSafeExternalLink(tiktokUrl) && (
+              {!coveredSocialIcons.has("tiktok") && isSafeExternalLink(tiktokUrl) && (
                 <li>
                   <a
                     href={tiktokUrl}

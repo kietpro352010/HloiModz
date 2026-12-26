@@ -525,7 +525,7 @@ export function FloatingSocialDock({
               <div className="space-y-1.5 pt-1">
                 <p className="flex items-center gap-1.5 px-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
                   <Users className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>Tham gia cộng đồng</span>
+                  <span>Liên hệ hỗ trợ &amp; Cộng đồng</span>
                 </p>
                 <div className="space-y-1.5">
                   {communityLinks.map((item) => {
@@ -590,19 +590,24 @@ export function FloatingSocialDock({
         aria-expanded={launcherOpen}
         aria-controls={dialogId}
         aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
-        title="Trung tâm hỗ trợ nhanh"
-        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)] text-xs font-semibold text-slate-900 shadow-lg transition hover:border-[var(--accent-primary)] sm:h-10 sm:w-auto sm:px-3.5"
+        title="Liên hệ hỗ trợ & Cộng đồng"
+        className="relative inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--accent-primary)]/50 bg-[var(--bg-secondary)] px-3 text-xs font-semibold text-slate-900 shadow-lg transition hover:border-[var(--accent-primary)] hover:shadow-xl sm:gap-2 sm:px-3.5"
       >
         <span
           aria-hidden="true"
-          className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full sm:static ${
+          className={`h-2 w-2 shrink-0 rounded-full ${
             isOnline === false
               ? "bg-amber-400 shadow-[0_0_0_3px_rgba(251,191,36,0.18)]"
               : "bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.22)]"
           }`}
         />
         <MessageCircleHeart className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-        <span className="hidden sm:inline">Hỗ trợ</span>
+        <span>Hỗ trợ</span>
+        {communityLinks.length > 0 && (
+          <span className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 font-mono text-[10px] font-bold text-white">
+            {communityLinks.length}
+          </span>
+        )}
       </button>
     </aside>
   );

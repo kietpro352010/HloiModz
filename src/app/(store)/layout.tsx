@@ -332,6 +332,7 @@ function StoreChromeShell({
         youtubeUrl={settings.support.youtube_url}
         zaloUrl={settings.support.zalo_url}
         tiktokUrl={settings.support.tiktok_url}
+        communityButtons={settings.support.floating_dock_buttons}
         workingHoursStart={settings.support.working_hours_start}
         workingHoursEnd={settings.support.working_hours_end}
         footerSettings={settings.footer}
