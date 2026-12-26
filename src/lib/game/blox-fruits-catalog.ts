@@ -6,7 +6,7 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r15";
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r16";
 export const ROBUX_RATE_VND_PER_100 = 25_000;
 export const ROBUX_RATE_VND_PER_UNIT = 250;
 
@@ -3369,6 +3369,289 @@ export const RETIRED_BLOX_FRUITS_TEMPLATE_SLUGS: readonly string[] = [
   "bf-perm-smoke",
 ] as const;
 
+const BLOX_FRUITS_PACKAGE_REAL_MEDIA_OVERRIDES: Partial<
+  Record<string, { thumbnailUrl: string; galleryUrls: readonly string[] }>
+> = {
+  // Vũ khí, Võ & Quest (ảnh thật từng vật phẩm / boss)
+  "bf-keo-tim-leviathan-tiki": {
+    thumbnailUrl: "/images/catalog/bf-vu-khi-vo-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-item-leviathan-boss.webp",
+      "/images/catalog/bf-item-beast-hunter.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+    ],
+  },
+  "bf-keo-tim-leviathan-hydra": {
+    thumbnailUrl: "/images/catalog/bf-vu-khi-vo-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-item-leviathan-boss.webp",
+      "/images/catalog/bf-item-beast-hunter.webp",
+      "/images/catalog/bf-toc-draco-boss.webp",
+    ],
+  },
+  "bf-lay-soul-guitar": {
+    thumbnailUrl: "/images/catalog/bf-vu-khi-vo-3.webp",
+    galleryUrls: [
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+      "/images/catalog/bf-vu-khi-vo-2.webp",
+    ],
+  },
+  "bf-lay-fox-lamp": {
+    thumbnailUrl: "/images/catalog/bf-item-kitsune-shrine.webp",
+    galleryUrls: [
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-3.webp",
+    ],
+  },
+  "bf-full-dao-cao": {
+    thumbnailUrl: "/images/catalog/bf-item-kitsune-shrine.webp",
+    galleryUrls: [
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-3.webp",
+    ],
+  },
+  "bf-up-yoru-v2": {
+    thumbnailUrl: "/images/catalog/bf-gamepass.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass-4.webp",
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+    ],
+  },
+  "bf-up-yoru-v3": {
+    thumbnailUrl: "/images/catalog/bf-gamepass-4.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass.webp",
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+    ],
+  },
+  "bf-lay-vo-godhuman": {
+    thumbnailUrl: "/images/catalog/bf-item-godhuman.webp",
+    galleryUrls: [
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+      "/images/catalog/bf-vu-khi-vo-3.webp",
+    ],
+  },
+  "bf-lay-vo-sanguine-art": {
+    thumbnailUrl: "/images/catalog/bf-item-sanguine-art.webp",
+    galleryUrls: [
+      "/images/catalog/bf-vu-khi-vo-2.webp",
+      "/images/catalog/bf-item-leviathan-boss.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+    ],
+  },
+  "bf-danh-boss-rip-indra": {
+    thumbnailUrl: "/images/catalog/bf-item-rip-indra.webp",
+    galleryUrls: [
+      "/images/catalog/bf-item-dough-king.webp",
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+    ],
+  },
+  "bf-danh-boss-dough-king": {
+    thumbnailUrl: "/images/catalog/bf-item-dough-king.webp",
+    galleryUrls: [
+      "/images/catalog/bf-item-rip-indra.webp",
+      "/images/catalog/bf-vu-khi-vo.webp",
+      "/images/catalog/bf-vu-khi-vo-4.webp",
+    ],
+  },
+  // Tộc Draco & Đai Dojo (ảnh thật Draco V4, NPC Dragon Wizard, Dojo Trainer, Prehistoric, Súng/Kiếm Rồng)
+  "bf-draco-v1": {
+    thumbnailUrl: "/images/catalog/bf-item-prehistoric.webp",
+    galleryUrls: [
+      "/images/catalog/bf-toc-draco-boss-2.webp",
+      "/images/catalog/bf-toc-draco-boss.webp",
+      "/images/catalog/bf-item-dojo-trainer.webp",
+    ],
+  },
+  "bf-draco-v2": {
+    thumbnailUrl: "/images/catalog/bf-item-draco-wings.webp",
+    galleryUrls: [
+      "/images/catalog/bf-toc-draco-boss-2.webp",
+      "/images/catalog/bf-toc-draco-boss.webp",
+      "/images/catalog/bf-item-prehistoric.webp",
+    ],
+  },
+  "bf-draco-v3": {
+    thumbnailUrl: "/images/catalog/bf-toc-draco-boss-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-toc-draco-boss.webp",
+      "/images/catalog/bf-item-draco-wings.webp",
+      "/images/catalog/bf-toc-draco-boss-3.webp",
+    ],
+  },
+  "bf-draco-v4-1-gear": {
+    thumbnailUrl: "/images/catalog/bf-toc-draco-boss-3.webp",
+    galleryUrls: [
+      "/images/catalog/bf-toc-draco-boss.webp",
+      "/images/catalog/bf-toc-draco-boss-2.webp",
+      "/images/catalog/bf-item-prehistoric.webp",
+    ],
+  },
+  "bf-lay-sung-rong-dragonstorm": {
+    thumbnailUrl: "/images/catalog/bf-item-dragonstorm-craft.webp",
+    galleryUrls: [
+      "/images/catalog/bf-toc-draco-boss-4.webp",
+      "/images/catalog/bf-item-prehistoric.webp",
+      "/images/catalog/bf-toc-draco-boss.webp",
+    ],
+  },
+  "bf-lay-kiem-rong-dragonheart": {
+    thumbnailUrl: "/images/catalog/bf-toc-draco-boss-4.webp",
+    galleryUrls: [
+      "/images/catalog/bf-item-dragonstorm-craft.webp",
+      "/images/catalog/bf-item-prehistoric.webp",
+      "/images/catalog/bf-toc-draco-boss.webp",
+    ],
+  },
+  "bf-lay-full-8-dai-dojo": {
+    thumbnailUrl: "/images/catalog/bf-item-dojo-trainer.webp",
+    galleryUrls: [
+      "/images/catalog/bf-toc-draco-boss-2.webp",
+      "/images/catalog/bf-toc-draco-boss.webp",
+      "/images/catalog/bf-item-prehistoric.webp",
+    ],
+  },
+  // Tộc Race V1-V3 & V4 Gear
+  "bf-toc-dac-biet-v1-v3": {
+    thumbnailUrl: "/images/catalog/bf-toc-race-4.webp",
+    galleryUrls: [
+      "/images/catalog/bf-toc-race.webp",
+      "/images/catalog/bf-toc-race-2.webp",
+      "/images/catalog/bf-toc-race-3.webp",
+    ],
+  },
+  // Mastery & Raid Thức Tỉnh
+  "bf-raid-thuong-v2-full": {
+    thumbnailUrl: "/images/catalog/bf-mastery-raid-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-mastery-raid-3.webp",
+      "/images/catalog/bf-mastery-raid.webp",
+      "/images/catalog/bf-mastery-raid-4.webp",
+    ],
+  },
+  "bf-raid-mochi-v2-full": {
+    thumbnailUrl: "/images/catalog/bf-mastery-raid-3.webp",
+    galleryUrls: [
+      "/images/catalog/bf-item-dough-king.webp",
+      "/images/catalog/bf-mastery-raid-2.webp",
+      "/images/catalog/bf-mastery-raid-4.webp",
+    ],
+  },
+  // Gamepass & Vật phẩm Robux (ảnh thật in-game Gamepass Bundle & Gift 2x Money)
+  "bf-gp-2x-money": {
+    thumbnailUrl: "/images/catalog/bf-gamepass-3.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass-2.webp",
+      "/images/catalog/bf-gamepass.webp",
+      "/images/catalog/bf-gamepass-4.webp",
+    ],
+  },
+  "bf-gp-2x-mastery": {
+    thumbnailUrl: "/images/catalog/bf-gamepass-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass-3.webp",
+      "/images/catalog/bf-gamepass.webp",
+      "/images/catalog/bf-gamepass-4.webp",
+    ],
+  },
+  "bf-gp-fruit-storage": {
+    thumbnailUrl: "/images/catalog/bf-gamepass-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass-3.webp",
+      "/images/catalog/bf-trai-ruong-2.webp",
+      "/images/catalog/bf-gamepass.webp",
+    ],
+  },
+  "bf-gp-2x-boss-drops": {
+    thumbnailUrl: "/images/catalog/bf-gamepass-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass-3.webp",
+      "/images/catalog/bf-gamepass.webp",
+      "/images/catalog/bf-gamepass-4.webp",
+    ],
+  },
+  "bf-gp-fast-boats": {
+    thumbnailUrl: "/images/catalog/bf-gamepass-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass-3.webp",
+      "/images/catalog/bf-item-beast-hunter.webp",
+      "/images/catalog/bf-gamepass.webp",
+    ],
+  },
+  "bf-gp-fruit-notifier": {
+    thumbnailUrl: "/images/catalog/bf-gamepass-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-gamepass-3.webp",
+      "/images/catalog/bf-gamepass.webp",
+      "/images/catalog/bf-gamepass-4.webp",
+    ],
+  },
+  // Trái Vĩnh Viễn (ảnh chính thức & ảnh thật in-game của từng trái tiêu biểu)
+  "bf-perm-control": {
+    thumbnailUrl: "/images/catalog/bf-perm-fruits-3.webp",
+    galleryUrls: [
+      "/images/catalog/bf-perm-fruits-2.webp",
+      "/images/catalog/bf-item-perm-gift-ui.webp",
+      "/images/catalog/bf-perm-fruits.webp",
+    ],
+  },
+  "bf-perm-kitsune": {
+    thumbnailUrl: "/images/catalog/bf-perm-fruits-4.webp",
+    galleryUrls: [
+      "/images/catalog/bf-perm-fruits-2.webp",
+      "/images/catalog/bf-item-perm-gift-ui.webp",
+      "/images/catalog/bf-perm-fruits.webp",
+    ],
+  },
+  "bf-perm-yeti": {
+    thumbnailUrl: "/images/catalog/bf-acc-random-pro-2.webp",
+    galleryUrls: [
+      "/images/catalog/bf-perm-fruits-2.webp",
+      "/images/catalog/bf-item-perm-gift-ui.webp",
+      "/images/catalog/bf-perm-fruits.webp",
+    ],
+  },
+  "bf-perm-leopard": {
+    thumbnailUrl: "/images/catalog/bf-acc-random-pro.webp",
+    galleryUrls: [
+      "/images/catalog/bf-perm-fruits-2.webp",
+      "/images/catalog/bf-item-perm-gift-ui.webp",
+      "/images/catalog/bf-perm-fruits.webp",
+    ],
+  },
+  "bf-perm-venom": {
+    thumbnailUrl: "/images/catalog/bf-acc-random.webp",
+    galleryUrls: [
+      "/images/catalog/bf-perm-fruits-2.webp",
+      "/images/catalog/bf-item-perm-gift-ui.webp",
+      "/images/catalog/bf-perm-fruits.webp",
+    ],
+  },
+  "bf-perm-shadow": {
+    thumbnailUrl: "/images/catalog/bf-item-perm-gift-ui.webp",
+    galleryUrls: [
+      "/images/catalog/bf-perm-fruits-2.webp",
+      "/images/catalog/bf-perm-fruits.webp",
+      "/images/catalog/bf-perm-fruits-4.webp",
+    ],
+  },
+  "bf-perm-flame": {
+    thumbnailUrl: "/images/catalog/bf-acc-random-mini.webp",
+    galleryUrls: [
+      "/images/catalog/bf-perm-fruits-2.webp",
+      "/images/catalog/bf-item-perm-gift-ui.webp",
+      "/images/catalog/bf-perm-fruits.webp",
+    ],
+  },
+};
+
 export const BLOX_FRUITS_ALL_PACKAGES: readonly (BloxFruitsServicePackageSeed & {
   groupId: string;
   groupTitle: string;
@@ -3381,17 +3664,22 @@ export const BLOX_FRUITS_ALL_PACKAGES: readonly (BloxFruitsServicePackageSeed & 
 })[] = BLOX_FRUITS_TEMPLATE_GROUPS.flatMap((group) => {
   const { min } = getBloxFruitsGroupPriceRange(group);
   const groupPackageCount = group.packages.length;
-  return group.packages.map((pkg, idx) => ({
-    ...pkg,
-    groupId: group.id,
-    groupTitle: group.title,
-    groupMinPrice: min,
-    groupPackageCount,
-    thumbnailUrl: pkg.thumbnailUrl ?? group.thumbnailUrl,
-    galleryUrls: pkg.galleryUrls ?? group.galleryUrls,
-    variantGroup: group.variantGroup,
-    sortOrder: group.sortOrderBase + idx,
-  }));
+  return group.packages.map((pkg, idx) => {
+    const mediaOverride = BLOX_FRUITS_PACKAGE_REAL_MEDIA_OVERRIDES[pkg.slug];
+    return {
+      ...pkg,
+      groupId: group.id,
+      groupTitle: group.title,
+      groupMinPrice: min,
+      groupPackageCount,
+      thumbnailUrl:
+        mediaOverride?.thumbnailUrl ?? pkg.thumbnailUrl ?? group.thumbnailUrl,
+      galleryUrls:
+        mediaOverride?.galleryUrls ?? pkg.galleryUrls ?? group.galleryUrls,
+      variantGroup: group.variantGroup,
+      sortOrder: group.sortOrderBase + idx,
+    };
+  });
 });
 
 export const BLOX_FRUITS_TEMPLATE_SLUGS: ReadonlySet<string> = new Set(
