@@ -151,7 +151,7 @@ export const DEFAULT_HOW_IT_WORKS_STEPS: HowItWorksStepDefault[] = [
   {
     title: "Chọn Tựa Game & Loại dịch vụ",
     description:
-      "Chọn Roblox / Blox Fruits, Free Fire, Liên Quân rồi lọc theo Bán Acc, Vật phẩm Ingame hoặc Cày thuê.",
+      "Chọn Robux 120h / Gamepass / Trái Perm, gói Cày thuê Blox Fruits hoặc Acc Random Mini / Pro / Ultra.",
   },
   {
     title: "Nhận Acc TK|MK hoặc Tiến độ cày",
@@ -176,7 +176,7 @@ export const DEFAULT_STOREFRONT_CONTENT = {
   showcase_eyebrow: "Dịch vụ trọng tâm",
   showcase_title: "Bán Acc, Vật Phẩm Ingame & Cày Thuê",
   showcase_description:
-    "Chọn nhanh tựa game Roblox / Blox Fruits, Free Fire, Liên Quân với kho Acc giao tự động 24/7 và dịch vụ cày thuê uy tín.",
+    "Chuyên Cày thuê Blox Fruits, Robux 120h, Gamepass, 36 Trái Vĩnh Viễn, 16 Trái Rương và Acc Random giao tự động 24/7.",
   featured_eyebrow: "Sản phẩm nổi bật",
   featured_title: "Acc & Dịch Vụ Game Được Quan Tâm Nhất",
   free_eyebrow: "Miễn phí · Không cần đăng nhập",

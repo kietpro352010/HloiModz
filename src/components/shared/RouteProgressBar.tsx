@@ -1,14 +1,13 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const SAFETY_HIDE_MS = 6000;
 
 export function RouteProgressBar() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const currentUrlKey = `${pathname}?${searchParams.toString()}`;
+  const currentUrlKey = pathname ?? "";
 
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -106,9 +105,17 @@ export function RouteProgressBar() {
       }
     };
 
+    const handlePopState = () => {
+      clearTimers();
+      setVisible(false);
+      setProgress(0);
+    };
+
     document.addEventListener("click", handleDocumentClick, true);
+    window.addEventListener("popstate", handlePopState);
     return () => {
       document.removeEventListener("click", handleDocumentClick, true);
+      window.removeEventListener("popstate", handlePopState);
       clearTimers();
     };
   }, []);

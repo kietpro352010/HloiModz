@@ -701,10 +701,16 @@ export function applySharedBoostingCredentialsToCart(
 
   let updatedCount = 0;
   const next = current.map((entry) => {
+    const isBoostingOrder =
+      entry.gameServiceType === "boosting" ||
+      entry.serviceFields.some((field) =>
+        isBoostingAccountFieldMatch(field, "password")
+      );
     if (
       entry.isAvailable === false ||
       entry.productMode !== "service" ||
-      entry.serviceFields.length === 0
+      entry.serviceFields.length === 0 ||
+      !isBoostingOrder
     ) {
       return entry;
     }

@@ -16,7 +16,7 @@ import {
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { SpotlightSurface } from "@/components/motion/MotionPrimitives";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
@@ -35,7 +35,7 @@ import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import {
   buildAbsoluteUrlForBase,
   buildPublicSubpageMetadata,
-  resolveRuntimeSiteBaseUrl,
+  getSiteBaseUrl,
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -47,10 +47,8 @@ import {
 } from "@/lib/validation/settings";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [settings, baseUrl] = await Promise.all([
-    getSiteSettings(),
-    resolveRuntimeSiteBaseUrl(),
-  ]);
+  const settings = await getSiteSettings();
+  const baseUrl = getSiteBaseUrl();
   const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
   const baseMeta = buildPublicSubpageMetadata({
     baseUrl,
@@ -582,11 +580,14 @@ function wrapWithOptionalLink(
 }
 
 export default async function HomePage() {
-  const [settings, homeSnapshot, baseUrl] = await Promise.all([
+  const [settings, homeSnapshot] = await Promise.all([
     getSiteSettings(),
     getHomeCatalogSnapshot(),
-    resolveRuntimeSiteBaseUrl(),
   ]);
+  // Use env-backed canonical base URL (never calling headers() in HomePage) so Next.js 16
+  // cacheComponents/PPR statically prerenders the full Hero & catalog into index.html
+  // instead of postponing <main> into an empty Suspense hole.
+  const baseUrl = getSiteBaseUrl();
   const isCatalogEmpty =
     !homeSnapshot.configured ||
     (!homeSnapshot.error && homeSnapshot.totalProductsCount === 0);
@@ -758,11 +759,11 @@ export default async function HomePage() {
                 <div className="group/m min-w-0 px-2 py-2 transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] sm:px-3.5 sm:py-3">
                   <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
                     <Swords className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] transition-transform duration-200 group-hover/m:scale-110 group-hover/m:-rotate-6" aria-hidden="true" />
-                    <span>Từ 20K</span>
+                    <span>Từ 9K</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
-                    <span className="sm:hidden">Cày &amp; Random</span>
-                    <span className="hidden sm:inline">3 mục · 127 gói BF</span>
+                    <span className="sm:hidden">Acc 9K · Cày 15K</span>
+                    <span className="hidden sm:inline">Acc 9K · Cày từ 15K</span>
                   </p>
                 </div>
 
@@ -841,6 +842,7 @@ export default async function HomePage() {
         <HomeLoopMarquee
           showServiceTrack
           trendingProducts={marqueeTrendingProducts}
+          referenceNowMs={homeSnapshot.snapshotAtMs}
           workingHoursStart={settings.support.working_hours_start}
           workingHoursEnd={settings.support.working_hours_end}
         />
@@ -1031,44 +1033,54 @@ export default async function HomePage() {
             ))}
           </nav>
 
-          {/* Row 2: Live Game Categories Hub */}
-          {homeSnapshot.categories.length > 0 && (
-            <nav
-              aria-label="Chọn nhanh tựa game"
-              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
-            >
-              <span className="hidden shrink-0 items-center gap-1.5 text-xs font-semibold text-slate-600 sm:inline-flex">
-                <Gamepad2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                <span>Tựa game:</span>
-              </span>
-              <Link
-                href="/store"
-                className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/75 bg-[var(--accent-solid)] px-3 text-[11px] font-semibold text-white transition hover:brightness-110 dark:border-blue-500/40 sm:h-9 sm:px-3.5 sm:text-xs"
+          {/* Row 2: Live Game Categories Hub (only show categories that have active products) */}
+          {(() => {
+            const hasCategoryCounts =
+              Object.keys(homeSnapshot.categoryCounts).length > 0;
+            const activeCategories = hasCategoryCounts
+              ? homeSnapshot.categories.filter(
+                  (cat) => (homeSnapshot.categoryCounts[cat.id] ?? 0) > 0
+                )
+              : homeSnapshot.categories;
+            if (activeCategories.length === 0) return null;
+            return (
+              <nav
+                aria-label="Chọn nhanh tựa game"
+                className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
               >
-                <span>Tất cả game</span>
-                <span className="rounded-full bg-white/20 px-1.5 py-0.2 font-mono text-[10px] tabular-nums">
-                  {homeSnapshot.totalProductsCount}
+                <span className="hidden shrink-0 items-center gap-1.5 text-xs font-semibold text-slate-600 sm:inline-flex">
+                  <Gamepad2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>Tựa game:</span>
                 </span>
-              </Link>
-              {homeSnapshot.categories.slice(0, 8).map((cat) => {
-                const count = homeSnapshot.categoryCounts[cat.id] ?? 0;
-                return (
-                  <Link
-                    key={cat.id}
-                    href={`/store?category=${encodeURIComponent(cat.slug)}`}
-                    className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/35 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200 dark:hover:border-[#3B82F6] sm:h-9 sm:px-3.5 sm:text-xs"
-                  >
-                    <span>{cat.name}</span>
-                    {count > 0 && (
-                      <span className="rounded-full bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] text-slate-600 tabular-nums dark:bg-[#242C40] dark:text-slate-300">
-                        {count}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
+                <Link
+                  href="/store"
+                  className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/75 bg-[var(--accent-solid)] px-3 text-[11px] font-semibold text-white transition hover:brightness-110 dark:border-blue-500/40 sm:h-9 sm:px-3.5 sm:text-xs"
+                >
+                  <span>Tất cả game</span>
+                  <span className="rounded-full bg-white/20 px-1.5 py-0.2 font-mono text-[10px] tabular-nums">
+                    {homeSnapshot.totalProductsCount}
+                  </span>
+                </Link>
+                {activeCategories.slice(0, 8).map((cat) => {
+                  const count = homeSnapshot.categoryCounts[cat.id] ?? 0;
+                  return (
+                    <Link
+                      key={cat.id}
+                      href={`/store?category=${encodeURIComponent(cat.slug)}`}
+                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/35 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200 dark:hover:border-[#3B82F6] sm:h-9 sm:px-3.5 sm:text-xs"
+                    >
+                      <span>{cat.name}</span>
+                      {count > 0 && (
+                        <span className="rounded-full bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] text-slate-600 tabular-nums dark:bg-[#242C40] dark:text-slate-300">
+                          {count}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+            );
+          })()}
         </div>
       </section>
       </HomeScrollReveal>
@@ -1088,27 +1100,12 @@ export default async function HomePage() {
       {(sections.show_featured_products ||
         sections.show_newest_products ||
         sections.show_recent_reviews) && (
-        <Suspense
-          fallback={
-            <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5">
-                {[1, 2, 3].map((idx) => (
-                  <div
-                    key={idx}
-                    className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white"
-                  />
-                ))}
-              </div>
-            </section>
-          }
-        >
-          <HomeCatalogSections
-            showCatalog={sections.show_featured_products || sections.show_newest_products}
-            showRecentReviews={sections.show_recent_reviews}
-            content={content}
-            prefetchedSnapshot={homeSnapshot}
-          />
-        </Suspense>
+        <HomeCatalogSections
+          showCatalog={sections.show_featured_products || sections.show_newest_products}
+          showRecentReviews={sections.show_recent_reviews}
+          content={content}
+          prefetchedSnapshot={homeSnapshot}
+        />
       )}
 
       {/* 2.5 Compact 3-Step Game Safety Handbook */}

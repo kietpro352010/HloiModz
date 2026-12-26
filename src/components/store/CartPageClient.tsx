@@ -28,6 +28,7 @@ import {
   Wrench,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -79,6 +80,7 @@ import {
 import type { PublicHintCoupon } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
+  isSafeProductImageUrl,
   roundUpToDepositStep,
   safeRandomUUID,
 } from "@/lib/utils/product-media";
@@ -560,6 +562,10 @@ export function CartPageClient({
         (item) =>
           item.isAvailable !== false &&
           item.productMode === "service" &&
+          (item.gameServiceType === "boosting" ||
+            item.serviceFields.some((field) =>
+              isBoostingAccountFieldMatch(field, "password")
+            )) &&
           item.serviceFields.some(
             (field) =>
               isBoostingAccountFieldMatch(field, "username") ||
@@ -1340,7 +1346,7 @@ export function CartPageClient({
                         setSharedUsername(e.target.value);
                         setSharedAppliedCount(null);
                       }}
-                      placeholder="VD: KetGamerVN"
+                      placeholder="VD: ZeroxPlayerVN"
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-white"
                     />
                   </div>
@@ -1596,6 +1602,21 @@ export function CartPageClient({
                         onChange={handleToggleSelected}
                         className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
                       />
+                      {isSafeProductImageUrl(item.thumbnailUrl) && (
+                        <Link
+                          href={`/store/${item.slug}`}
+                          aria-label={`Xem chi tiết ${item.name}`}
+                          className="relative mt-0.5 h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200/90 bg-slate-100 dark:border-[#272D3D] dark:bg-[#0D1321] sm:h-14 sm:w-20"
+                        >
+                          <Image
+                            src={item.thumbnailUrl}
+                            alt={item.name}
+                            fill
+                            sizes="80px"
+                            className="object-cover"
+                          />
+                        </Link>
+                      )}
                       <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {!isItemUnavailable && !isItemSelected && (

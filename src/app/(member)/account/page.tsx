@@ -18,18 +18,13 @@ import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
 import { RecoveryPinForm } from "@/components/member/RecoveryPinForm";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { getUserRoleBadgeLabel } from "@/lib/auth/roles";
 import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 
 export const metadata: Metadata = {
   title: "Tài khoản & Bảo mật",
   description:
     "Quản lý thông tin hồ sơ hiển thị, theo dõi số dư ví và cập nhật mật khẩu bảo mật.",
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  member: "Thành viên",
-  staff: "Nhân viên",
-  admin: "Quản trị viên",
 };
 
 const VN_JOIN_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
@@ -108,7 +103,7 @@ async function AccountContent() {
           <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3 sm:p-4">
             <p className="text-[11px] text-slate-500 sm:text-xs">Vai trò</p>
             <p className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] sm:mt-1 sm:text-sm">
-              {ROLE_LABELS[ctx.profile.role] ?? ctx.profile.role}
+              {getUserRoleBadgeLabel({ role: ctx.profile.role })}
             </p>
             <p className="mt-1 text-[10.5px] text-slate-500 sm:mt-2 sm:text-xs">
               Tham gia:{" "}

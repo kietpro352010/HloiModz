@@ -454,7 +454,7 @@ export function FloatingSocialDock({
           role="dialog"
           data-testid="floating-support-dialog"
           aria-label="Hỗ trợ khách hàng & Cộng đồng"
-          className="ket-pop-in vault-card scroll-panel max-h-[calc(100dvh-10.5rem)] w-[min(19.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-xs shadow-xl sm:p-4 lg:max-h-[calc(100dvh-6.5rem)]"
+          className="ket-pop-in vault-card scroll-panel max-h-[calc(100dvh-10.5rem)] w-[min(21.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-xs shadow-xl sm:p-4 lg:max-h-[calc(100dvh-6.5rem)]"
         >
           <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
             <div>
@@ -582,7 +582,7 @@ export function FloatingSocialDock({
         </div>
       )}
 
-      {/* Compact Floating Action Button (FAB) */}
+      {/* Compact Floating Action Button (FAB) — 40x40 circular icon on mobile to avoid covering CTAs; pill with label on sm+ */}
       <button
         ref={fabButtonRef}
         type="button"
@@ -591,20 +591,20 @@ export function FloatingSocialDock({
         aria-controls={dialogId}
         aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
         title="Liên hệ hỗ trợ & Cộng đồng"
-        className="relative inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--accent-primary)]/50 bg-[var(--bg-secondary)] px-3 text-xs font-semibold text-slate-900 shadow-lg transition hover:border-[var(--accent-primary)] hover:shadow-xl sm:gap-2 sm:px-3.5"
+        className="relative inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border border-[var(--accent-primary)]/50 bg-[var(--bg-secondary)] px-0 text-xs font-semibold text-slate-900 shadow-lg transition hover:border-[var(--accent-primary)] hover:shadow-xl sm:w-auto sm:gap-2 sm:px-3.5"
       >
         <span
           aria-hidden="true"
-          className={`h-2 w-2 shrink-0 rounded-full ${
+          className={`absolute top-0.5 left-0.5 h-2 w-2 shrink-0 rounded-full sm:static ${
             isOnline === false
-              ? "bg-amber-400 shadow-[0_0_0_3px_rgba(251,191,36,0.18)]"
-              : "bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.22)]"
+              ? "bg-amber-400 shadow-[0_0_0_2px_rgba(251,191,36,0.22)]"
+              : "bg-emerald-400 shadow-[0_0_0_2px_rgba(52,211,153,0.25)]"
           }`}
         />
-        <MessageCircleHeart className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-        <span>Hỗ trợ</span>
+        <MessageCircleHeart className="h-4.5 w-4.5 shrink-0 text-[var(--accent-text)] sm:h-4 sm:w-4" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">Hỗ trợ</span>
         {communityLinks.length > 0 && (
-          <span className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 font-mono text-[10px] font-bold text-white">
+          <span className="absolute -top-1 -right-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 font-mono text-[10px] font-bold text-white shadow-xs sm:static">
             {communityLinks.length}
           </span>
         )}

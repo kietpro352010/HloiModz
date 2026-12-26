@@ -211,7 +211,7 @@ export function StickyMobileBuyBar({
   return (
     <div
       data-testid="sticky-mobile-buy-bar"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-[var(--border-specular,rgba(255,255,255,0.16))] dark:shadow-[0_-12px_32px_rgba(0,0,0,0.68),inset_0_1px_0_0_rgba(255,255,255,0.08)] print:hidden sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-[var(--border-specular,rgba(255,255,255,0.16))] dark:bg-[#111622]/95 dark:shadow-[0_-12px_32px_rgba(0,0,0,0.68),inset_0_1px_0_0_rgba(255,255,255,0.08)] print:hidden sm:hidden"
     >
       <div className="mx-auto flex max-w-lg items-center justify-between gap-2.5">
         <div className="min-w-0 flex-1">

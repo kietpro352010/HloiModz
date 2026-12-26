@@ -443,10 +443,19 @@ export function StoreFilterBar({
     initialMaxPrice,
   ]);
 
-  // Debounce live search input by 150ms for snappy realtime filtering on mobile & desktop
+  // Debounce live search input by 150ms (0ms immediate when clearing to empty) for snappy realtime filtering
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed === lastCommittedQueryRef.current) return;
+
+    if (trimmed === "") {
+      lastCommittedQueryRef.current = "";
+      navigateRef.current({
+        q: "",
+        ...filterStateRef.current,
+      });
+      return;
+    }
 
     const timer = window.setTimeout(() => {
       lastCommittedQueryRef.current = trimmed;
@@ -1123,7 +1132,7 @@ export function StoreFilterBar({
                     maxPrice,
                   });
                 }}
-                className="vault-surface h-8.5 w-[7.25rem] rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2 text-[11px] font-medium text-[var(--text-primary)] sm:h-10 sm:w-auto sm:px-3 sm:text-xs"
+                className="vault-surface h-8.5 w-[7.25rem] rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2 text-[11px] leading-normal font-medium text-[var(--text-primary)] sm:h-10 sm:w-auto sm:px-3 sm:text-xs"
               >
                 <option value="featured">Nổi bật</option>
                 <option value="newest">Mới nhất</option>
@@ -1200,10 +1209,10 @@ export function StoreFilterBar({
                       type="button"
                       aria-current={isSelected ? "location" : undefined}
                       onClick={() => handleQuickJumpSection(section.id)}
-                      className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[10.5px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
+                      className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg border px-2 text-[10.5px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
                         isSelected
-                          ? "bg-[var(--accent-solid)] text-white shadow-xs"
-                          : "text-slate-600 hover:bg-[var(--bg-secondary)] hover:text-[var(--accent-primary)] dark:text-slate-300"
+                          ? "border-blue-300 bg-blue-50 text-[var(--accent-primary)] shadow-2xs dark:border-blue-500/45 dark:bg-blue-500/15 dark:text-blue-300"
+                          : "border-transparent text-slate-600 hover:bg-[var(--bg-secondary)] hover:text-[var(--accent-primary)] dark:text-slate-300"
                       }`}
                     >
                       <span className="truncate sm:hidden">{section.shortLabel}</span>

@@ -10,6 +10,7 @@ import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
 import {
   getFilteredStoreCatalog,
+  getHomeCatalogSnapshot,
   getPublicCategories,
 } from "@/lib/catalog/store-catalog";
 import { groupStoreProductsBySection } from "@/lib/game/store-sections";
@@ -213,7 +214,7 @@ async function StoreCatalogContent({
   const maxPriceStr = maxPrice !== null ? String(maxPrice) : "";
   const pageParam = readSingleParam(params, "page");
 
-  const [result, baseUrl] = await Promise.all([
+  const [result, homeSnapshot, baseUrl] = await Promise.all([
     getFilteredStoreCatalog({
       q,
       categorySlug,
@@ -225,14 +226,24 @@ async function StoreCatalogContent({
       maxPrice,
       pageParam,
     }),
+    getHomeCatalogSnapshot(),
     resolveRuntimeSiteBaseUrl(),
   ]);
 
-  const filterCategories = result.categories.map((c) => ({
-    id: c.id,
-    name: c.name,
-    slug: c.slug,
-  }));
+  const hasCategoryCounts =
+    Object.keys(homeSnapshot.categoryCounts).length > 0;
+  const filterCategories = result.categories
+    .filter(
+      (c) =>
+        !hasCategoryCounts ||
+        (homeSnapshot.categoryCounts[c.id] ?? 0) > 0 ||
+        c.slug === categorySlug
+    )
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+    }));
   const categoryMap = new Map(result.categories.map((c) => [c.id, c.name]));
   const activeCategoryName = categorySlug
     ? result.categories.find((c) => c.slug === categorySlug)?.name ?? null

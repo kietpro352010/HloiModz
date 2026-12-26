@@ -102,11 +102,13 @@ export function HomeLoopMarquee({
   workingHoursStart = "08:00",
   workingHoursEnd = "23:00",
   showServiceTrack = false,
+  referenceNowMs,
 }: {
   trendingProducts?: ProductPublic[];
   workingHoursStart?: string;
   workingHoursEnd?: string;
   showServiceTrack?: boolean;
+  referenceNowMs?: number;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const shouldReduceMotion = useNativeReduceMotion();
@@ -156,7 +158,7 @@ export function HomeLoopMarquee({
       p.product_mode === "free_link" || p.product_mode === "free_direct";
     const effective = isFree
       ? 0
-      : resolveEffectiveUnitPriceClient(p, 1).unitPrice;
+      : resolveEffectiveUnitPriceClient(p, 1, referenceNowMs ?? 0).unitPrice;
     return {
       id: `trend-${p.id}`,
       badge: `#${i + 1} THỊNH HÀNH`,
@@ -168,10 +170,10 @@ export function HomeLoopMarquee({
   const serviceLoopChips: TickerChip[] = [
     { id: "svc-robux", badge: "25K → 20K", label: "Robux 120h Chính Hãng", href: "/store?q=Robux" },
     { id: "svc-gp", badge: "TỪ 19K", label: "Gamepass & Vật Phẩm Robux", href: "/store?q=Gamepass" },
-    { id: "svc-perm", badge: "TỪ 13K", label: "Trái Ác Quỷ Vĩnh Viễn Hot", href: "/store?q=Tr%C3%A1i%20V%C4%A9nh%20Vi%E1%BB%85n" },
+    { id: "svc-perm", badge: "TỪ 95K", label: "36 Trái Vĩnh Viễn (≥300R$)", href: "/store?q=Tr%C3%A1i%20V%C4%A9nh%20Vi%E1%BB%85n" },
     { id: "svc-ruong", badge: "TỪ 20K", label: "16 Trái Lưu Trữ Trong Rương", href: "/store?q=Tr%C3%A1i%20R%C6%B0%C6%A1ng" },
     { id: "svc-lv", badge: "TỪ 40K", label: "Cày Level & NV Ẩn 2800–3000", href: "/store?q=Level" },
-    { id: "svc-beli", badge: "TỪ 20K", label: "Cày Beli & Fragment", href: "/store?q=Beli" },
+    { id: "svc-beli", badge: "TỪ 15K", label: "Cày Beli & Fragment", href: "/store?q=Beli" },
     { id: "svc-mas", badge: "TỪ 25K", label: "Mastery & Raid Thức Tỉnh", href: "/store?q=Mastery" },
     { id: "svc-cdk", badge: "TỪ 20K", label: "Vũ Khí, Võ & Boss Quest", href: "/store?q=CDK" },
     { id: "svc-v3", badge: "TỪ 30K", label: "Tộc Race V1–V4 & Draco Dojo", href: "/store?q=V4" },

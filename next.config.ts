@@ -142,7 +142,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
+            value: "public, max-age=3600, stale-while-revalidate=86400",
           },
         ],
       },
@@ -151,7 +151,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
+            value: "public, max-age=3600, stale-while-revalidate=86400",
           },
         ],
       },
@@ -160,7 +160,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
           },
         ],
       },
@@ -169,7 +169,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
+            value: "public, max-age=3600, stale-while-revalidate=86400",
           },
         ],
       },
@@ -195,7 +195,7 @@ const nextConfig: NextConfig = {
           {
             key: "Permissions-Policy",
             value:
-              "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
+              "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
           },
           {
             key: "Cross-Origin-Opener-Policy",

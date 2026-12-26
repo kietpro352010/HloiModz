@@ -151,10 +151,10 @@ function CleanOceanSlideGraphic({
               Cày Max Level 2800
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-[#60A5FA]">
-              150.000 ₫
+              160.000 ₫
             </p>
             <p className="mt-1 truncate text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-              Gửi ảnh bàn giao
+              Tặng +100M Beli (~240K)
             </p>
           </div>
 

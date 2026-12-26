@@ -288,7 +288,7 @@ export function RegisterForm() {
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="VD: ket_user01"
+              placeholder="VD: zerox_user01"
               aria-invalid={Boolean(errors.username)}
               aria-describedby={
                 errors.username

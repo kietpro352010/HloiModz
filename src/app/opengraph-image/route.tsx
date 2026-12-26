@@ -15,7 +15,7 @@ export async function GET(): Promise<Response> {
   const title = settings.store_name || "Shop ZeroxHL";
   const subtitle =
     settings.store_tagline ||
-    "Shop Acc Game, Vật Phẩm Ingame & Cày Thuê — Roblox, Blox Fruits, Free Fire, Liên Quân";
+    "Cày Thuê Blox Fruits, Robux 120h (25K/100R$), Gamepass, Trái Vĩnh Viễn & Acc Random";
 
   return new ImageResponse(
     (

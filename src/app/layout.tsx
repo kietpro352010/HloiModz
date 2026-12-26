@@ -8,7 +8,7 @@ import { MusicWidget } from "@/components/store/MusicWidget";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import {
   buildAbsoluteUrlForBase,
-  resolveRuntimeSiteBaseUrl,
+  getSiteBaseUrl,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
@@ -37,10 +37,8 @@ export const viewport: Viewport = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [settings, baseUrl] = await Promise.all([
-    getSiteSettings(),
-    resolveRuntimeSiteBaseUrl(),
-  ]);
+  const settings = await getSiteSettings();
+  const baseUrl = getSiteBaseUrl();
   const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
   const ogFallbackUrl = buildAbsoluteUrlForBase(baseUrl, "/opengraph-image");
   const trimmedOgUrl = settings.og_image_url?.trim() || "";

@@ -626,7 +626,7 @@ export type FloatingDockButtonIcon = z.infer<typeof FloatingDockButtonIconSchema
 export type FloatingDockButton = z.infer<typeof FloatingDockButtonSchema>;
 
 export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại dịch vụ Game
-Trang web **Shop ZeroxHL** cung cấp nền tảng dịch vụ game bao gồm **Bán Acc tự chọn (#MS) & Acc Random**, **Vật phẩm Ingame / Gamepass** và **Dịch vụ Cày thuê** cho Roblox / Blox Fruits, Free Fire, Liên Quân Mobile và các tựa game khác. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
+Trang web **Shop ZeroxHL** cung cấp nền tảng dịch vụ game bao gồm **Robux 120h, Gamepass & Vật phẩm Ingame**, **Dịch vụ Cày thuê Blox Fruits** và **Bán Acc Random / Tự chọn (#MS)**. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
 
 Các mặt hàng trên cửa hàng được chia thành **2 hình thức xử lý minh bạch**:
 - **Bán Acc giao tự động (24/7):** Thanh toán bằng số dư ví để hệ thống tự động bàn giao thông tin **TK | MK** ngay lập tức (< 1 giây) vào Hóa đơn & mục Đơn hàng.
@@ -825,7 +825,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         id: "zalo-phone-hotline",
         enabled: true,
         icon: "zalo",
-        label: "Zalo SĐT Hỗ Trợ · 0338.847.237",
+        label: "Zalo SĐT · 0338.847.237",
         description: "Nhắn tin trực tiếp Admin qua SĐT Zalo 0338847237",
         url: "https://zalo.me/0338847237",
       },

@@ -60,7 +60,7 @@ const BOOSTING_QUICK_CHIPS = [
   "Hỏi tiến độ đơn cày thuê đang xử lý",
   "Cập nhật lại mật khẩu / Mã 2FA cho đơn",
   "Chuyển khoản nạp ví / thẻ cào chưa cộng",
-  "Tư vấn chọn gói / đặt Combo Blox Fruits",
+  "Tư vấn chọn gói Cày thuê / Robux / Trái Perm",
 ] as const;
 
 const WARRANTY_SYMPTOM_CHIPS = [
