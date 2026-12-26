@@ -40,7 +40,7 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
     stepBadge: "01 · Chọn dịch vụ",
     title: "Chọn gói Cày Thuê, Acc Random & Robux 120h",
     description:
-      "3 mục dọc rõ ràng (104 gói): Robux 120h, Gamepass/Scrolls, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê từ 20K & 3 hạng Random Acc (9K/29K/49K).",
+      "3 mục dọc rõ ràng (127 gói): Robux 120h, Gamepass/Scrolls, 36 Trái Perm (≥300R$) & Trái Rương; 6 chủ đề Cày Thuê từ 15K & 3 hạng Random Acc (9K/29K/49K).",
   },
   {
     src: "",
@@ -133,7 +133,7 @@ function CleanOceanSlideGraphic({
           </span>
           <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>3 mục · 104 gói</span>
+            <span>3 mục · 127 gói</span>
           </span>
         </div>
 

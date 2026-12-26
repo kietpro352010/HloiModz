@@ -120,7 +120,7 @@ export function BloxFruitsTemplateModal({
               </span>
             </p>
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Chia sẵn thành <strong>3 mục dọc trên Cửa hàng (13 thẻ · 104 gói)</strong>: <strong>Mục 1 Robux, Gamepass &amp; Trái</strong> (Robux 120h 25K → 22.5K → 20K, 7 Gamepass + 7 Vật phẩm Robux, 13 Trái Vĩnh Viễn &amp; 16 Trái Lưu Trữ Trong Rương), <strong>Mục 2 Cày Thuê</strong> (6 chủ đề chất lượng từ 20K, gộp gọn V1→V3 &amp; V4 đồng giá mọi tộc) và <strong>Mục 3 Random Acc</strong> (3 thẻ riêng Mini 9K / Pro 29K / Ultra 49K giao tự động 24/7).
+              Chia sẵn thành <strong>3 mục dọc trên Cửa hàng (13 thẻ · 127 gói)</strong>: <strong>Mục 1 Robux, Gamepass &amp; Trái</strong> (Robux 120h 25K → 22.5K → 20K, 7 Gamepass + 7 Vật phẩm Robux, đủ 36 Trái Vĩnh Viễn ≥300R$ &amp; 16 Trái Lưu Trữ Trong Rương), <strong>Mục 2 Cày Thuê</strong> (6 chủ đề chất lượng từ 15K, Beli 3K/1M · Frag 3K/1K, gộp gọn V1→V3 &amp; V4 đồng giá mọi tộc) và <strong>Mục 3 Random Acc</strong> (3 thẻ riêng Mini 9K / Pro 29K / Ultra 49K giao tự động 24/7).
             </p>
           </div>
 

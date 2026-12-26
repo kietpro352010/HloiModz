@@ -134,7 +134,7 @@ export function HomeLoopMarquee({
     {
       id: "hl-instant",
       badge: "BLOX FRUITS",
-      label: "Cày thuê từ 20K · Trái Rương từ 20K · Robux 120h (25K → 22.5K → 20K) · Gamepass & Scrolls · Acc Random 9K–49K",
+      label: "Cày thuê từ 15K (Beli 3K/1M · Frag 3K/1K) · Trái Rương từ 20K · Robux 120h (25K → 22.5K → 20K) · 36 Trái Perm · Acc Random 9K–49K",
       href: "/store",
     },
     {

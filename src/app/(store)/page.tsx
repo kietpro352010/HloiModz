@@ -528,6 +528,7 @@ async function HomeCatalogSections({
                   </div>
                   <Link
                     href={`/store/${encodeURIComponent(review.product_slug)}`}
+                    prefetch={false}
                     className="truncate font-semibold text-[var(--accent-primary)] hover:underline"
                   >
                     {review.product_name}
@@ -761,7 +762,7 @@ export default async function HomePage() {
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
                     <span className="sm:hidden">Cày &amp; Random</span>
-                    <span className="hidden sm:inline">3 mục · 104 gói BF</span>
+                    <span className="hidden sm:inline">3 mục · 127 gói BF</span>
                   </p>
                 </div>
 
@@ -904,10 +905,10 @@ export default async function HomePage() {
                       Cày thuê
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      Blox Fruits từ 20K
+                      Blox Fruits từ 15K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Tách rõ 6 chủ đề chất lượng từ 20K: Level, Beli/Frag, Mastery/Raid, Vũ Khí/Quest, Tộc Race &amp; Draco — gửi ảnh bàn giao tại Đơn hàng.
+                      Tách rõ 6 chủ đề chất lượng từ 15K: Level, Beli/Frag, Mastery/Raid, Vũ Khí/Quest, Tộc Race &amp; Draco — gửi ảnh bàn giao tại Đơn hàng.
                     </p>
                   </div>
                 </div>
@@ -979,7 +980,7 @@ export default async function HomePage() {
                       25K→20K · Gift
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Robux 120h (25K → 22.5K → 20K/100R$), 14 Gamepass &amp; Vật phẩm Robux, 13 Trái Vĩnh Viễn &amp; 16 Trái Lưu Trữ Trong Rương.
+                      Robux 120h (25K → 22.5K → 20K/100R$), 14 Gamepass &amp; Vật phẩm Robux, 36 Trái Vĩnh Viễn (≥300R$) &amp; 16 Trái Lưu Trữ Trong Rương.
                     </p>
                   </div>
                 </div>

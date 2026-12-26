@@ -686,7 +686,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
     title: "Cày Thuê Blox Fruits, Acc Random & Robux 120h",
     subtitle:
-      "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K), Gamepass/Vật phẩm, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê chất lượng từ 20K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
+      "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K), Gamepass/Vật phẩm, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê chất lượng từ 15K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
     primary_cta_label: "Xem cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp ví",

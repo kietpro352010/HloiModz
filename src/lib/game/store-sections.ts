@@ -32,7 +32,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     quickLabel: "Cày Thuê",
     shortLabel: "Cày Thuê",
     description:
-      "Đủ 6 chủ đề cày thuê chất lượng từ 20K — theo dõi tiến độ & nhận ảnh bàn giao trực tiếp tại Đơn hàng.",
+      "Đủ 6 chủ đề cày thuê chất lượng từ 15K (Beli 3K/1M · Frag 3K/1K) — theo dõi tiến độ & nhận ảnh bàn giao trực tiếp tại Đơn hàng.",
     tone: "blue",
   },
   {
