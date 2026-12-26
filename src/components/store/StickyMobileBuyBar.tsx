@@ -69,7 +69,7 @@ export function StickyMobileBuyBar({
   const ctaLabel = activeV ? activeV.ctaLabel : propCtaLabel;
   const cartItem = activeV ? activeV.cartItem : propCartItem;
 
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
   const [selectedQty, setSelectedQty] = useState(1);
   const [prevProductId, setPrevProductId] = useState(productId);
@@ -87,11 +87,11 @@ export function StickyMobileBuyBar({
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        const scrolledPast =
-          !entry.isIntersecting && entry.boundingClientRect.top < 64;
-        setVisible(scrolledPast);
+        // Show sticky mobile buy bar whenever the primary CTA block is outside the viewport
+        // (both BEFORE scrolling down to it while browsing variants AND AFTER scrolling past it)
+        setVisible(!entry.isIntersecting);
       },
-      { rootMargin: "-64px 0px 0px 0px", threshold: 0 }
+      { rootMargin: "-52px 0px -64px 0px", threshold: 0 }
     );
 
     observer.observe(target);
@@ -153,7 +153,7 @@ export function StickyMobileBuyBar({
     };
   }, [basePrice, flashSaleEndsAt, productId]);
 
-  if (!visible) {
+  if (!visible || pdpCtx?.isMultiComboMode) {
     return null;
   }
 

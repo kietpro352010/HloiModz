@@ -9,6 +9,7 @@ import {
   Megaphone,
   Menu,
   PackageCheck,
+  Search,
   ShieldCheck,
   ShoppingCart,
   Store,
@@ -163,6 +164,11 @@ export function StoreHeader({
     window.dispatchEvent(new Event("hloi:open-global-broadcast"));
   }
 
+  function handleOpenCommandSearch() {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new Event("hloi:open-command-palette"));
+  }
+
   return (
     <header
       ref={headerRef}
@@ -250,8 +256,22 @@ export function StoreHeader({
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <ThemeToggleButton className="h-10 w-10" />
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <button
+            type="button"
+            data-testid="header-search-trigger"
+            onClick={handleOpenCommandSearch}
+            aria-label="Tìm sản phẩm"
+            title="Tìm sản phẩm"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#1447E6]/35 hover:bg-blue-50/50 hover:text-[#1447E6] dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200 sm:h-10 sm:w-10 xl:w-auto xl:px-3"
+          >
+            <Search className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span className="hidden text-xs font-medium text-slate-500 dark:text-slate-300 xl:inline">
+              Tìm sản phẩm
+            </span>
+          </button>
+
+          <ThemeToggleButton className="hidden h-10 w-10 sm:inline-flex" />
 
           <Link
             href="/cart"
@@ -346,6 +366,12 @@ export function StoreHeader({
           aria-label="Menu di động"
           className="ket-drawer-in scroll-panel relative z-50 max-h-[calc(100dvh-7.25rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-white px-4 py-3 shadow-lg lg:hidden"
         >
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 sm:hidden dark:border-[#272D3D] dark:bg-[#161B26]">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Giao diện Sáng / Tối
+            </span>
+            <ThemeToggleButton className="h-9 w-9" />
+          </div>
           <ul className="space-y-1">
             {hasGlobalBroadcast && (
               <li className="sm:hidden">

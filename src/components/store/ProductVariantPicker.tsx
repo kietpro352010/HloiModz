@@ -4,6 +4,8 @@ import {
   ArrowRight,
   ArrowUpDown,
   Check,
+  ChevronDown,
+  ChevronUp,
   Layers,
   Minus,
   Plus,
@@ -13,7 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import type { ProductVariantSibling } from "@/lib/catalog/store-catalog";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
@@ -31,6 +33,7 @@ import {
   isFixedAutoProduct,
   parseProductSpecs,
 } from "@/lib/utils/product-media";
+import { matchesVietnameseSearch } from "@/lib/utils/store-search";
 
 export interface ProductVariantPickerProps {
   currentProductId: string;
@@ -195,17 +198,23 @@ function classifyVariantSubBucket(
   }
 
   // 5. Weapons, Fighting Styles & Bosses group
-  if (/\b(godhuman|sanguine|superhuman|death step|sharkman|electric claw|dragon talon|vo|võ)\b/i.test(text)) {
+  if (/\b(godhuman|sanguine|superhuman|death step|sharkman|electric claw|dragon talon|vo|võ|melee)\b/i.test(text)) {
     return { family: "weapons", bucketId: "fighting", bucketLabel: "Võ & Melee" };
   }
-  if (/\b(boss|indra|dough king|katakuri|leviathan|hydra|tiki|dao cao|đảo cáo|fox|nguyet thach|nguyệt thạch|quest)\b/i.test(text)) {
-    return { family: "weapons", bucketId: "boss_quest", bucketLabel: "Boss & Quest" };
+  if (/\b(boss|indra|dough king|katakuri|leviathan|hydra|tiki|dao cao|đảo cáo|fox|nguyet thach|nguyệt thạch|quest|vua bien|vua biển|sea beast|darkbeard|blackbeard|reaper|soul reaper|cursed captain)\b/i.test(text)) {
+    return { family: "weapons", bucketId: "boss_quest", bucketLabel: "Boss & Leviathan" };
   }
-  if (/\b(cdk|yama|tushita|ttk|tam bao|tam bảo|soul guitar|shark anchor|mo neo|mỏ neo|yuru|dark blade|kiem|kiếm|sung|súng)\b/i.test(text)) {
+  if (/\b(cdk|yama|tushita|ttk|tam bao|tam bảo|soul guitar|shark anchor|mo neo|mỏ neo|yuru|yoru|dark blade|spikey|trident|hallow scythe|buddy sword|canvander|bisento|saber|pole|rengoku|shisui|saddi|wando|kiem|kiếm|sung|súng|vu khi|vũ khí)\b/i.test(text)) {
     return { family: "weapons", bucketId: "weapons", bucketLabel: "Kiếm & Súng" };
   }
 
-  // 6. Robux & Gamepass group
+  // 6. Gamepass, Scrolls/EXP & Update 2026 Bundles group
+  if (/\b(bundle|chromatic|box|ultimate|mythical box|legendary box)\b/i.test(text)) {
+    return { family: "robux_gp", bucketId: "bundles", bucketLabel: "Bundle & Box" };
+  }
+  if (/\b(scroll|2x\s*exp|exp)\b/i.test(text)) {
+    return { family: "robux_gp", bucketId: "scrolls_exp", bucketLabel: "Scrolls & 2x EXP" };
+  }
   if (/\bgamepass\b|2x\s*(mastery|money|boss)|fast\s*boat|fruit\s*notifier|dark\s*blade|\+\s*1\s*fruit/i.test(text)) {
     return { family: "robux_gp", bucketId: "gamepass", bucketLabel: "Gamepass" };
   }
@@ -213,7 +222,15 @@ function classifyVariantSubBucket(
     return { family: "robux_gp", bucketId: "robux", bucketLabel: "Robux 120h" };
   }
 
-  // 7. Permanent & Chest Fruits rarity buckets
+  // 7. Haki & Ken group
+  if (/\b(ken|ne don|né đòn|quan sat|quan sát)\b/i.test(text)) {
+    return { family: "haki_ken", bucketId: "ken", bucketLabel: "Ken & Né đòn" };
+  }
+  if (/\b(haki|rainbow|aura|full body|sac mau|sắc màu)\b/i.test(text)) {
+    return { family: "haki_ken", bucketId: "haki", bucketLabel: "Haki Sắc Màu" };
+  }
+
+  // 8. Permanent & Chest Fruits rarity buckets
   if (MYTHICAL_FRUIT_REGEX.test(text)) {
     return { family: "fruit", bucketId: "mythical", bucketLabel: "Mythical" };
   }
@@ -269,7 +286,8 @@ export function deriveVariantSubFilterChips(
     race: ["race_v13", "race_v4"],
     draco: ["draco_race", "draco_gear"],
     weapons: ["weapons", "fighting", "boss_quest"],
-    robux_gp: ["robux", "gamepass"],
+    robux_gp: ["robux", "gamepass", "scrolls_exp", "bundles"],
+    haki_ken: ["haki", "ken"],
   };
 
   const bucketMap = new Map<string, { label: string; count: number }>();
@@ -328,10 +346,24 @@ export function ProductVariantPicker({
   const pdpCtx = useOptionalPdpVariant();
   const activeProductId = pdpCtx ? pdpCtx.activeVariant.id : currentProductId;
   const searchInputId = useId();
-  const [mode, setMode] = useState<"single" | "multi">("single");
+  const [localMode, setLocalMode] = useState<"single" | "multi">("single");
+  const mode: "single" | "multi" = pdpCtx
+    ? pdpCtx.isMultiComboMode
+      ? "multi"
+      : "single"
+    : localMode;
+  const setPdpMultiMode = pdpCtx?.setIsMultiComboMode;
+  const setMode = (next: "single" | "multi") => {
+    if (setPdpMultiMode) {
+      setPdpMultiMode(next === "multi");
+    } else {
+      setLocalMode(next);
+    }
+  };
   const [filterText, setFilterText] = useState("");
   const [activeSubBucket, setActiveSubBucket] = useState("all");
   const [sortByPriceAsc, setSortByPriceAsc] = useState(false);
+  const [showAllMobile, setShowAllMobile] = useState(false);
   const [selectedQtyById, setSelectedQtyById] = useState<
     Record<string, number>
   >({});
@@ -339,6 +371,12 @@ export function ProductVariantPicker({
     tone: "success" | "error";
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      setPdpMultiMode?.(false);
+    };
+  }, [setPdpMultiMode]);
 
   const normalizedSiblings = useMemo(
     () => siblings.map(normalizeSibling),
@@ -371,7 +409,7 @@ export function ProductVariantPicker({
       : "all";
 
   const visibleSiblings = useMemo(() => {
-    const needle = filterText.trim().toLowerCase();
+    const trimmedFilter = filterText.trim();
     const filtered = normalizedSiblings.filter((item) => {
       if (
         effectiveSubBucket !== "all" &&
@@ -379,10 +417,10 @@ export function ProductVariantPicker({
       ) {
         return false;
       }
-      if (!needle) return true;
-      return (
-        item.label.toLowerCase().includes(needle) ||
-        item.raw.name.toLowerCase().includes(needle)
+      if (!trimmedFilter) return true;
+      return matchesVietnameseSearch(
+        `${item.label} ${item.raw.name} ${item.raw.slug.replace(/-/g, " ")}`,
+        trimmedFilter
       );
     });
 
@@ -585,6 +623,20 @@ export function ProductVariantPicker({
   const activeSiblingItem =
     normalizedSiblings.find((item) => item.raw.id === activeProductId) ?? null;
   const useScrollViewport = visibleSiblings.length > 8;
+  const MOBILE_COLLAPSE_LIMIT = 8;
+  const canCollapseOnMobile =
+    visibleSiblings.length > MOBILE_COLLAPSE_LIMIT &&
+    !filterText.trim() &&
+    effectiveSubBucket === "all";
+  const hiddenMobileCount =
+    canCollapseOnMobile && !showAllMobile
+      ? visibleSiblings.filter(
+          (item, idx) =>
+            idx >= MOBILE_COLLAPSE_LIMIT &&
+            item.raw.id !== activeProductId &&
+            !(selectedQtyById[item.raw.id] ?? 0)
+        ).length
+      : 0;
 
   const walletAfterCombo =
     isAuthenticated && typeof currentBalance === "number"
@@ -775,18 +827,24 @@ export function ProductVariantPicker({
           </button>
         </div>
       ) : mode === "single" ? (
+        <div className="space-y-2">
         <div
           role="group"
           aria-label="Danh sách gói dịch vụ"
           className={`grid grid-cols-2 gap-1.5 sm:gap-2.5 ${
             useScrollViewport
-              ? "scroll-panel max-h-[300px] overflow-y-auto overscroll-contain pr-1 sm:max-h-[360px]"
+              ? "sm:scroll-panel sm:max-h-[360px] sm:overflow-y-auto sm:overscroll-contain sm:pr-1"
               : ""
           }`}
         >
-          {visibleSiblings.map((item) => {
+          {visibleSiblings.map((item, idx) => {
             const sibling = item.raw;
             const isActive = sibling.id === activeProductId;
+            const hideOnMobileCollapsed =
+              canCollapseOnMobile &&
+              !showAllMobile &&
+              idx >= MOBILE_COLLAPSE_LIMIT &&
+              !isActive;
             return (
               <button
                 key={sibling.id}
@@ -795,7 +853,9 @@ export function ProductVariantPicker({
                 data-variant-slug={sibling.slug}
                 data-testid={`variant-option-${sibling.slug}`}
                 onClick={() => handleSelectSingle(item)}
-                className={`relative flex min-h-11 flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
+                className={`relative ${
+                  hideOnMobileCollapsed ? "hidden sm:flex" : "flex"
+                } min-h-11 flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
                   isActive
                     ? "border-2 border-[var(--accent-primary)] bg-blue-50/75 text-slate-900 shadow-xs dark:bg-blue-500/15 dark:text-white"
                     : "border-slate-200 bg-white text-slate-700 hover:border-[#1447E6]/45 hover:text-slate-900 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-200 dark:hover:border-[#3B82F6]/60"
@@ -848,25 +908,54 @@ export function ProductVariantPicker({
             );
           })}
         </div>
+        {canCollapseOnMobile && (
+          <button
+            type="button"
+            data-testid="variant-mobile-expand-btn"
+            onClick={() => setShowAllMobile((prev) => !prev)}
+            className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-[var(--accent-primary)] transition hover:bg-blue-50/70 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-blue-300 sm:hidden"
+          >
+            {showAllMobile ? (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Thu gọn danh sách gói</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Xem thêm {hiddenMobileCount} gói khác</span>
+              </>
+            )}
+          </button>
+        )}
+        </div>
       ) : (
+        <div className="space-y-2">
         <div
           data-testid="variant-multi-grid"
           className={`grid grid-cols-2 gap-1.5 sm:gap-2.5 ${
             useScrollViewport
-              ? "scroll-panel max-h-[300px] overflow-y-auto overscroll-contain pr-1 sm:max-h-[360px]"
+              ? "sm:scroll-panel sm:max-h-[360px] sm:overflow-y-auto sm:overscroll-contain sm:pr-1"
               : ""
           }`}
         >
-          {visibleSiblings.map((item) => {
+          {visibleSiblings.map((item, idx) => {
             const sibling = item.raw;
             const qty = selectedQtyById[sibling.id] ?? 0;
             const isSelected = qty > 0;
             const isDisabled = !item.isPurchasable;
+            const hideOnMobileCollapsed =
+              canCollapseOnMobile &&
+              !showAllMobile &&
+              idx >= MOBILE_COLLAPSE_LIMIT &&
+              !isSelected;
 
             return (
               <div
                 key={sibling.id}
-                className={`flex flex-col justify-between gap-2 rounded-xl border p-2.5 text-xs transition sm:p-3 ${
+                className={`${
+                  hideOnMobileCollapsed ? "hidden sm:flex" : "flex"
+                } flex-col justify-between gap-2 rounded-xl border p-2.5 text-xs transition sm:p-3 ${
                   isDisabled
                     ? "cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-55 dark:border-[#272D3D] dark:bg-[#0D1321]/50"
                     : isSelected
@@ -941,6 +1030,27 @@ export function ProductVariantPicker({
               </div>
             );
           })}
+        </div>
+        {canCollapseOnMobile && (
+          <button
+            type="button"
+            data-testid="variant-mobile-expand-btn"
+            onClick={() => setShowAllMobile((prev) => !prev)}
+            className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-[var(--accent-primary)] transition hover:bg-blue-50/70 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-blue-300 sm:hidden"
+          >
+            {showAllMobile ? (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Thu gọn danh sách gói</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Xem thêm {hiddenMobileCount} gói khác</span>
+              </>
+            )}
+          </button>
+        )}
         </div>
       )}
 

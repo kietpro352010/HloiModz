@@ -30,15 +30,15 @@ export function countActiveCharacterSlots(slots: {
 }
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Cày Level tặng +10M→100M Beli",
-  "36 Trái Perm · 16 Trái Rương",
-  "Robux 120h · 25K → 20K/100R$",
+  "Cày Level tặng +10M→80M Beli",
+  "35 Trái Perm · 21 Trái Rương",
+  "Robux 120h · 23K → 19.5K/100R$",
 ];
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "SHOP ZEROXHL",
-  text: "Cày Thuê Blox Fruits tặng +10M→100M Beli (Level) & +5M→20M Beli (Mastery) · Sea 3 100K · 1→Max 160K · 36 Trái Perm · Robux 120h 25K→20K",
+  text: "Cày Thuê Blox Fruits v22 · Robux 23K→19.5K · 185 gói (Level tặng +10M→80M Beli, thêm Bounty, Update 26/27 & Haki) · Có Kiểm tra nick Roblox!",
   href: "/store",
 };
 
@@ -176,7 +176,7 @@ export const DEFAULT_STOREFRONT_CONTENT = {
   showcase_eyebrow: "Dịch vụ trọng tâm",
   showcase_title: "Bán Acc, Vật Phẩm Ingame & Cày Thuê",
   showcase_description:
-    "Chuyên Cày thuê Blox Fruits, Robux 120h, Gamepass, 36 Trái Vĩnh Viễn, 16 Trái Rương và Acc Random giao tự động 24/7.",
+    "Chuyên Cày thuê Blox Fruits 9 chủ đề, Robux 120h (23K→19.5K), 18 Gamepass/Bundle, 35 Trái Perm, 21 Trái Rương và Acc Random 24/7.",
   featured_eyebrow: "Sản phẩm nổi bật",
   featured_title: "Acc & Dịch Vụ Game Được Quan Tâm Nhất",
   free_eyebrow: "Miễn phí · Không cần đăng nhập",

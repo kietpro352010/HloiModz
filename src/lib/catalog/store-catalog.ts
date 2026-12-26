@@ -26,7 +26,11 @@ import {
   parseProductGalleryUrls,
 } from "@/lib/utils/product-media";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
-import { buildStoreSearchOrFilter } from "@/lib/utils/store-search";
+import {
+  buildStoreSearchOrFilter,
+  matchesVietnameseSearch,
+  normalizeVietnameseText,
+} from "@/lib/utils/store-search";
 
 export const CATALOG_CACHE_TAG = "catalog";
 export const CATALOG_LIST_TAG = "catalog:list";
@@ -113,6 +117,132 @@ function isMissingColumnError(err: unknown): boolean {
     return record.message.toLowerCase().includes("does not exist");
   }
   return false;
+}
+
+function buildProductSearchHaystack(row: {
+  name?: string | null;
+  slug?: string | null;
+  short_description?: string | null;
+  variant_label?: string | null;
+  variant_group?: string | null;
+  product_specs?: unknown;
+}): string {
+  const parts: string[] = [
+    row.name ?? "",
+    (row.slug ?? "").replace(/-/g, " "),
+    row.slug ?? "",
+    row.short_description ?? "",
+    row.variant_label ?? "",
+    (row.variant_group ?? "").replace(/-/g, " "),
+  ];
+  const specs =
+    row.product_specs && typeof row.product_specs === "object"
+      ? (row.product_specs as {
+          account_code?: unknown;
+          group_title?: unknown;
+          custom_specs?: unknown;
+        })
+      : null;
+  if (specs) {
+    if (typeof specs.account_code === "string") parts.push(specs.account_code);
+    if (typeof specs.group_title === "string") parts.push(specs.group_title);
+    if (Array.isArray(specs.custom_specs)) {
+      for (const item of specs.custom_specs) {
+        if (item && typeof item === "object") {
+          const rec = item as { label?: unknown; value?: unknown };
+          if (typeof rec.label === "string") parts.push(rec.label);
+          if (typeof rec.value === "string") parts.push(rec.value);
+        }
+      }
+    }
+  }
+  return parts.join(" ");
+}
+
+function filterAndRankVietnameseCatalogMatches(
+  rows: ProductPublic[],
+  rawQuery: string
+): ProductPublic[] {
+  const strippedAccountQuery = stripAccountCodePrefix(rawQuery);
+  const queryNorm = normalizeVietnameseText(rawQuery);
+  const accNorm = normalizeVietnameseText(strippedAccountQuery || rawQuery);
+
+  const matched = rows.filter((row) => {
+    const haystack = buildProductSearchHaystack(row);
+    if (matchesVietnameseSearch(haystack, rawQuery)) return true;
+    if (strippedAccountQuery && strippedAccountQuery !== rawQuery) {
+      const code = extractAccountCode(row);
+      if (code && normalizeVietnameseText(code).includes(accNorm)) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  // Smart collapse: if a group's primary card matches the whole query via its group_title / variant_group,
+  // avoid flooding dozens of sibling variants unless a child specifically matches something not in group_title.
+  const primaryMatchedGroupMeta = new Map<string, string>();
+  for (const row of matched) {
+    const groupKey = row.variant_group?.trim();
+    if (!groupKey || row.hide_from_store_grid) continue;
+    const specs =
+      row.product_specs && typeof row.product_specs === "object"
+        ? (row.product_specs as { group_title?: unknown })
+        : null;
+    const groupTitle =
+      typeof specs?.group_title === "string" ? specs.group_title : "";
+    const primaryGroupHaystack = `${groupTitle} ${groupKey.replace(/-/g, " ")} ${row.short_description ?? ""}`;
+    if (matchesVietnameseSearch(primaryGroupHaystack, rawQuery)) {
+      primaryMatchedGroupMeta.set(
+        groupKey,
+        normalizeVietnameseText(primaryGroupHaystack)
+      );
+    }
+  }
+
+  const deduped = matched.filter((row) => {
+    const groupKey = row.variant_group?.trim();
+    if (!groupKey || !row.hide_from_store_grid) return true;
+    const primaryHaystackNorm = primaryMatchedGroupMeta.get(groupKey);
+    if (!primaryHaystackNorm) return true;
+    // Keep child card ONLY if the query matches a distinctive token in the child's label/slug
+    // that isn't already represented by the parent group's title (e.g. searching "CDK" or "Dragon")
+    const labelNorm = normalizeVietnameseText(
+      `${row.variant_label ?? ""} ${row.slug.replace(/-/g, " ")}`
+    );
+    return (
+      queryNorm.length >= 2 &&
+      labelNorm.includes(queryNorm) &&
+      !primaryHaystackNorm.includes(queryNorm)
+    );
+  });
+
+  const scoreRow = (row: ProductPublic): number => {
+    const codeNorm = normalizeVietnameseText(extractAccountCode(row) ?? "");
+    if (codeNorm && accNorm) {
+      if (codeNorm === accNorm) return -4;
+      if (codeNorm.startsWith(accNorm)) return -3;
+      if (codeNorm.includes(accNorm)) return -2;
+    }
+    const specs =
+      row.product_specs && typeof row.product_specs === "object"
+        ? (row.product_specs as { group_title?: unknown })
+        : null;
+    const groupTitleNorm = normalizeVietnameseText(
+      typeof specs?.group_title === "string" ? specs.group_title : ""
+    );
+    const nameNorm = normalizeVietnameseText(row.name);
+    const labelNorm = normalizeVietnameseText(row.variant_label ?? "");
+    if (labelNorm === queryNorm || nameNorm === queryNorm) return 0;
+    if (groupTitleNorm && groupTitleNorm.includes(queryNorm) && !row.hide_from_store_grid) {
+      return 1;
+    }
+    if (labelNorm.startsWith(queryNorm) || nameNorm.startsWith(queryNorm)) return 2;
+    if (labelNorm.includes(queryNorm) || nameNorm.includes(queryNorm)) return 3;
+    return 4;
+  };
+
+  return deduped.slice().sort((a, b) => scoreRow(a) - scoreRow(b));
 }
 
 function toCardProductPublic(row: ProductCardRow): ProductPublic {
@@ -1044,8 +1174,9 @@ async function queryFilteredStoreCatalog(
       DEFAULT_PAGE_SIZE
     );
 
+    const hasTextQuery = filters.q.trim().length > 0;
     const includeVariantChildren =
-      filters.q.trim().length > 0 ||
+      hasTextQuery ||
       effectiveMinPrice !== null ||
       effectiveMaxPrice !== null;
 
@@ -1127,14 +1258,6 @@ async function queryFilteredStoreCatalog(
         query = query.lte(priceCol, effectiveMaxPrice);
       }
 
-      const searchOrFilter = buildStoreSearchOrFilter(filters.q, {
-        includeAccountCode: !useLegacySchema,
-        includeVariantLabel: !useLegacySchema,
-      });
-      if (searchOrFilter) {
-        query = query.or(searchOrFilter);
-      }
-
       switch (filters.sort) {
         case "price_asc":
           return query
@@ -1162,6 +1285,9 @@ async function queryFilteredStoreCatalog(
             .order("created_at", { ascending: false });
       }
     };
+
+    const queryRangeFrom = hasTextQuery ? 0 : paginationInitial.from;
+    const queryRangeTo = hasTextQuery ? 499 : paginationInitial.to;
 
     let categories: Category[] = [];
     let matchedCategory: Category | undefined;
@@ -1202,16 +1328,18 @@ async function queryFilteredStoreCatalog(
         };
       }
 
-      let listRes = await buildFilteredQuery(true, matchedCategory, false).range(
-        paginationInitial.from,
-        paginationInitial.to
-      );
+      let listRes = await buildFilteredQuery(
+        !hasTextQuery,
+        matchedCategory,
+        false
+      ).range(queryRangeFrom, queryRangeTo);
       if (listRes.error && isMissingColumnError(listRes.error)) {
         usedLegacySchema = true;
-        listRes = await buildFilteredQuery(true, matchedCategory, true).range(
-          paginationInitial.from,
-          paginationInitial.to
-        );
+        listRes = await buildFilteredQuery(
+          !hasTextQuery,
+          matchedCategory,
+          true
+        ).range(queryRangeFrom, queryRangeTo);
       }
       rows = (listRes.data as ProductCardRow[] | null) ?? null;
       count = listRes.count;
@@ -1219,9 +1347,9 @@ async function queryFilteredStoreCatalog(
     } else {
       const [catRes, listResInitial] = await Promise.all([
         categoriesPromise,
-        buildFilteredQuery(true, undefined, false).range(
-          paginationInitial.from,
-          paginationInitial.to
+        buildFilteredQuery(!hasTextQuery, undefined, false).range(
+          queryRangeFrom,
+          queryRangeTo
         ),
       ]);
 
@@ -1242,9 +1370,9 @@ async function queryFilteredStoreCatalog(
       let listRes = listResInitial;
       if (listRes.error && isMissingColumnError(listRes.error)) {
         usedLegacySchema = true;
-        listRes = await buildFilteredQuery(true, undefined, true).range(
-          paginationInitial.from,
-          paginationInitial.to
+        listRes = await buildFilteredQuery(!hasTextQuery, undefined, true).range(
+          queryRangeFrom,
+          queryRangeTo
         );
       }
 
@@ -1265,6 +1393,36 @@ async function queryFilteredStoreCatalog(
         totalCount: 0,
         page: 1,
         totalPages: 1,
+      };
+    }
+
+    if (hasTextQuery) {
+      const allCandidateProducts: ProductPublic[] = (rows ?? []).map(
+        toCardProductPublic
+      );
+      const nonDemoCandidates = excludeDemo
+        ? allCandidateProducts.filter((item) => !item.is_demo)
+        : filterDemoProductsWhenLiveExists(allCandidateProducts);
+      const matchedProducts = filterAndRankVietnameseCatalogMatches(
+        nonDemoCandidates,
+        filters.q
+      );
+      const totalCount = matchedProducts.length;
+      const clamped = getPaginationRange(
+        safePageParam,
+        DEFAULT_PAGE_SIZE,
+        totalCount
+      );
+      return {
+        configured: true,
+        errorTitle: null,
+        errorMessage: null,
+        notFoundCategory: false,
+        categories,
+        products: matchedProducts.slice(clamped.from, clamped.to + 1),
+        totalCount,
+        page: clamped.page,
+        totalPages: clamped.totalPages ?? 1,
       };
     }
 
@@ -1864,20 +2022,18 @@ async function queryQuickProducts(
       supabase
         .from("products_public")
         .select(
-          "id, name, slug, price, product_mode, operational_status, is_on_sale, is_demo, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, stock_limit, product_specs"
+          "id, name, slug, short_description, variant_label, variant_group, hide_from_store_grid, price, product_mode, operational_status, is_on_sale, is_demo, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, stock_limit, product_specs"
         )
         .eq("is_visible", true)
-        .eq("hide_from_store_grid", false)
         .in("product_mode", [
           ...COMMERCIAL_PRODUCT_MODES,
           "free_link",
           "free_direct",
         ])
-        .or(orFilter)
         .order("is_demo", { ascending: true })
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })
-        .limit(10),
+        .limit(300),
     ]);
     const { data, error } = queryRes;
 
@@ -1885,7 +2041,7 @@ async function queryQuickProducts(
       const legacyRes = await supabase
         .from("products_public")
         .select(
-          "id, name, slug, price, product_mode, is_on_sale, is_demo, available_keys, in_stock, badge_text"
+          "id, name, slug, short_description, price, product_mode, is_on_sale, is_demo, available_keys, in_stock, badge_text"
         )
         .eq("is_visible", true)
         .in("product_mode", [
@@ -1893,11 +2049,10 @@ async function queryQuickProducts(
           "free_link",
           "free_direct",
         ])
-        .or(legacyOrFilter)
         .order("is_demo", { ascending: true })
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })
-        .limit(10);
+        .limit(300);
 
       if (legacyRes.error || !legacyRes.data) {
         return [];
@@ -1907,6 +2062,9 @@ async function queryQuickProducts(
           ? legacyRes.data.filter((item) => !item.is_demo)
           : filterDemoProductsWhenLiveExists(legacyRes.data)
       )
+        .filter((row) =>
+          matchesVietnameseSearch(buildProductSearchHaystack(row), trimmed)
+        )
         .slice(0, 6)
         .map((row) => ({
           id: row.id,
@@ -1925,35 +2083,76 @@ async function queryQuickProducts(
       return [];
     }
 
-    const queryLower = trimmed.toLowerCase();
-    const accountQueryLower = stripAccountCodePrefix(trimmed).toLowerCase();
+    const queryNorm = normalizeVietnameseText(trimmed);
+    const accountQueryNorm = normalizeVietnameseText(
+      stripAccountCodePrefix(trimmed) || trimmed
+    );
     const scoreProductMatch = (item: {
       name?: string | null;
       slug?: string | null;
+      variant_label?: string | null;
+      hide_from_store_grid?: boolean | null;
       product_specs?: unknown;
     }): number => {
-      const codeLower = (extractAccountCode(item) ?? "").toLowerCase();
-      if (codeLower && accountQueryLower) {
-        if (codeLower === accountQueryLower) return -2;
-        if (codeLower.startsWith(accountQueryLower)) return -1;
-        if (codeLower.includes(accountQueryLower)) return 0;
+      const codeNorm = normalizeVietnameseText(extractAccountCode(item) ?? "");
+      if (codeNorm && accountQueryNorm) {
+        if (codeNorm === accountQueryNorm) return -2;
+        if (codeNorm.startsWith(accountQueryNorm)) return -1;
+        if (codeNorm.includes(accountQueryNorm)) return 0;
       }
-      const nameLower = (item.name ?? "").toLowerCase();
-      const slugLower = (item.slug ?? "").toLowerCase();
-      if (nameLower === queryLower) return 1;
-      if (nameLower.startsWith(queryLower)) return 2;
-      if (nameLower.includes(queryLower)) return 3;
-      if (slugLower.includes(queryLower)) return 4;
-      return 5;
+      const nameNorm = normalizeVietnameseText(item.name ?? "");
+      const labelNorm = normalizeVietnameseText(item.variant_label ?? "");
+      const slugNorm = normalizeVietnameseText(
+        (item.slug ?? "").replace(/-/g, " ")
+      );
+      if (labelNorm === queryNorm || nameNorm === queryNorm) return 1;
+      if (
+        !item.hide_from_store_grid &&
+        (nameNorm.startsWith(queryNorm) || nameNorm.includes(queryNorm))
+      ) {
+        return 2;
+      }
+      if (labelNorm.startsWith(queryNorm) || nameNorm.startsWith(queryNorm)) {
+        return 3;
+      }
+      if (labelNorm.includes(queryNorm) || nameNorm.includes(queryNorm)) {
+        return 4;
+      }
+      if (slugNorm.includes(queryNorm)) return 5;
+      return 6;
     };
 
-    const filteredQuickData = (
-      excludeDemo
-        ? data.filter((item) => !item.is_demo)
-        : filterDemoProductsWhenLiveExists(data)
-    )
+    const nonDemoData = excludeDemo
+      ? data.filter((item) => !item.is_demo)
+      : filterDemoProductsWhenLiveExists(data);
+    const matchedQuick = nonDemoData.filter((item) => {
+      if (matchesVietnameseSearch(buildProductSearchHaystack(item), trimmed)) {
+        return true;
+      }
+      const code = extractAccountCode(item);
+      return Boolean(
+        code && accountQueryNorm && normalizeVietnameseText(code).includes(accountQueryNorm)
+      );
+    });
+
+    // Prefer unique primary cards or specific child matches without showing 6 clones from one group
+    const seenGroups = new Set<string>();
+    const filteredQuickData = matchedQuick
       .slice()
       .sort((a, b) => scoreProductMatch(a) - scoreProductMatch(b))
+      .filter((item) => {
+        const g = (item as { variant_group?: string | null }).variant_group?.trim();
+        if (!g) return true;
+        const labelNorm = normalizeVietnameseText(
+          (item as { variant_label?: string | null }).variant_label ?? ""
+        );
+        if (labelNorm.includes(queryNorm) && queryNorm.length >= 2) {
+          return true;
+        }
+        if (seenGroups.has(g)) return false;
+        seenGroups.add(g);
+        return true;
+      })
       .slice(0, 6);
     return filteredQuickData.map((item) => {
       const rec = item as QuickSearchProductItem & {

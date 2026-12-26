@@ -56,7 +56,7 @@ export function ProductDetailSectionNav({
     <nav
       aria-label="Mục thông tin sản phẩm"
       data-testid="pdp-section-nav"
-      className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="sticky top-[52px] z-20 -mx-3 flex items-center gap-1.5 overflow-x-auto border-y border-slate-200/80 bg-white/95 px-3 py-2 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-[#272D3D] dark:bg-[#111622]/95 sm:top-16 sm:mx-0 sm:rounded-xl sm:border sm:px-3"
     >
       {sections.map((section) => {
         const isActive = activeId === section.id;

@@ -333,8 +333,8 @@ export function ProductGallery({
       </div>
 
       {totalItems > 1 && (
-        <div className="space-y-1.5 sm:space-y-2.5">
-          <div className="hidden items-center justify-between gap-2 sm:flex">
+        <div className="hidden space-y-2.5 sm:block">
+          <div className="flex items-center justify-between gap-2">
             <p className="font-mono text-[11px] text-slate-500 tabular-nums">
               {hasVideo ? "Media" : "Ảnh"} {safeIndex + 1} / {totalItems}
             </p>

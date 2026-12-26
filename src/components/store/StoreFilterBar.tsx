@@ -626,7 +626,32 @@ export function StoreFilterBar({
           </button>
         </div>
 
-        {/* Game Categories vertical list */}
+        {/* Mobile Sort selector inside drawer so sticky mobile top bar stays ultra-compact */}
+        {isMobileDrawer && (
+          <div className="space-y-2 border-b border-slate-200 pb-4">
+            <label
+              htmlFor={`${idPrefix}sort`}
+              className="block text-xs font-semibold text-slate-800"
+            >
+              Sắp xếp theo
+            </label>
+            <select
+              id={`${idPrefix}sort`}
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="vault-surface h-10 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs font-medium text-[var(--text-primary)]"
+            >
+              <option value="featured">Nổi bật</option>
+              <option value="newest">Mới nhất</option>
+              <option value="best_selling">Bán chạy</option>
+              <option value="price_asc">Giá tăng dần</option>
+              <option value="price_desc">Giá giảm dần</option>
+            </select>
+          </div>
+        )}
+
+        {/* Game Categories vertical list (hidden when only 1 game category exists) */}
+        {categories.length > 1 && (
         <div className="space-y-2">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
             <Gamepad2
@@ -706,6 +731,7 @@ export function StoreFilterBar({
             })}
           </div>
         </div>
+        )}
 
         {/* Quick-Jump to Sections (scrolls smoothly without hiding other products) */}
         <div className="space-y-2 border-t border-slate-200 pt-4">
@@ -1041,29 +1067,31 @@ export function StoreFilterBar({
         </dialog>
       )}
 
-      {/* Sticky Unified Top Search & Filter Bar — clean 2-tier hierarchy: Search/Sort/Mode on top, Categories & Price/Stock separated below */}
+      {/* Top Search & Filter Bar — Mobile (<640px) keeps ONLY a compact 52px sticky Search+Filter row; sm+ keeps compact unified sticky bar */}
       <search
-        ref={filterBarRef}
         aria-label="Thanh lọc danh mục và giá"
         data-testid="store-top-filter-bar"
-        className="vault-card sticky top-[52px] z-30 rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)]/95 p-2 shadow-sm backdrop-blur-md transition-shadow sm:top-16 sm:rounded-2xl sm:p-3.5"
+        className="space-y-2 sm:sticky sm:top-16 sm:z-30 sm:rounded-2xl sm:border sm:border-[var(--border-subtle,rgba(255,255,255,0.08))] sm:bg-[var(--bg-secondary)]/95 sm:p-3.5 sm:shadow-sm sm:backdrop-blur-md"
       >
-        {isPending && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse rounded-t-2xl bg-[var(--accent-primary)]"
-          />
-        )}
-
-        <div className="space-y-1.5 sm:space-y-2.5">
-          {/* Tier 1: Search + Mobile Filter Trigger (1 crisp row on mobile) + Sort on desktop */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2.5">
+        {/* Tier 1: Sticky 1-row Search + Mobile Filter Trigger (desktop includes Sort) */}
+        <div
+          ref={(el) => {
+            filterBarRef.current = el;
+          }}
+          className="vault-card sticky top-[52px] z-30 flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)]/95 p-1.5 shadow-sm backdrop-blur-md sm:static sm:gap-2.5 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none"
+        >
+          {isPending && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse rounded-t-xl bg-[var(--accent-primary)] md:rounded-t-2xl"
+            />
+          )}
             <div className="relative min-w-0 flex-1">
               <label htmlFor="store-search-q" className="visually-hidden">
                 Tìm kiếm sản phẩm
               </label>
               <Search
-                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 sm:left-3 sm:h-4 sm:w-4"
+                className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-500 sm:left-3"
                 aria-hidden="true"
               />
               <input
@@ -1074,9 +1102,9 @@ export function StoreFilterBar({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm gói cày (CDK, V4, Draco...), mã #MS..."
-                className={`vault-surface h-8.5 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] sm:h-10 ${
+                className={`vault-surface h-9.5 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] sm:h-10 ${
                   query.length > 0 ? "pr-8 sm:pr-9" : "pr-2.5 sm:pr-9"
-                } pl-8 text-xs text-[var(--text-primary)] placeholder:text-slate-500 sm:pl-9 sm:text-sm [&::-webkit-search-cancel-button]:hidden`}
+                } pl-8.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500 sm:pl-9 sm:text-sm [&::-webkit-search-cancel-button]:hidden`}
               />
               {query.length > 0 ? (
                 <button
@@ -1132,7 +1160,7 @@ export function StoreFilterBar({
                     maxPrice,
                   });
                 }}
-                className="vault-surface h-8.5 w-[7.25rem] rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2 text-[11px] leading-normal font-medium text-[var(--text-primary)] sm:h-10 sm:w-auto sm:px-3 sm:text-xs"
+                className="vault-surface hidden h-10 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs leading-normal font-medium text-[var(--text-primary)] md:block"
               >
                 <option value="featured">Nổi bật</option>
                 <option value="newest">Mới nhất</option>
@@ -1154,7 +1182,7 @@ export function StoreFilterBar({
                 type="button"
                 onClick={() => setMobileFiltersOpen((prev) => !prev)}
                 aria-expanded={mobileFiltersOpen}
-                className="vault-surface inline-flex h-8.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2 text-[11px] font-semibold text-slate-800 transition-colors hover:border-[#1447E6] md:hidden"
+                className="vault-surface inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:border-[#1447E6] md:hidden"
               >
                 <SlidersHorizontal
                   className="h-3.5 w-3.5 text-[var(--accent-text)]"
@@ -1179,10 +1207,11 @@ export function StoreFilterBar({
                 )}
               </button>
             </div>
-          </div>
+        </div>
 
-          {/* Tier 2: Tìm nhanh theo mục (replaces old Dịch vụ filter — scrolls smoothly to section without hiding others) + Desktop Price/Stock */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-200/80 pt-1.5 dark:border-[#243047] sm:gap-2 sm:pt-2">
+        <div className="space-y-1.5 sm:space-y-2.5">
+          {/* Tier 2: Tìm nhanh theo mục (non-sticky on mobile to save viewport height; part of sticky bar on md+) */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5 md:border-t md:border-slate-200/80 md:pt-2 dark:md:border-[#243047]">
             <div
               role="navigation"
               aria-label="Tìm nhanh theo mục"

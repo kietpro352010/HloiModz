@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -57,6 +58,7 @@ import {
   PURCHASE_DIALOG_SCROLL_CLASS,
   type PurchaseModalProps,
 } from "@/components/store/PurchaseModal";
+import { RobloxUsernameVerifyCard } from "@/components/store/RobloxUsernameVerifyCard";
 import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import { buildShopQrImageUrls } from "@/lib/payments/vietqr";
 import type { Deposit } from "@/lib/supabase/types";
@@ -1609,12 +1611,17 @@ export default function PurchaseModalDialog({
                     const isEmailField =
                       !inputAttrs.isSensitive &&
                       isEmailServiceField(field.id, field.label);
+                    const isRobloxUsernameField =
+                      !inputAttrs.isSensitive &&
+                      !isEmailField &&
+                      (field.id === "game_username" ||
+                        isBoostingAccountFieldMatch(field, "username"));
                     const canOfferRecentIdFill =
                       !inputAttrs.isSensitive &&
                       !isEmailField &&
                       recentGameId.length > 0 &&
                       !(serviceInputs[field.id] ?? "").trim() &&
-                      (isBoostingAccountFieldMatch(field, "username") ||
+                      (isRobloxUsernameField ||
                         field.id.toLowerCase().includes("uid") ||
                         field.label.toLowerCase().includes("uid") ||
                         field.label.toLowerCase().includes("tên nhân vật"));
@@ -1699,6 +1706,45 @@ export default function PurchaseModalDialog({
                                   : "border-slate-200"
                               }`}
                             />
+                          ) : isRobloxUsernameField ? (
+                            <input
+                              id={fieldInputId}
+                              type="text"
+                              required={field.required !== false}
+                              maxLength={100}
+                              disabled={isPending}
+                              autoComplete="username"
+                              autoCorrect="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              aria-invalid={showErr || undefined}
+                              aria-describedby={showErr ? fieldErrId : undefined}
+                              value={fieldVal}
+                              onBlur={() =>
+                                setTouchedServiceFields((prev) => ({
+                                  ...prev,
+                                  [field.id]: true,
+                                }))
+                              }
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                setServiceInputs((prev) => ({
+                                  ...prev,
+                                  [field.id]: nextVal,
+                                }));
+                                setServiceConfirmChecked(false);
+                                setErrorMsg(null);
+                              }}
+                              placeholder={
+                                field.placeholder ||
+                                "Nhập đúng Username Roblox (VD: ZeroxPlayerVN)"
+                              }
+                              className={`h-10 w-full rounded-lg border bg-[var(--bg-primary)] px-3 text-xs text-slate-900 placeholder:text-slate-500 ${
+                                showErr
+                                  ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
+                                  : "border-slate-200"
+                              }`}
+                            />
                           ) : (
                             <textarea
                               id={fieldInputId}
@@ -1774,6 +1820,20 @@ export default function PurchaseModalDialog({
                             </button>
                           )}
                         </div>
+                        {isRobloxUsernameField && (
+                          <RobloxUsernameVerifyCard
+                            username={fieldVal}
+                            disabled={isPending}
+                            onApplyCanonicalUsername={(canonical) => {
+                              setServiceInputs((prev) => ({
+                                ...prev,
+                                [field.id]: canonical,
+                              }));
+                              setServiceConfirmChecked(false);
+                              setErrorMsg(null);
+                            }}
+                          />
+                        )}
                         {inputAttrs.isSensitive && !showErr && (
                           <p className="inline-flex items-center gap-1 text-[10.5px] text-sky-700 dark:text-sky-300">
                             <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
@@ -2247,12 +2307,12 @@ export default function PurchaseModalDialog({
                                 if (!qrSrc) return null;
                                 return (
                                   <div className="mx-auto shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 sm:mx-0">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
+                                    <Image
                                       src={qrSrc}
                                       alt="Mã VietQR nạp nhanh"
                                       width={128}
                                       height={128}
+                                      unoptimized
                                       onError={() => {
                                         if (!inlineQrUseFallback) {
                                           setInlineQrUseFallback(true);

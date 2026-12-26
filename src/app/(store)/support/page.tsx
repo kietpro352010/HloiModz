@@ -447,6 +447,42 @@ export default async function SupportPage() {
         </div>
       )}
 
+      {/* Official Anti-Scam & 24h Warranty Transparency Box */}
+      <section
+        aria-label="Cảnh báo giả mạo & Quy tắc bảo hành 24h"
+        data-testid="support-warranty-rules"
+        className="grid gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/45 p-4 text-xs dark:border-blue-500/30 dark:bg-blue-500/10 sm:grid-cols-2 sm:p-5"
+      >
+        <div className="space-y-1.5">
+          <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+            <span>Nhận diện chính chủ {settings.store_name}</span>
+          </p>
+          <ul className="list-disc space-y-1 pl-4 leading-relaxed text-slate-700 dark:text-slate-300">
+            <li>
+              Chỉ dùng <strong>Zalo 0338.847.237</strong>, <strong>TikTok @zeroxhl</strong> và mục Chat hỗ trợ trực tiếp trên website.
+            </li>
+            <li>
+              Tuyệt đối <strong>không nhắn tin trước</strong> xin mật khẩu, mã OTP hay chuyển khoản ngoài VietQR hiển thị trên web.
+            </li>
+          </ul>
+        </div>
+        <div className="space-y-1.5">
+          <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>Quy tắc bảo hành 24h minh bạch</span>
+          </p>
+          <ul className="list-disc space-y-1 pl-4 leading-relaxed text-slate-700 dark:text-slate-300">
+            <li>
+              <strong>Acc Random / Acc Game:</strong> Vui lòng quay video liền mạch từ lúc mở đơn đến lúc đăng nhập game để được đổi/hoàn trong 24h nếu sai thông tin.
+            </li>
+            <li>
+              <strong>Cày thuê &amp; Gift:</strong> Kiểm tra kỹ tên nick Roblox (có nút tự kiểm tra Avatar ngay lúc đặt); không đăng nhập game khi đơn đang chạy.
+            </li>
+          </ul>
+        </div>
+      </section>
+
       {/* 4-Column Self-Service Quick Actions */}
       <section aria-labelledby="self-service-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-2">

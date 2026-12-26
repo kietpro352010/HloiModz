@@ -177,7 +177,7 @@ export function ProductGridAnimated({
             data-store-section={section.meta.id}
             data-testid={`store-section-${section.meta.id}`}
             aria-labelledby={`${section.meta.id}-heading`}
-            className="scroll-mt-40 space-y-3 sm:scroll-mt-44 sm:space-y-4"
+            className="scroll-mt-28 space-y-3 sm:scroll-mt-44 sm:space-y-4"
           >
             <div
               className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-[var(--bg-secondary)] px-3 py-2.5 shadow-2xs transition-all duration-300 dark:border-[#272D3D] sm:rounded-2xl sm:px-5 sm:py-3.5 ${

@@ -572,10 +572,10 @@ export function ProductCard({
             </p>
           )}
 
-          {/* Quiet inline clarity metadata — eliminates redundant stacked pill clutter */}
+          {/* Quiet inline clarity metadata — hidden on cramped mobile 2-col cards, clean on sm+ */}
           <div
             data-testid="product-card-clarity-strip"
-            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500 sm:text-[11px]"
+            className="hidden flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500 sm:flex sm:text-[11px]"
           >
             <span
               className={`inline-flex items-center gap-1 font-medium ${
@@ -740,7 +740,7 @@ export function ProductCard({
             <Link
               href={`/store/${product.slug}`}
               prefetch={false}
-              className={`inline-flex h-7.5 w-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[10.5px] font-semibold transition hover:brightness-105 active:scale-[0.98] sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-xl sm:px-3.5 sm:text-xs ${
+              className={`inline-flex h-9 w-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-[11.5px] font-semibold transition hover:brightness-105 active:scale-[0.98] sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs ${
                 isMaintenance
                   ? "border border-slate-200 bg-slate-100 text-slate-500"
                   : isOutOfStock

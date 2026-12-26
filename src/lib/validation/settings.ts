@@ -704,7 +704,7 @@ Vì sản phẩm số được giao ngay nội dung sau khi thanh toán, đơn h
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   store_name: "Shop ZeroxHL",
   store_tagline:
-    "Cày Thuê Blox Fruits, Robux 120h (25K/100R$), Gamepass & Trái Vĩnh Viễn",
+    "Cày Thuê Blox Fruits (9 Chủ Đề), Robux 120h (23K/100R$), Gamepass, 35 Trái Perm & 21 Trái Rương",
   logo_url: "/images/brand/zeroxhl-logo.webp",
   favicon_url: "/images/brand/zeroxhl-icon-192.png",
   og_image_url: "/images/brand/zeroxhl-logo.webp",
@@ -731,7 +731,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
     title: "Cày Thuê Blox Fruits, Acc Random & Robux 120h",
     subtitle:
-      "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K), Gamepass/Vật phẩm, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê chất lượng từ 15K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
+      "3 mục rõ ràng (185 gói): Robux 120h (23K → 19.5K), 18 Gamepass/Bundle, 35 Trái Perm & 21 Trái Rương; 9 chủ đề Cày Thuê từ 15K (có Kiểm tra nick Roblox) và 3 hạng Random Acc 9K–49K.",
     primary_cta_label: "Xem cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp ví",
@@ -895,6 +895,7 @@ const LEGACY_SEED_VALUES = {
     "Cày Thuê Blox Fruits từ 5K (Combo 160K) · Acc Random 9K / 29K / 49K · Robux 120h (25K/100R$) · Gamepass & Trái Vĩnh Viễn",
     "Cày Thuê Blox Fruits từ 5K · Acc Random 9K / 29K / 49K (24/7) · Robux 120h (25K → 22.5K → 20K/100R$) · Gamepass & Trái Vĩnh Viễn",
     "Cày Thuê Blox Fruits từ 8K · Trái Rương (16 trái) · Robux 120h (25K → 22.5K → 20K/100R$) · Gamepass & Vật Phẩm · Acc Random 9K / 29K / 49K",
+    "Cày Thuê Blox Fruits, Robux 120h (25K/100R$), Gamepass & Trái Vĩnh Viễn",
   ]),
   trust1Title: new Set(["Giao Key Trong 1 Giây", "Giao Key Tự Động 24/7", "Kiểm Duyệt & Bàn Giao Kỹ", "Giao Tự Động 24/7"]),
   trust1Desc: new Set([
@@ -975,6 +976,7 @@ const LEGACY_SEED_VALUES = {
     "Đủ 9 chủ đề: Cày thuê từ 5K (Level, Beli/Frag, Mastery/Raid, Vũ Khí/Quest, Tộc Race, Draco), Acc Random 9K/29K/49K (24/7), Robux 120h (25K → 22.5K → 20K) & Gamepass/Perm.",
     "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K) & Gamepass/Perm, 6 chủ đề Cày Thuê Blox Fruits từ 5K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
     "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K), Gamepass/Vật phẩm, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê chất lượng từ 8K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
+    "3 mục rõ ràng: Robux 120h (25K → 22.5K → 20K), Gamepass/Vật phẩm, Trái Perm & Trái Rương; 6 chủ đề Cày Thuê chất lượng từ 15K và 3 hạng Random Acc Mini 9K / Pro 29K / Ultra 49K (24/7).",
   ]),
   heroPrimaryCta: new Set(["Khám phá cửa hàng"]),
   heroSecondaryCta: new Set(["Nạp ví ngay", "Nạp số dư ví"]),

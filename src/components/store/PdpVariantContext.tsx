@@ -104,6 +104,8 @@ export interface PdpVariantContextValue {
   variants: ResolvedPdpVariant[];
   selectVariant: (nextId: string) => void;
   category: { name: string; slug: string } | null;
+  isMultiComboMode: boolean;
+  setIsMultiComboMode: (multi: boolean) => void;
 }
 
 const PdpVariantContext = createContext<PdpVariantContextValue | null>(null);
@@ -129,10 +131,12 @@ export function PdpVariantProvider({
   const [activeId, setActiveId] = useState(initialProductId);
   const [prevInitialId, setPrevInitialId] = useState(initialProductId);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [isMultiComboMode, setIsMultiComboMode] = useState(false);
 
   if (prevInitialId !== initialProductId) {
     setPrevInitialId(initialProductId);
     setActiveId(initialProductId);
+    setIsMultiComboMode(false);
   }
 
   const variantById = useMemo(() => {
@@ -226,8 +230,10 @@ export function PdpVariantProvider({
       variants,
       selectVariant,
       category,
+      isMultiComboMode,
+      setIsMultiComboMode,
     }),
-    [activeVariant, variants, selectVariant, category]
+    [activeVariant, variants, selectVariant, category, isMultiComboMode]
   );
 
   return (
@@ -455,6 +461,25 @@ export function PdpReactiveBuySwitch({
 }) {
   const ctx = useOptionalPdpVariant();
   if (!ctx) return <>{children}</>;
+  if (ctx.isMultiComboMode) {
+    return (
+      <div
+        data-testid="pdp-multi-combo-cta-hint"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/75 px-3.5 py-2.5 text-xs text-slate-700 dark:border-blue-500/35 dark:bg-blue-500/12 dark:text-slate-200"
+      >
+        <span>
+          Đang ở chế độ <strong>Gộp nhiều gói</strong> — bấm <strong>Đặt combo ngay</strong> ở khung chọn gói phía trên.
+        </span>
+        <button
+          type="button"
+          onClick={() => ctx.setIsMultiComboMode(false)}
+          className="shrink-0 font-semibold text-[var(--accent-primary)] hover:underline"
+        >
+          Về đặt 1 gói
+        </button>
+      </div>
+    );
+  }
   const v = ctx.activeVariant;
   const isSelectedAcc = v.gameServiceType === "account";
 
@@ -792,20 +817,28 @@ export function PdpReactiveSafetyAndNotes() {
       )}
 
       {(v.prePurchaseNote || v.publicDownloadUrl) && (
-        <div className="space-y-2.5 text-xs">
+        <div className="space-y-2 text-xs">
           {v.prePurchaseNote && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-900">
-              <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-bold text-amber-900">Lưu ý trước khi mua</p>
-                <p className="mt-0.5 leading-relaxed text-amber-800">
-                  {v.prePurchaseNote}
-                </p>
-              </div>
-            </div>
+            <details className="group rounded-xl border border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-100">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 font-bold [&::-webkit-details-marker]:hidden">
+                <span className="inline-flex items-center gap-2">
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <span>Lưu ý trước khi mua</span>
+                </span>
+                <span className="text-[11px] font-semibold text-amber-700 underline-offset-2 group-open:hidden dark:text-amber-300">
+                  Xem chi tiết
+                </span>
+                <span className="hidden text-[11px] font-semibold text-amber-700 group-open:inline dark:text-amber-300">
+                  Thu gọn
+                </span>
+              </summary>
+              <p className="border-t border-amber-200/70 px-3.5 py-2.5 leading-relaxed text-amber-800 dark:border-amber-500/25 dark:text-amber-200">
+                {v.prePurchaseNote}
+              </p>
+            </details>
           )}
 
           {v.publicDownloadUrl && (
@@ -859,7 +892,7 @@ export function PdpReactiveSpecsSection() {
       id="pdp-specs-section"
       aria-labelledby="product-specs-heading"
       data-testid="product-specs-matrix"
-      className="vault-card scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
+      className="vault-card scroll-mt-32 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
     >
       <div className="mb-4 flex items-center gap-2.5 border-b border-slate-200 pb-3">
         <Cpu

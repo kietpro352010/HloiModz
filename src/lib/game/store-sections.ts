@@ -23,7 +23,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     quickLabel: "Robux & Gamepass",
     shortLabel: "Robux",
     description:
-      "Robux 120h (25K → 22.5K → 20K/100R$), Gamepass & Vật phẩm Robux, Trái Vĩnh Viễn & Trái Lưu Trữ Trong Rương.",
+      "Robux 120h (100/200R$ giá cũ 25K/50K · từ 500R$ rate 23K → 19.5K), Gamepass & Gói Update 2026, 35 Trái Vĩnh Viễn & 21 Trái Rương.",
     tone: "emerald",
   },
   {
@@ -32,7 +32,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     quickLabel: "Cày Thuê",
     shortLabel: "Cày Thuê",
     description:
-      "Đủ 6 chủ đề cày thuê chất lượng từ 15K (Beli 3K/1M · Frag 3K/1K) — theo dõi tiến độ & nhận ảnh bàn giao trực tiếp tại Đơn hàng.",
+      "Đủ 9 chủ đề cày thuê sát giá thị trường (Level tặng Beli, Beli/Frag, Mastery/Raid, Vũ Khí/Leviathan, Race V4, Draco, Bounty, Quest Update 26/27 & Haki).",
     tone: "blue",
   },
   {
@@ -83,8 +83,8 @@ export function classifyProductStoreSection(
     blob.includes("trái rương") ||
     blob.includes("scroll") ||
     blob.includes("2x exp") ||
-    blob.includes("stat refund") ||
-    blob.includes("race reroll")
+    blob.includes("bundle") ||
+    blob.includes("chromatic")
   ) {
     return "sec-robux";
   }

@@ -49,6 +49,7 @@ import {
 } from "@/app/(store)/cart/actions";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
+import { RobloxUsernameVerifyCard } from "@/components/store/RobloxUsernameVerifyCard";
 import {
   broadcastWalletBalanceSync,
   subscribeWalletBalanceSync,
@@ -1350,6 +1351,14 @@ export function CartPageClient({
                       placeholder="VD: ZeroxPlayerVN"
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-white"
                     />
+                    <RobloxUsernameVerifyCard
+                      username={sharedUsername}
+                      disabled={isPending}
+                      onApplyCanonicalUsername={(canonical) => {
+                        setSharedUsername(canonical);
+                        setSharedAppliedCount(null);
+                      }}
+                    />
                   </div>
 
                   <div>
@@ -1401,7 +1410,7 @@ export function CartPageClient({
                       htmlFor={`${formIdPrefix}-shared-2fa`}
                       className="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-200"
                     >
-                      Mã dự phòng 2FA (nếu bật)
+                      Mã dự phòng 2FA (3–5 mã nếu bật)
                     </label>
                     <div className="relative flex items-center">
                       <input
@@ -1418,7 +1427,7 @@ export function CartPageClient({
                           setSharedBackupCode(e.target.value);
                           setSharedAppliedCount(null);
                         }}
-                        placeholder="Không bắt buộc"
+                        placeholder="3–5 mã dự phòng (tùy chọn)"
                         className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-9 pl-2.5 text-xs text-slate-900 placeholder:text-slate-400 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-white"
                       />
                       <button
@@ -1802,6 +1811,11 @@ export function CartPageClient({
                             const isEmailField =
                               !isSensitive &&
                               isEmailServiceField(field.id, field.label);
+                            const isRobloxUsernameField =
+                              !isSensitive &&
+                              !isEmailField &&
+                              (field.id === "game_username" ||
+                                isBoostingAccountFieldMatch(field, "username"));
                             const isRevealed = Boolean(
                               revealedServiceFields[revealKey]
                             );
@@ -1865,6 +1879,46 @@ export function CartPageClient({
                                       }}
                                       placeholder={field.placeholder || field.label}
                                       className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pr-11 pl-2.5 text-xs text-slate-900 placeholder:text-slate-500 ${
+                                        isFieldInvalid
+                                          ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
+                                          : "border-slate-200"
+                                      }`}
+                                    />
+                                  ) : isRobloxUsernameField ? (
+                                    <input
+                                      id={fieldInputId}
+                                      type="text"
+                                      maxLength={100}
+                                      disabled={isPending}
+                                      autoComplete="username"
+                                      autoCorrect="off"
+                                      autoCapitalize="none"
+                                      spellCheck={false}
+                                      aria-invalid={isFieldInvalid || undefined}
+                                      aria-describedby={
+                                        isFieldInvalid ? fieldErrorId : undefined
+                                      }
+                                      value={fieldVal}
+                                      onBlur={() =>
+                                        setTouchedServiceFields((prev) => ({
+                                          ...prev,
+                                          [revealKey]: true,
+                                        }))
+                                      }
+                                      onChange={(e) => {
+                                        setServiceConfirmChecked(false);
+                                        updateCartItem(item.productId, {
+                                          serviceInputs: {
+                                            ...item.serviceInputs,
+                                            [field.id]: e.target.value,
+                                          },
+                                        });
+                                      }}
+                                      placeholder={
+                                        field.placeholder ||
+                                        "Username Roblox (VD: ZeroxPlayerVN)"
+                                      }
+                                      className={`h-10 w-full rounded-lg border bg-[var(--bg-primary)] px-2.5 text-xs text-slate-900 placeholder:text-slate-500 ${
                                         isFieldInvalid
                                           ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
                                           : "border-slate-200"
@@ -1946,6 +2000,21 @@ export function CartPageClient({
                                     </button>
                                   )}
                                 </div>
+                                {isRobloxUsernameField && (
+                                  <RobloxUsernameVerifyCard
+                                    username={fieldVal}
+                                    disabled={isPending}
+                                    onApplyCanonicalUsername={(canonical) => {
+                                      setServiceConfirmChecked(false);
+                                      updateCartItem(item.productId, {
+                                        serviceInputs: {
+                                          ...item.serviceInputs,
+                                          [field.id]: canonical,
+                                        },
+                                      });
+                                    }}
+                                  />
+                                )}
                                 {isFieldInvalid && validationErr && (
                                   <div id={fieldErrorId} className="mt-1 space-y-1">
                                     <p role="alert" className="text-[11px] text-rose-700">

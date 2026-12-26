@@ -40,7 +40,7 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
     stepBadge: "01 · Chọn dịch vụ",
     title: "Chọn gói Cày Thuê, Acc Random & Robux 120h",
     description:
-      "3 mục dọc rõ ràng (127 gói): Robux 120h, Gamepass/Scrolls, 36 Trái Perm (≥300R$) & Trái Rương; 6 chủ đề Cày Thuê từ 15K & 3 hạng Random Acc (9K/29K/49K).",
+      "3 mục dọc rõ ràng (185 gói): Robux 120h (23K→19.5K), 18 Gamepass/Bundle, 35 Trái Perm (≥500R$) & 21 Trái Rương; 9 chủ đề Cày Thuê & 3 hạng Random Acc (9K/29K/49K).",
   },
   {
     src: "",
@@ -133,7 +133,7 @@ function CleanOceanSlideGraphic({
           </span>
           <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>3 mục · 127 gói</span>
+            <span>3 mục · 185 gói</span>
           </span>
         </div>
 
@@ -151,10 +151,10 @@ function CleanOceanSlideGraphic({
               Cày Max Level 2800
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-[#60A5FA]">
-              160.000 ₫
+              170.000 ₫
             </p>
             <p className="mt-1 truncate text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-              Tặng +100M Beli (~240K)
+              Tặng +80M Beli (~280K)
             </p>
           </div>
 
@@ -163,7 +163,7 @@ function CleanOceanSlideGraphic({
               ROBUX 120H
             </span>
             <p className="mt-1 truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
-              25K → 22.5K → 20K
+              23K → 21K → 19.5K
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
               25.000 ₫

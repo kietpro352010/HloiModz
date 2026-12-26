@@ -11,7 +11,7 @@ import {
 import { normalizeSupabaseUrl } from "@/lib/supabase/url";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
-export const LOCAL_CATALOG_ASSET_VERSION = "r16";
+export const LOCAL_CATALOG_ASSET_VERSION = "r17";
 
 /**
  * Appends a version query token to local `/images/catalog/*` and `/images/brand/*`

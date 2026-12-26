@@ -1081,7 +1081,7 @@ async function ProductDetailContent({
       />
 
       <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-        <div className="min-w-0 flex-1 overflow-x-auto [&_ol]:flex-nowrap [&_ol]:whitespace-nowrap">
+        <div className="min-w-0 flex-1 overflow-hidden [&_ol]:flex-nowrap [&_ol]:whitespace-nowrap">
           <BreadcrumbNav
             baseUrl={baseUrl}
             items={[
@@ -1388,7 +1388,7 @@ async function ProductDetailContent({
         id="pdp-steps-section"
         aria-labelledby="pdp-steps-heading"
         data-testid="pdp-buying-steps"
-        className="vault-card scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6"
+        className="vault-card scroll-mt-32 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6"
       >
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 sm:mb-3.5 sm:pb-3">
           <h2
@@ -1557,7 +1557,7 @@ async function ProductDetailContent({
       <section
         id="pdp-description-section"
         aria-labelledby="product-description-heading"
-        className="vault-card scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
+        className="vault-card scroll-mt-32 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
       >
         <h2
           id="product-description-heading"
@@ -1576,7 +1576,7 @@ async function ProductDetailContent({
           <section
             id="pdp-reviews-section"
             aria-labelledby="reviews-heading"
-            className="vault-card scroll-mt-24 space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
+            className="vault-card scroll-mt-32 space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div>

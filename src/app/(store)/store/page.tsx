@@ -232,7 +232,7 @@ async function StoreCatalogContent({
 
   const hasCategoryCounts =
     Object.keys(homeSnapshot.categoryCounts).length > 0;
-  const filterCategories = result.categories
+  const rawFilterCategories = result.categories
     .filter(
       (c) =>
         !hasCategoryCounts ||
@@ -244,6 +244,8 @@ async function StoreCatalogContent({
       name: c.name,
       slug: c.slug,
     }));
+  const filterCategories =
+    rawFilterCategories.length > 1 ? rawFilterCategories : [];
   const categoryMap = new Map(result.categories.map((c) => [c.id, c.name]));
   const activeCategoryName = categorySlug
     ? result.categories.find((c) => c.slug === categorySlug)?.name ?? null

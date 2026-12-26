@@ -15,7 +15,8 @@ export type RateLimitPresetName =
   | "purchase"
   | "status"
   | "search"
-  | "coupon";
+  | "coupon"
+  | "roblox_lookup";
 
 export interface RateLimitPreset {
   limit: number;
@@ -31,6 +32,7 @@ export const RATE_LIMIT_PRESETS: Record<RateLimitPresetName, RateLimitPreset> = 
   status: { limit: 30, windowSeconds: 60 },
   search: { limit: 45, windowSeconds: 60 },
   coupon: { limit: 15, windowSeconds: 60 },
+  roblox_lookup: { limit: 20, windowSeconds: 60 },
 };
 
 export interface RateLimitResult {

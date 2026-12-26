@@ -726,7 +726,7 @@ export default async function HomePage() {
                 {settings.hero.title}
               </h1>
 
-              <p className="home-stagger-3 max-w-2xl text-pretty text-[11.5px] leading-snug text-slate-600 sm:text-base sm:leading-relaxed">
+              <p className="home-stagger-3 line-clamp-2 max-w-2xl text-pretty text-[11.5px] leading-snug text-slate-600 sm:line-clamp-none sm:text-base sm:leading-relaxed">
                 {settings.hero.subtitle}
               </p>
 
@@ -799,7 +799,7 @@ export default async function HomePage() {
             </div>
 
             {showRightPanel && (
-              <div className="home-stagger-3 relative min-w-0 lg:col-span-5">
+              <div className="home-stagger-3 relative hidden min-w-0 lg:col-span-5 lg:block">
                 {rightPanelMode === "custom_banner" && safeBannerUrl ? (
                   wrapWithOptionalLink(
                     settings.hero.banner_href,
@@ -907,10 +907,10 @@ export default async function HomePage() {
                       Cày thuê
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      Blox Fruits từ 15K
+                      9 chủ đề · từ 15K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Tách rõ 6 chủ đề chất lượng từ 15K: Level, Beli/Frag, Mastery/Raid, Vũ Khí/Quest, Tộc Race &amp; Draco — gửi ảnh bàn giao tại Đơn hàng.
+                      9 chủ đề cày tay từ 15K: Level, Beli/Frag, Mastery/Raid, Vũ Khí, Tộc V4, Draco, Bounty, Update 26/27 &amp; Haki — gửi ảnh bàn giao tại Đơn hàng.
                     </p>
                   </div>
                 </div>
@@ -979,10 +979,10 @@ export default async function HomePage() {
                       Robux &amp; Vật phẩm
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      25K→20K · Gift
+                      23K→19.5K · Gift
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Robux 120h (25K → 22.5K → 20K/100R$), 14 Gamepass &amp; Vật phẩm Robux, 36 Trái Vĩnh Viễn (≥300R$) &amp; 16 Trái Lưu Trữ Trong Rương.
+                      Robux 120h (23K → 19.5K/100R$), 18 Gamepass &amp; Bundle 2026, 35 Trái Vĩnh Viễn (≥500R$) &amp; 21 Trái Lưu Trữ Trong Rương.
                     </p>
                   </div>
                 </div>
@@ -1007,13 +1007,14 @@ export default async function HomePage() {
             {[
               { label: "Robux 120h", q: "Robux", hot: true },
               { label: "Trái Rương", q: "Trái Rương", hot: true },
+              { label: "Bounty & Haki", q: "Bounty", hot: true },
               { label: "Acc Random 9K–49K", q: "Acc Random", hot: false },
-              { label: "Gamepass & Scrolls", q: "Gamepass", hot: false },
+              { label: "Gamepass & Bundle", q: "Gamepass", hot: false },
               { label: "Trái Vĩnh Viễn", q: "Trái Vĩnh Viễn", hot: false },
               { label: "Cày Level", q: "Level", hot: false },
               { label: "Beli & Frag", q: "Beli", hot: false },
-              { label: "Mastery & Raid", q: "Mastery", hot: false },
-              { label: "CDK / Boss", q: "CDK", hot: false },
+              { label: "Update 26/27", q: "Tyrant", hot: false },
+              { label: "CDK / Leviathan", q: "CDK", hot: false },
               { label: "Tộc V4 & Draco", q: "V4", hot: false },
             ].map((pill) => (
               <Link
@@ -1033,7 +1034,7 @@ export default async function HomePage() {
             ))}
           </nav>
 
-          {/* Row 2: Live Game Categories Hub (only show categories that have active products) */}
+          {/* Row 2: Live Game Categories Hub (only show when >= 2 active games exist to avoid single-game clutter) */}
           {(() => {
             const hasCategoryCounts =
               Object.keys(homeSnapshot.categoryCounts).length > 0;
@@ -1042,7 +1043,7 @@ export default async function HomePage() {
                   (cat) => (homeSnapshot.categoryCounts[cat.id] ?? 0) > 0
                 )
               : homeSnapshot.categories;
-            if (activeCategories.length === 0) return null;
+            if (activeCategories.length <= 1) return null;
             return (
               <nav
                 aria-label="Chọn nhanh tựa game"
@@ -1081,6 +1082,36 @@ export default async function HomePage() {
               </nav>
             );
           })()}
+          {/* Row 3: Compact Mythical Fruit Buyback Strip */}
+          <div
+            data-testid="home-fruit-buyback-strip"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/70 px-3 py-2.5 text-xs dark:border-amber-500/30 dark:bg-amber-500/10 sm:rounded-2xl sm:px-4 sm:py-3"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-600 dark:border-amber-500/35 dark:bg-[#161B26] dark:text-amber-300">
+                <Flame className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Thu mua Trái Mythical giá tốt (Dragon · Kitsune · Magnet · Yeti)
+                </p>
+                <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
+                  Cần bán trái dư trong rương? Nhắn Zalo chính chủ 0338.847.237 để báo giá nhanh.
+                </p>
+              </div>
+            </div>
+            <a
+              href={
+                settings.support.zalo_url?.trim() || "https://zalo.me/0338847237"
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-[11px] font-semibold text-white transition hover:bg-amber-700 sm:h-9 sm:px-3.5 sm:text-xs"
+            >
+              <span>Báo giá Zalo</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </section>
       </HomeScrollReveal>

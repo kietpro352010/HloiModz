@@ -16,6 +16,7 @@ import {
   Shield,
   Sparkles,
   Swords,
+  Trophy,
   Wand2,
   Zap,
 } from "lucide-react";
@@ -68,6 +69,12 @@ function renderGroupIcon(icon: BloxFruitsGroupIconKey) {
       return <Shield className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
     case "chest_fruit":
       return <Package className="h-4 w-4 text-amber-600" aria-hidden="true" />;
+    case "bounty":
+      return <Trophy className="h-4 w-4 text-amber-600" aria-hidden="true" />;
+    case "update_quests":
+      return <Sparkles className="h-4 w-4 text-indigo-600" aria-hidden="true" />;
+    case "haki_ken":
+      return <Eye className="h-4 w-4 text-sky-600" aria-hidden="true" />;
   }
 }
 
@@ -120,7 +127,7 @@ export function BloxFruitsTemplateModal({
               </span>
             </p>
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Chia sẵn thành <strong>3 mục dọc trên Cửa hàng (13 thẻ · 127 gói)</strong>: <strong>Mục 1 Robux, Gamepass &amp; Trái</strong> (Robux 120h 25K → 22.5K → 20K, 7 Gamepass + 7 Vật phẩm Robux, đủ 36 Trái Vĩnh Viễn ≥300R$ &amp; 16 Trái Lưu Trữ Trong Rương), <strong>Mục 2 Cày Thuê</strong> (6 chủ đề chất lượng từ 15K, Beli 3K/1M · Frag 3K/1K, gộp gọn V1→V3 &amp; V4 đồng giá mọi tộc) và <strong>Mục 3 Random Acc</strong> (3 thẻ riêng Mini 9K / Pro 29K / Ultra 49K giao tự động 24/7).
+              Chia sẵn thành <strong>3 mục dọc trên Cửa hàng (16 thẻ · {totalTemplates} gói)</strong>: <strong>Mục 1 Robux, Gamepass &amp; Trái</strong> (Robux 120h 100/200R$ giá cũ · từ 500R$ rate 23K→19.5K, 18 Gamepass &amp; Gói Update 100% Gift được, 35 Trái Perm tròn 5/0 &amp; 21 Trái Rương từ 20K), <strong>Mục 2 Cày Thuê</strong> (9 chủ đề gồm Level tặng Beli, Beli/Frag, Mastery/Raid, Vũ Khí/Leviathan, Race V4, Draco, Bounty, Quest Update 26/27 &amp; Haki) và <strong>Mục 3 Random Acc</strong> (Mini 9K / Pro 29K / Ultra 49K giao tự động 24/7).
             </p>
           </div>
 

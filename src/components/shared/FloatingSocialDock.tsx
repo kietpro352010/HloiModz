@@ -444,7 +444,7 @@ export function FloatingSocialDock({
       aria-label="Trung tâm hỗ trợ nhanh & Cộng đồng"
       data-testid="floating-social-dock"
       className={`fixed right-3 ${
-        isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-[4.35rem]"
+        isProductDetailRoute ? "bottom-[5.25rem]" : "bottom-[4.35rem]"
       } z-50 flex max-h-[calc(100dvh-5.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] lg:right-5 lg:bottom-5 lg:max-h-[calc(100dvh-1.5rem)] print:hidden`}
     >
       {launcherOpen && (
