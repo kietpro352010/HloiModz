@@ -11,6 +11,25 @@ import {
 import { normalizeSupabaseUrl } from "@/lib/supabase/url";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
+export const LOCAL_CATALOG_ASSET_VERSION = "r16";
+
+/**
+ * Appends a version query token to local `/images/catalog/*` and `/images/brand/*`
+ * paths at render time so returning browsers immediately bypass any legacy
+ * 1-year `immutable` disk cache entries after real-image replacements.
+ */
+export function withLocalCatalogAssetVersion(url: string): string {
+  const trimmed = url.trim();
+  if (
+    (trimmed.startsWith("/images/catalog/") ||
+      trimmed.startsWith("/images/brand/")) &&
+    !trimmed.includes("?")
+  ) {
+    return `${trimmed}?v=${LOCAL_CATALOG_ASSET_VERSION}`;
+  }
+  return trimmed;
+}
+
 /**
  * Chuẩn hóa kiểm tra URL ảnh/video sản phẩm và trích xuất danh sách media + thông số mua hàng an toàn.
  */

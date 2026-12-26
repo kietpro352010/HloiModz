@@ -20,7 +20,10 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import { GAME_SERVICE_TYPE_META } from "@/lib/game/presets";
 import type { GameServiceType } from "@/lib/supabase/types";
-import { parseProductMediaItems } from "@/lib/utils/product-media";
+import {
+  parseProductMediaItems,
+  withLocalCatalogAssetVersion,
+} from "@/lib/utils/product-media";
 
 export interface ProductGalleryProps {
   productName: string;
@@ -177,7 +180,7 @@ export function ProductGallery({
                   className="ket-fade-up relative h-full w-full"
                 >
                   <Image
-                    src={activeItem.url}
+                    src={withLocalCatalogAssetVersion(activeItem.url)}
                     alt={`${productName} — ảnh ${safeIndex + 1}`}
                     fill
                     priority={safeIndex === 0}
@@ -377,7 +380,7 @@ export function ProductGallery({
                     </span>
                   ) : (
                     <Image
-                      src={item.url}
+                      src={withLocalCatalogAssetVersion(item.url)}
                       alt={`${productName} thumbnail ${index + 1}`}
                       fill
                       sizes="(max-width: 640px) 25vw, 120px"
@@ -437,7 +440,7 @@ export function ProductGallery({
                 />
               ) : (
                 <Image
-                  src={activeItem.url}
+                  src={withLocalCatalogAssetVersion(activeItem.url)}
                   alt={`${productName} — ảnh phóng to ${safeIndex + 1}`}
                   fill
                   sizes="96vw"
@@ -489,7 +492,7 @@ export function ProductGallery({
                         </span>
                       ) : (
                         <Image
-                          src={item.url}
+                          src={withLocalCatalogAssetVersion(item.url)}
                           alt=""
                           fill
                           sizes="80px"

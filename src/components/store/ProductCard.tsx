@@ -40,6 +40,7 @@ import {
   isSafeProductImageUrl,
   parseProductGalleryUrls,
   parseProductSpecs,
+  withLocalCatalogAssetVersion,
 } from "@/lib/utils/product-media";
 
 export { isSafeProductImageUrl };
@@ -328,7 +329,7 @@ export function ProductCard({
         <div className="relative block h-full w-full">
           {isSafeProductImageUrl(product.thumbnail_url) ? (
             <Image
-              src={product.thumbnail_url}
+              src={withLocalCatalogAssetVersion(product.thumbnail_url)}
               alt={product.name}
               fill
               priority={priority}

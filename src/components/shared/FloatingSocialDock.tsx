@@ -445,7 +445,7 @@ export function FloatingSocialDock({
       data-testid="floating-social-dock"
       className={`fixed right-3 ${
         isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-[4.35rem]"
-      } z-40 flex max-h-[calc(100dvh-5.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] lg:right-5 lg:bottom-5 lg:max-h-[calc(100dvh-1.5rem)] print:hidden`}
+      } z-50 flex max-h-[calc(100dvh-5.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] lg:right-5 lg:bottom-5 lg:max-h-[calc(100dvh-1.5rem)] print:hidden`}
     >
       {launcherOpen && (
         <div
@@ -454,7 +454,7 @@ export function FloatingSocialDock({
           role="dialog"
           data-testid="floating-support-dialog"
           aria-label="Hỗ trợ khách hàng & Cộng đồng"
-          className="ket-pop-in vault-card scroll-panel max-h-[calc(100dvh-10.5rem)] w-[min(21.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-xs shadow-xl sm:p-4 lg:max-h-[calc(100dvh-6.5rem)]"
+          className="scroll-panel max-h-[calc(100dvh-10.5rem)] w-[min(21.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border-[1.5px] border-slate-900/75 bg-white p-3.5 text-xs shadow-2xl dark:border dark:border-[#2F3E5B] dark:bg-[#111622] sm:p-4 lg:max-h-[calc(100dvh-6.5rem)]"
         >
           <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
             <div>

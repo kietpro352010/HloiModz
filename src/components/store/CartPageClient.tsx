@@ -83,6 +83,7 @@ import {
   isSafeProductImageUrl,
   roundUpToDepositStep,
   safeRandomUUID,
+  withLocalCatalogAssetVersion,
 } from "@/lib/utils/product-media";
 import type {
   CheckoutCartActionSuccessData,
@@ -1609,7 +1610,7 @@ export function CartPageClient({
                           className="relative mt-0.5 h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200/90 bg-slate-100 dark:border-[#272D3D] dark:bg-[#0D1321] sm:h-14 sm:w-20"
                         >
                           <Image
-                            src={item.thumbnailUrl}
+                            src={withLocalCatalogAssetVersion(item.thumbnailUrl)}
                             alt={item.name}
                             fill
                             sizes="80px"

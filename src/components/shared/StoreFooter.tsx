@@ -11,6 +11,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
+import { withLocalCatalogAssetVersion } from "@/lib/utils/product-media";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import type { FloatingDockButton } from "@/lib/validation/settings";
 
@@ -122,7 +123,7 @@ export function StoreFooter({
               {safeLogoUrl ? (
                 <span className="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-full border border-purple-500/40 bg-slate-950">
                   <Image
-                    src={safeLogoUrl}
+                    src={withLocalCatalogAssetVersion(safeLogoUrl)}
                     alt={storeName}
                     fill
                     sizes="32px"

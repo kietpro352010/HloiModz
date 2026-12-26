@@ -24,6 +24,7 @@ import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { useCartItemCount } from "@/lib/store/cart";
+import { withLocalCatalogAssetVersion } from "@/lib/utils/product-media";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 export interface StoreHeaderProps {
@@ -188,7 +189,7 @@ export function StoreHeader({
             {safeLogoUrl ? (
               <span className="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-full border border-purple-500/40 bg-slate-950 shadow-xs sm:h-9 sm:w-9">
                 <Image
-                  src={safeLogoUrl}
+                  src={withLocalCatalogAssetVersion(safeLogoUrl)}
                   alt={storeName}
                   fill
                   sizes="36px"
