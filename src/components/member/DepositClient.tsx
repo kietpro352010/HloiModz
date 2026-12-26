@@ -292,7 +292,7 @@ export function DepositClient({
   maxAmount,
   bankWebhookConfigured = false,
   bankInfo,
-  storeName = "KetStore",
+  storeName = "Shop ZeroxHL",
   serverNowMs,
   initialDeposits,
   initialWalletSection = "deposit",

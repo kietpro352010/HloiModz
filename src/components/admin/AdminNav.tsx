@@ -210,7 +210,7 @@ export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
 
   const isOwner = role === "admin";
   const roleBadgeLabel = isOwner ? "ADMIN" : "QTV";
-  const brandLabel = isOwner ? "KetStore Admin" : "KetStore Quản trị";
+  const brandLabel = isOwner ? "Shop ZeroxHL Admin" : "Shop ZeroxHL Quản trị";
 
   const navGroups = (["ops", "catalog", "system"] as const)
     .map((groupKey) => ({

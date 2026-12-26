@@ -221,7 +221,7 @@ export async function downloadVietQrReceiptPng(
     ctx.font = "700 18px system-ui, -apple-system, Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
-      (options.storeName?.trim() || "KetStore").toUpperCase(),
+      (options.storeName?.trim() || "Shop ZeroxHL").toUpperCase(),
       width / 2,
       82
     );

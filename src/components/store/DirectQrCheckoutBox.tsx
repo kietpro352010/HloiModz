@@ -79,7 +79,7 @@ export function DirectQrCheckoutBox({
   checkoutIntent = null,
   intentSyncPaused = false,
   intentPausedReason = null,
-  storeName = "KetStore",
+  storeName = "Shop ZeroxHL",
   onSufficientBalance,
   onIntentFulfilled,
   onWalletBalanceSync,

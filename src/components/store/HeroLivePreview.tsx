@@ -129,7 +129,7 @@ function CleanOceanSlideGraphic({
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/20 bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1447E6] shadow-2xs dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#60A5FA] sm:py-1 sm:text-[11px]">
             <Gamepad2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>KetStore</span>
+            <span>Shop ZeroxHL</span>
           </span>
           <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />

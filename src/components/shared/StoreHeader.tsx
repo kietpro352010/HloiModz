@@ -186,12 +186,12 @@ export function StoreHeader({
             className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-lg py-1 text-sm font-bold tracking-tight text-slate-900 transition-colors hover:text-[var(--accent-primary)] sm:shrink-0 sm:gap-2.5"
           >
             {safeLogoUrl ? (
-              <span className="relative flex h-7 w-7 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 sm:h-8 sm:w-8">
+              <span className="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-full border border-purple-500/40 bg-slate-950 shadow-xs sm:h-9 sm:w-9">
                 <Image
                   src={safeLogoUrl}
                   alt={storeName}
                   fill
-                  sizes="32px"
+                  sizes="36px"
                   className="object-cover"
                 />
               </span>

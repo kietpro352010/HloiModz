@@ -111,7 +111,7 @@ async function postDiscordWebhook(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        username: "KetStore Alerts",
+        username: "Shop ZeroxHL Alerts",
         allowed_mentions: { parse: [] },
         embeds: [
           {
@@ -213,7 +213,7 @@ export async function dispatchAdminAlert(
     if (!shouldNotifyKind(data, payload.kind)) return;
 
     const formattedText = [
-      `[KetStore] ${payload.title}`,
+      `[Shop ZeroxHL] ${payload.title}`,
       ...payload.lines,
     ].join("\n");
 
@@ -257,7 +257,7 @@ export async function sendTestAdminAlert(
   >
 ): Promise<{ ok: boolean; message: string }> {
   const stored = await getCachedPrivateAlertSettings();
-  const title = "Kiểm tra kết nối cảnh báo KetStore";
+  const title = "Kiểm tra kết nối cảnh báo Shop ZeroxHL";
   const lines = [
     "Đây là tin nhắn thử nghiệm từ trang Quản trị /admin/settings.",
     `Thời gian: ${new Date().toLocaleString("vi-VN", {
@@ -273,7 +273,7 @@ export async function sendTestAdminAlert(
     const res = await postTelegramMessage(
       effectiveToken,
       effectiveChatId,
-      `[KetStore] ${title}\n${lines.join("\n")}`
+      `[Shop ZeroxHL] ${title}\n${lines.join("\n")}`
     );
     return res.ok
       ? { ok: true, message: "Đã gửi tin nhắn thử tới Telegram Bot thành công." }

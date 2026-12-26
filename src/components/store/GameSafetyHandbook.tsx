@@ -57,7 +57,7 @@ export function GameSafetyHandbook() {
               id="game-safety-handbook-heading"
               className="mt-0.5 text-sm font-bold tracking-tight text-slate-900 sm:text-xl"
             >
-              3 lưu ý nhanh khi giao dịch tại KetStore
+              3 lưu ý nhanh khi giao dịch tại Shop ZeroxHL
             </h2>
           </div>
           <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 sm:inline-flex">

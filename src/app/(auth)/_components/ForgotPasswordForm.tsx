@@ -481,7 +481,7 @@ export function ForgotPasswordForm({
 
             {safeEmail && (
               <a
-                href={`mailto:${safeEmail}?subject=${encodeURIComponent("Yêu cầu cấp lại mật khẩu KetStore")}`}
+                href={`mailto:${safeEmail}?subject=${encodeURIComponent("Yêu cầu cấp lại mật khẩu Shop ZeroxHL")}`}
                 className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                   verifiedExternalChannels.length > 0
                     ? "border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-slate-800 hover:border-slate-200 hover:text-slate-900"

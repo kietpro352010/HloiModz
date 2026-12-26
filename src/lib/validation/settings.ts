@@ -626,7 +626,7 @@ export type FloatingDockButtonIcon = z.infer<typeof FloatingDockButtonIconSchema
 export type FloatingDockButton = z.infer<typeof FloatingDockButtonSchema>;
 
 export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại dịch vụ Game
-Trang web **KetStore** cung cấp nền tảng dịch vụ game bao gồm **Bán Acc tự chọn (#MS) & Acc Random**, **Vật phẩm Ingame / Gamepass** và **Dịch vụ Cày thuê** cho Roblox / Blox Fruits, Free Fire, Liên Quân Mobile và các tựa game khác. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
+Trang web **Shop ZeroxHL** cung cấp nền tảng dịch vụ game bao gồm **Bán Acc tự chọn (#MS) & Acc Random**, **Vật phẩm Ingame / Gamepass** và **Dịch vụ Cày thuê** cho Roblox / Blox Fruits, Free Fire, Liên Quân Mobile và các tựa game khác. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
 
 Các mặt hàng trên cửa hàng được chia thành **2 hình thức xử lý minh bạch**:
 - **Bán Acc giao tự động (24/7):** Thanh toán bằng số dư ví để hệ thống tự động bàn giao thông tin **TK | MK** ngay lập tức (< 1 giây) vào Hóa đơn & mục Đơn hàng.
@@ -634,7 +634,7 @@ Các mặt hàng trên cửa hàng được chia thành **2 hình thức xử l�
 
 ## 2. Tài khoản & Ví điện tử thành viên
 - Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân trên web để tránh tranh chấp quyền sở hữu đơn hàng.
-- Số dư ví trên hệ thống chỉ được dùng để thanh toán dịch vụ niêm yết tại KetStore và không quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền về ví theo chính sách hợp lệ.
+- Số dư ví trên hệ thống chỉ được dùng để thanh toán dịch vụ niêm yết tại Shop ZeroxHL và không quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền về ví theo chính sách hợp lệ.
 - Khi nạp tiền vào Ví qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã nội dung chuyển khoản** hệ thống cấp. Nạp thẻ cào điện thoại nhận 75% mệnh giá và được kiểm duyệt trong khung giờ **08:00–23:00 (GMT+7)**.
 
 ## 3. Quy tắc nhận Acc, Gift Vật phẩm & Cày thuê an toàn
@@ -650,7 +650,7 @@ Các mặt hàng trên cửa hàng được chia thành **2 hình thức xử l�
 - Mọi thắc mắc về Acc lỗi, tiến độ cày thuê hoặc giao dịch nạp ví vui lòng gửi qua **Chat hỗ trợ** tại [/tickets](/tickets) kèm mã đơn hàng và ảnh/video bằng chứng để shop kiểm tra trong khung giờ **08:00–23:00 (GMT+7)** hàng ngày.`;
 
 export const DEFAULT_PRIVACY_MD = `## 1. Cam kết tuân thủ Nghị định 13/2023/NĐ-CP
-**KetStore** tôn trọng và cam kết bảo vệ dữ liệu cá nhân của khách hàng theo đúng tinh thần **Nghị định 13/2023/NĐ-CP** của Chính phủ về bảo vệ dữ liệu cá nhân. Chính sách này giải thích rõ dữ liệu nào được thu thập, mục đích sử dụng và quyền kiểm soát của bạn.
+**Shop ZeroxHL** tôn trọng và cam kết bảo vệ dữ liệu cá nhân của khách hàng theo đúng tinh thần **Nghị định 13/2023/NĐ-CP** của Chính phủ về bảo vệ dữ liệu cá nhân. Chính sách này giải thích rõ dữ liệu nào được thu thập, mục đích sử dụng và quyền kiểm soát của bạn.
 
 ## 2. Dữ liệu chúng tôi thu thập
 Chúng tôi áp dụng nguyên tắc **thu thập tối thiểu** — chỉ lưu trữ những thông tin thực sự cần thiết để vận hành mua bán và bảo hành đơn hàng:
@@ -665,7 +665,7 @@ Dữ liệu của bạn chỉ phục vụ 3 mục đích cốt lõi:
 2. Đối soát nạp tiền ngân hàng VietQR theo mã đơn, xử lý Ticket bảo hành và phòng chống gian lận tài khoản.
 3. Nâng cao độ ổn định kỹ thuật và gửi thông báo quan trọng liên quan trực tiếp đến đơn hàng của bạn.
 
-KetStore **không bán, cho thuê hoặc chia sẻ** thông tin tài khoản, lịch sử mua hàng hay dữ liệu cá nhân của khách hàng cho bên thứ ba phục vụ mục đích quảng cáo.
+Shop ZeroxHL **không bán, cho thuê hoặc chia sẻ** thông tin tài khoản, lịch sử mua hàng hay dữ liệu cá nhân của khách hàng cho bên thứ ba phục vụ mục đích quảng cáo.
 
 ## 4. Lưu trữ & Bảo vệ an toàn thông tin
 - Toàn bộ kết nối giữa trình duyệt và máy chủ được mã hóa qua HTTPS kèm các lớp phòng vệ tiêu chuẩn (CSP, HSTS, X-Frame-Options).
@@ -702,12 +702,12 @@ Vì sản phẩm số được giao ngay nội dung sau khi thanh toán, đơn h
 - Nếu chuyển khoản nạp ví sai nội dung hoặc nhầm số tiền, giữ lại biên lai chuyển khoản và nhắn qua mục [Chat hỗ trợ](/tickets) để shop kiểm tra giúp bạn.`;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  store_name: "KetStore",
+  store_name: "Shop ZeroxHL",
   store_tagline:
     "Cày Thuê Blox Fruits, Robux 120h (25K/100R$), Gamepass & Trái Vĩnh Viễn",
-  logo_url: null,
-  favicon_url: null,
-  og_image_url: null,
+  logo_url: "/images/brand/zeroxhl-logo.webp",
+  favicon_url: "/images/brand/zeroxhl-icon-192.png",
+  og_image_url: "/images/brand/zeroxhl-logo.webp",
   maintenance_mode: false,
   maintenance_message:
     "Hệ thống đang bảo trì định kỳ. Vui lòng quay lại sau ít phút.",
@@ -807,7 +807,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     floating_dock_buttons: [],
     email: "",
     content_md:
-      "## Hỗ trợ khách hàng KetStore\n\nNếu gặp sự cố khi nạp ví hoặc sử dụng sản phẩm đã mua, vui lòng cung cấp mã đơn hàng qua kênh hỗ trợ.",
+      "## Hỗ trợ khách hàng Shop ZeroxHL\n\nNếu gặp sự cố khi nạp ví hoặc sử dụng sản phẩm đã mua, vui lòng cung cấp mã đơn hàng qua kênh hỗ trợ.",
     working_hours_start: "08:00",
     working_hours_end: "23:00",
     anti_phishing_note:

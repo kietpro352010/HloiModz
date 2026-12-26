@@ -2341,7 +2341,7 @@ export function SettingsAdminClient({
               <button
                 type="button"
                 onClick={() => {
-                  const brand = storeName.trim() || "KetStore";
+                  const brand = storeName.trim() || "Shop ZeroxHL";
                   setGeneralDirty(true);
                   setPolicies({
                     terms_md: `## Điều khoản sử dụng ${brand}\n\n- Khách hàng nạp số dư vào ví và thanh toán trực tiếp trên hệ thống.\n- Sản phẩm tự động được bàn giao ngay trong mục **Đơn hàng & Hóa đơn** sau khi thanh toán thành công.\n- Sản phẩm thủ công được xử lý theo thông tin khách cung cấp trong khung giờ hỗ trợ.`,

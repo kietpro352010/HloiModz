@@ -463,7 +463,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
                   {currentTrack.title}
                 </p>
                 <p className="truncate text-[11px] text-slate-500">
-                  {currentTrack.artist || "KetStore Audio"}
+                  {currentTrack.artist || "Shop ZeroxHL Audio"}
                 </p>
               </div>
             </div>

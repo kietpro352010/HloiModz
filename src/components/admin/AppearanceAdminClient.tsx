@@ -110,7 +110,7 @@ const DOCK_BUTTON_PRESETS: ReadonlyArray<{
   },
   {
     icon: "community",
-    label: "Cộng đồng KetStore",
+    label: "Cộng đồng Shop ZeroxHL",
     description: "Nhấn để mở liên kết cộng đồng mới",
     placeholder: "https://...",
     chip: "+ Link khác",
@@ -141,7 +141,7 @@ const HOME_STYLE_PRESETS = [
   {
     id: "digital-247",
     label: "Blox Fruits · Robux 120h",
-    hint: "Mặc định KetStore",
+    hint: "Mặc định Shop ZeroxHL",
     badge: "Blox Fruits · Robux 120h & Cày Thuê",
     title: "Cày Thuê Blox Fruits, Acc Random & Robux 120h",
     subtitle:
@@ -672,7 +672,7 @@ export function AppearanceAdminClient({
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
                 <Sparkles className="h-3.5 w-3.5 text-[#1447E6]" />
-                <span>Cố định chuẩn KetStore Trắng &amp; Xanh Biển</span>
+                <span>Cố định chuẩn Shop ZeroxHL Trắng &amp; Xanh Biển</span>
               </span>
             </div>
 
@@ -787,7 +787,7 @@ export function AppearanceAdminClient({
                         Còn 12 sản phẩm
                       </span>
                       <span className="text-sm font-bold">
-                        KetStore Pro — 30 Ngày
+                        Shop ZeroxHL · Cày Level 1 → Max
                       </span>
                     </div>
                     <p
@@ -1279,7 +1279,7 @@ export function AppearanceAdminClient({
                     Xem nhanh phần đầu Trang chủ
                   </span>
                 </div>
-                <span className="font-mono text-[10px]">ketstore / trang-chu</span>
+                <span className="font-mono text-[10px]">zeroxhl / trang-chu</span>
               </div>
               <div className="space-y-3 p-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#1447E6]">
@@ -2672,7 +2672,7 @@ export function AppearanceAdminClient({
                   onChange={(e) =>
                     setSupport((prev) => ({ ...prev, email: e.target.value }))
                   }
-                  placeholder="support@ketstore.vn"
+                  placeholder="support@zeroxhl.vn"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                 />
               </div>
@@ -3627,7 +3627,7 @@ export function AppearanceAdminClient({
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        {track.artist || "KetStore Audio"} · Thứ tự: {track.sort_order}
+                        {track.artist || "Shop ZeroxHL Audio"} · Thứ tự: {track.sort_order}
                       </p>
                     </div>
                   </div>
@@ -3732,7 +3732,7 @@ export function AppearanceAdminClient({
                 onChange={(e) =>
                   setTrackForm((p) => ({ ...p, artist: e.target.value }))
                 }
-                placeholder="VD: KetStore Studio"
+                placeholder="VD: Shop ZeroxHL Studio"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>

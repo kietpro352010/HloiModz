@@ -167,7 +167,7 @@ export function RegisterForm() {
             result.message ?? "Đăng ký thành công! Bạn có thể đăng nhập ngay.";
           setSuccessMessage(msg);
           dispatchToast({
-            title: "Chào mừng bạn đến với KetStore!",
+            title: "Chào mừng bạn đến với Shop ZeroxHL!",
             description: result.redirectTo
               ? "Tài khoản đã sẵn sàng. Đang chuyển đến trang cá nhân..."
               : msg,

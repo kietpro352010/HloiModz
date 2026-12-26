@@ -626,7 +626,7 @@ export function OrderInvoiceClient({
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;" />
 <meta name="referrer" content="no-referrer" />
-<title>Hóa đơn ${escapeInvoiceHtml(order.order_code)} - KetStore</title>
+<title>Hóa đơn ${escapeInvoiceHtml(order.order_code)} - Shop ZeroxHL</title>
 <style>
   body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #0f172a; margin: 32px; line-height: 1.5; }
   .box { max-width: 720px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px; }
@@ -641,7 +641,7 @@ export function OrderInvoiceClient({
 </head>
 <body>
   <div class="box">
-    <h1>HÓA ĐƠN ĐIỆN TỬ KETSTORE</h1>
+    <h1>HÓA ĐƠN ĐIỆN TỬ SHOP ZEROXHL</h1>
     <p class="meta">Mã đơn: <strong>${escapeInvoiceHtml(order.order_code)}</strong>${batchCode ? ` · Mã lô: <strong>${escapeInvoiceHtml(batchCode)}</strong>` : ""} · Trạng thái: <strong>${escapeInvoiceHtml(ORDER_STATUS_LABELS[order.status])}</strong><br/>Ngày mua (GMT+7): ${escapeInvoiceHtml(formatVnDateTime(order.created_at))} · Khách hàng: ${escapeInvoiceHtml(buyerEmail)}</p>
     <table>
       <tbody>
@@ -656,7 +656,7 @@ export function OrderInvoiceClient({
     ${refundHtml}
     ${deliveryNoteHtml}
     ${keysHtml}
-    <p class="meta">Tài liệu hóa đơn được tải trực tiếp từ tài khoản khách hàng trên KetStore.</p>
+    <p class="meta">Tài liệu hóa đơn được tải trực tiếp từ tài khoản khách hàng trên Shop ZeroxHL.</p>
   </div>
 </body>
 </html>`;
@@ -844,7 +844,7 @@ export function OrderInvoiceClient({
           <div className="space-y-1 sm:space-y-1.5">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text,var(--accent-primary))] sm:gap-2 sm:text-xs print:text-slate-700">
               <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-              <span>Hóa đơn điện tử KetStore</span>
+              <span>Hóa đơn điện tử Shop ZeroxHL</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-lg font-bold tracking-tight sm:text-2xl">

@@ -12,7 +12,7 @@ export async function GET(): Promise<Response> {
   const badge =
     settings.hero.badge ||
     `Acc tự động 24/7 · Cày thuê & Vật phẩm ${hoursStart}–${hoursEnd}`;
-  const title = settings.store_name || "KetStore";
+  const title = settings.store_name || "Shop ZeroxHL";
   const subtitle =
     settings.store_tagline ||
     "Shop Acc Game, Vật Phẩm Ingame & Cày Thuê — Roblox, Blox Fruits, Free Fire, Liên Quân";

@@ -4,7 +4,7 @@ import { LoginForm } from "../_components/LoginForm";
 
 export const metadata: Metadata = {
   title: "Đăng nhập",
-  description: "Đăng nhập tài khoản KetStore để nạp ví và mua sản phẩm.",
+  description: "Đăng nhập tài khoản Shop ZeroxHL để nạp ví và mua sản phẩm.",
 };
 
 function LoginFormSkeleton() {

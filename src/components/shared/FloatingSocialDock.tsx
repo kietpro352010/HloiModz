@@ -214,7 +214,7 @@ const CHANNEL_STYLES: Record<
   community: {
     badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
     hoverBorder: "hover:border-emerald-400/60 hover:bg-emerald-50/70",
-    defaultLabel: "Cộng đồng KetStore",
+    defaultLabel: "Cộng đồng Shop ZeroxHL",
   },
 };
 

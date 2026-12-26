@@ -39,7 +39,7 @@ export default function GlobalError({
           <p className="text-sm text-slate-600">
             {isSkew
               ? "Máy chủ vừa triển khai bản cập nhật mới. Vui lòng bấm Tải lại bản mới (hoặc Ctrl + Shift + R) để đồng bộ và tiếp tục."
-              : "Vui lòng thử tải lại trang. Nếu lỗi tiếp diễn, hãy liên hệ quản trị viên KetStore."}
+              : "Vui lòng thử tải lại trang. Nếu lỗi tiếp diễn, hãy liên hệ quản trị viên Shop ZeroxHL."}
           </p>
           <button
             type="button"

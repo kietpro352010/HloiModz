@@ -37,8 +37,8 @@ export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
-  badge: "BLOX FRUITS · MỚI",
-  text: "Cày Level tặng +10M→100M Beli (trị giá 30K–240K) · Mastery tặng +5M→20M Beli · Sea 3 100K · 1→Max 160K · 36 Trái Perm · Robux 120h 25K→20K",
+  badge: "SHOP ZEROXHL",
+  text: "Cày Thuê Blox Fruits tặng +10M→100M Beli (Level) & +5M→20M Beli (Mastery) · Sea 3 100K · 1→Max 160K · 36 Trái Perm · Robux 120h 25K→20K",
   href: "/store",
 };
 

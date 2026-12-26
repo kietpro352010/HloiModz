@@ -25,7 +25,7 @@ const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>403 · Không có quyền truy cập | KetStore</title>
+  <title>403 · Không có quyền truy cập | Shop ZeroxHL</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; margin: 0; padding: 0; }

@@ -1,5 +1,6 @@
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
@@ -41,12 +42,18 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className="flex flex-col items-center gap-1.5 text-center sm:gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-slate-900/75 bg-[var(--bg-secondary)] px-4 py-1.5 text-xs font-bold tracking-wide text-[var(--text-primary)] shadow-xs transition hover:border-[var(--accent-primary)] dark:border dark:border-[#243047] sm:text-sm"
+            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-slate-900/75 bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-bold tracking-wide text-[var(--text-primary)] shadow-xs transition hover:border-[var(--accent-primary)] dark:border dark:border-[#243047] sm:text-sm"
           >
-            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[var(--accent-solid)] text-white">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="relative flex h-6 w-6 shrink-0 overflow-hidden rounded-full border border-purple-500/40 bg-slate-950">
+              <Image
+                src="/images/brand/zeroxhl-logo.webp"
+                alt="Shop ZeroxHL"
+                fill
+                sizes="24px"
+                className="object-cover"
+              />
             </span>
-            <span>KetStore</span>
+            <span>Shop ZeroxHL</span>
           </Link>
         </div>
 

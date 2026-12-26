@@ -252,7 +252,7 @@ export function ProductGallery({
                   {categoryName?.trim() ||
                     (gameServiceType && gameServiceType !== "other"
                       ? GAME_SERVICE_TYPE_META[gameServiceType].label
-                      : "KetStore")}
+                      : "Shop ZeroxHL")}
                 </span>
               </span>
 
@@ -321,7 +321,7 @@ export function ProductGallery({
                 </span>
               ) : (
                 <span className="hidden font-mono text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 lg:inline">
-                  KetStore
+                  Shop ZeroxHL
                 </span>
               )}
             </div>

@@ -3,7 +3,7 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getSiteSettings();
-  const storeName = settings.store_name || "KetStore";
+  const storeName = settings.store_name || "Shop ZeroxHL";
   const shortName =
     storeName.length <= 16 ? storeName : storeName.slice(0, 16).trim();
 
@@ -19,8 +19,13 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     lang: "vi",
     icons: [
       {
-        src: "/apple-icon",
-        sizes: "180x180",
+        src: "/images/brand/zeroxhl-icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        src: "/images/brand/zeroxhl-icon-512.png",
+        sizes: "512x512",
         type: "image/png",
       },
       {

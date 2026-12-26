@@ -79,7 +79,7 @@ function triggerTextDownload(filename: string, content: string) {
 
 export function buildOrderTxtContent(entries: OrderDeliveryVaultEntry[]): string {
   const lines: string[] = [
-    "KETSTORE — DANH SACH SAN PHAM DA MUA",
+    "SHOP ZEROXHL — DANH SACH SAN PHAM DA MUA",
     `Xuat luc: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`,
     "============================================================",
     "",
@@ -157,7 +157,7 @@ export function BulkOrderKeysDownloadButton({
       onClick={() => {
         const dateTag = new Date().toISOString().slice(0, 10);
         triggerTextDownload(
-          `ketstore-keys-${dateTag}.txt`,
+          `zeroxhl-keys-${dateTag}.txt`,
           buildOrderTxtContent(withDeliverables)
         );
       }}

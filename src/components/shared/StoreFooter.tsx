@@ -111,12 +111,12 @@ export function StoreFooter({
               className="inline-flex min-h-11 items-center gap-2.5 py-1.5 text-sm font-bold text-slate-900 sm:min-h-9 sm:py-1"
             >
               {safeLogoUrl ? (
-                <span className="relative flex h-7 w-7 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                <span className="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-full border border-purple-500/40 bg-slate-950">
                   <Image
                     src={safeLogoUrl}
                     alt={storeName}
                     fill
-                    sizes="28px"
+                    sizes="32px"
                     className="object-cover"
                   />
                 </span>
