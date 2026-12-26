@@ -31,7 +31,6 @@ import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import {
   getUserRoleBadgeLabel,
-  isSellerProfile,
   resolveAdminUiRole,
   type AdminUiRole,
 } from "@/lib/auth/roles";
@@ -47,7 +46,7 @@ function getRoleBadgeClassName(profile: Pick<Profile, "role" | "staff_permission
   if (profile.role === "admin") {
     return "border-[#1447E6]/35 bg-[#1447E6]/15 text-[#1447E6]";
   }
-  if (isSellerProfile(profile) || profile.role === "staff") {
+  if (profile.role === "staff") {
     return "border-sky-200 bg-cyan-500/15 text-sky-700";
   }
   return "border-slate-200 bg-slate-50 text-slate-600";
@@ -312,7 +311,7 @@ export function UsersAdminClient({
           Quản lý Người dùng &amp; Phân quyền
         </h1>
         <p className="text-xs text-slate-500">
-          Quản lý tài khoản khách hàng, Seller (Đối tác bán hàng) &amp; Quản trị viên: khóa/mở khóa, đổi mật khẩu, điều chỉnh ví, phân quyền và xóa tài khoản.
+          Quản lý tài khoản khách hàng, Quản trị viên &amp; Chủ shop: khóa/mở khóa, đổi mật khẩu, điều chỉnh ví, phân quyền và xóa tài khoản.
         </p>
       </div>
 
@@ -348,8 +347,8 @@ export function UsersAdminClient({
         >
           <option value="">Tất cả vai trò</option>
           <option value="member">Khách hàng</option>
-          <option value="seller">Seller (Đối tác)</option>
-          <option value="admin">Quản trị viên</option>
+          <option value="staff">Quản trị viên</option>
+          <option value="admin">Admin (Chủ cửa hàng)</option>
         </select>
 
         <select
@@ -487,20 +486,20 @@ export function UsersAdminClient({
                           Giao dịch
                         </Link>
                       )}
-                      <button
-                        type="button"
-                        disabled={isSelf}
-                        onClick={() => {
-                          setFeedback(null);
-                          setBanTarget(u);
-                          setBanReason("");
-                        }}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-slate-800 disabled:opacity-40"
-                      >
-                        {u.is_banned ? "Mở khóa" : "Khóa"}
-                      </button>
                       {isAdmin && (
                         <>
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            onClick={() => {
+                              setFeedback(null);
+                              setBanTarget(u);
+                              setBanReason("");
+                            }}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-slate-800 disabled:opacity-40"
+                          >
+                            {u.is_banned ? "Mở khóa" : "Khóa"}
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -644,26 +643,25 @@ export function UsersAdminClient({
                               <Eye className="h-3.5 w-3.5" />
                               <span>Chi tiết</span>
                             </button>
-                            <button
-                              type="button"
-                              disabled={isSelf}
-                              onClick={() => {
-                                setFeedback(null);
-                                setBanTarget(u);
-                                setBanReason("");
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                              {u.is_banned ? (
-                                <Unlock className="h-3.5 w-3.5 text-emerald-400" />
-                              ) : (
-                                <Ban className="h-3.5 w-3.5 text-red-400" />
-                              )}
-                              <span>{u.is_banned ? "Mở khóa" : "Khóa"}</span>
-                            </button>
-
                             {isAdmin && (
                               <>
+                                <button
+                                  type="button"
+                                  disabled={isSelf}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setBanTarget(u);
+                                    setBanReason("");
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  {u.is_banned ? (
+                                    <Unlock className="h-3.5 w-3.5 text-emerald-400" />
+                                  ) : (
+                                    <Ban className="h-3.5 w-3.5 text-red-400" />
+                                  )}
+                                  <span>{u.is_banned ? "Mở khóa" : "Khóa"}</span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1100,15 +1098,15 @@ export function UsersAdminClient({
                       ring: "border-slate-200 bg-slate-50",
                     },
                     {
-                      id: "seller",
-                      title: "Seller (Đối tác bán hàng)",
-                      desc: "Đăng bán & quản lý sản phẩm của riêng mình, nạp kho tự động, tạo mã giảm giá riêng cho sản phẩm và giao đơn thủ công của sản phẩm đó. Mọi dòng tiền, nạp ví, ngân hàng & cài đặt đi qua Admin.",
+                      id: "staff",
+                      title: "Quản trị viên (Cấp dưới Admin)",
+                      desc: "Theo dõi toàn bộ thống kê & vận hành (chỉ xem thiết lập cứng), hỗ trợ ticket khách hàng, nhập kho key / Acc Random / cập nhật sản phẩm & bàn giao đơn theo chế độ Admin bật (Chờ duyệt hoặc Auto). Mọi thao tác tiền luôn gửi chờ Admin duyệt.",
                       ring: "border-sky-200 bg-cyan-500/10",
                     },
                     {
                       id: "admin",
-                      title: "Quản trị viên (Admin)",
-                      desc: "Toàn quyền hệ thống, dòng tiền, đối soát VietQR, quản lý tất cả sản phẩm, khách hàng & cấu hình cửa hàng.",
+                      title: "Admin (Chủ cửa hàng)",
+                      desc: "Toàn quyền hệ thống, tiền & ví, thiết lập cứng cửa hàng, bật/tắt chế độ Auto và xét duyệt đề xuất của Quản trị viên.",
                       ring: "border-[#1447E6]/60 bg-[#1447E6]/15",
                     },
                   ] as const
@@ -1692,31 +1690,23 @@ export function UsersAdminClient({
                         </Link>
                       )
                     )}
-                    {resolveAdminUiRole(profileTarget) === "seller" && (
-                      <Link
-                        href="/admin/sellers"
-                        className="rounded-xl border border-sky-200 bg-sky-500/10 px-3 py-2 font-medium text-sky-700 hover:bg-sky-500/20"
-                      >
-                        Hồ sơ Seller →
-                      </Link>
-                    )}
-                    {profileTarget.id !== currentUserId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const target = profileTarget;
-                          setFeedback(null);
-                          setProfileTarget(null);
-                          setBanTarget(target);
-                          setBanReason("");
-                        }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800 hover:border-slate-300"
-                      >
-                        {profileTarget.is_banned ? "Mở khóa" : "Khóa"}
-                      </button>
-                    )}
                     {isAdmin && (
                       <>
+                        {profileTarget.id !== currentUserId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const target = profileTarget;
+                              setFeedback(null);
+                              setProfileTarget(null);
+                              setBanTarget(target);
+                              setBanReason("");
+                            }}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800 hover:border-slate-300"
+                          >
+                            {profileTarget.is_banned ? "Mở khóa" : "Khóa"}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

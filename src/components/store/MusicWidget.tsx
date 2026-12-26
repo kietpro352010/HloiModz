@@ -23,7 +23,6 @@ const MUSIC_ENABLE_EVENT = "hloi:music-enable";
 
 const HIDDEN_MUSIC_ROUTE_PREFIXES = [
   "/admin",
-  "/seller",
   "/login",
   "/register",
   "/forgot-password",

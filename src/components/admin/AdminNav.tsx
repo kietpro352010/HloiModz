@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  ClipboardCheck,
   History,
   KeyRound,
   LayoutDashboard,
@@ -13,7 +14,6 @@ import {
   Palette,
   Settings,
   ShieldCheck,
-  Store,
   Users,
   X,
 } from "lucide-react";
@@ -23,8 +23,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { AdminQuickCommandBar } from "@/components/admin/AdminQuickCommandBar";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
-import { isSellerProfile } from "@/lib/auth/roles";
-import type { StaffPermissionKey, UserRole } from "@/lib/supabase/types";
+import type { UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
 
 export interface AdminNavPendingCounts {
@@ -33,15 +32,13 @@ export interface AdminNavPendingCounts {
   withdrawals?: number;
   unmatchedTransfers?: number;
   tickets?: number;
-  sellerPendingProducts?: number;
+  staffPendingRequests?: number;
 }
 
 interface AdminNavProps {
   role: UserRole;
   email: string;
   pendingCounts?: AdminNavPendingCounts;
-  staffPermissions?: Partial<Record<StaffPermissionKey, boolean>>;
-  isSeller?: boolean;
 }
 
 interface AdminNavItem {
@@ -51,8 +48,8 @@ interface AdminNavItem {
   exact: boolean;
   group: "ops" | "catalog" | "system";
   matchPrefixes?: readonly string[];
-  badgeKey?: "history" | "tickets" | "sellers";
-  requiredAnyPermissions?: readonly StaffPermissionKey[];
+  badgeKey?: "history" | "tickets" | "approvals";
+  readOnlyForStaff?: boolean;
 }
 
 const ADMIN_NAV_GROUP_LABELS: Record<AdminNavItem["group"], string> = {
@@ -70,6 +67,14 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     group: "ops",
   },
   {
+    href: "/admin/approvals",
+    label: "Kiểm duyệt",
+    icon: ClipboardCheck,
+    exact: false,
+    group: "ops",
+    badgeKey: "approvals",
+  },
+  {
     href: "/admin/transactions",
     label: "Đơn & Dòng tiền",
     icon: History,
@@ -77,7 +82,6 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     group: "ops",
     matchPrefixes: ["/admin/transactions", "/admin/orders"],
     badgeKey: "history",
-    requiredAnyPermissions: ["manage_orders", "manage_deposits", "manage_users"],
   },
   {
     href: "/admin/tickets",
@@ -86,16 +90,14 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     exact: false,
     group: "ops",
     badgeKey: "tickets",
-    requiredAnyPermissions: ["manage_orders"],
   },
   {
     href: "/admin/products",
-    label: "Sản phẩm",
+    label: "Sản phẩm & Kho",
     icon: Package,
     exact: false,
     group: "catalog",
     matchPrefixes: ["/admin/products", "/admin/coupons"],
-    requiredAnyPermissions: ["manage_products", "manage_keys", "manage_reviews"],
   },
   {
     href: "/admin/users",
@@ -103,16 +105,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: Users,
     exact: false,
     group: "catalog",
-    requiredAnyPermissions: ["manage_users"],
-  },
-  {
-    href: "/admin/sellers",
-    label: "Đối tác",
-    icon: Store,
-    exact: false,
-    group: "catalog",
-    badgeKey: "sellers",
-    requiredAnyPermissions: ["manage_products", "manage_orders", "manage_users"],
+    readOnlyForStaff: true,
   },
   {
     href: "/admin/appearance",
@@ -120,7 +113,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: Palette,
     exact: false,
     group: "system",
-    requiredAnyPermissions: ["manage_theme", "manage_music"],
+    readOnlyForStaff: true,
   },
   {
     href: "/admin/settings",
@@ -128,17 +121,11 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: Settings,
     exact: false,
     group: "system",
-    requiredAnyPermissions: ["manage_settings"],
+    readOnlyForStaff: true,
   },
 ] as const;
 
-export function AdminNav({
-  role,
-  email,
-  pendingCounts,
-  staffPermissions,
-  isSeller,
-}: AdminNavProps) {
+export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -181,21 +168,19 @@ export function AdminNav({
   const effectivePath = isPending && optimisticHref ? optimisticHref : pathname;
   const orderCount = Math.max(0, pendingCounts?.orders ?? 0);
   const depositCount = Math.max(0, pendingCounts?.deposits ?? 0);
-  const withdrawalCount = Math.max(0, pendingCounts?.withdrawals ?? 0);
   const unmatchedCount = Math.max(0, pendingCounts?.unmatchedTransfers ?? 0);
   const ticketCount = Math.max(0, pendingCounts?.tickets ?? 0);
-  const sellerPendingCount = Math.max(0, pendingCounts?.sellerPendingProducts ?? 0);
-  const historyPendingCount =
-    orderCount + depositCount + withdrawalCount + unmatchedCount;
+  const staffPendingCount = Math.max(0, pendingCounts?.staffPendingRequests ?? 0);
+  const historyPendingCount = orderCount + depositCount + unmatchedCount;
   const totalPendingCount =
-    historyPendingCount + ticketCount + sellerPendingCount;
+    historyPendingCount + ticketCount + staffPendingCount;
 
   const resolveBadgeCount = (
-    badgeKey?: "history" | "tickets" | "sellers"
+    badgeKey?: "history" | "tickets" | "approvals"
   ): number => {
     if (badgeKey === "history") return historyPendingCount;
     if (badgeKey === "tickets") return ticketCount;
-    if (badgeKey === "sellers") return sellerPendingCount;
+    if (badgeKey === "approvals") return staffPendingCount;
     return 0;
   };
 
@@ -223,52 +208,15 @@ export function AdminNav({
     );
   };
 
-  const safePerms = staffPermissions ?? {};
-  const effectiveIsSeller =
-    Boolean(isSeller) ||
-    isSellerProfile({ role, staff_permissions: safePerms });
-  const roleBadgeLabel = effectiveIsSeller ? "SELLER" : role;
-  const brandLabel = effectiveIsSeller ? "KetStore Partner" : "KetStore Admin";
-
-  const visibleNavItems: readonly AdminNavItem[] =
-    role === "admin"
-      ? ADMIN_NAV_ITEMS
-      : effectiveIsSeller
-        ? [
-            {
-              href: "/seller",
-              label: "Tổng quan Seller",
-              icon: LayoutDashboard,
-              exact: true,
-              group: "ops",
-            },
-            {
-              href: "/seller/orders",
-              label: "Đơn hàng của tôi",
-              icon: History,
-              exact: false,
-              group: "ops",
-              badgeKey: "history" as const,
-            },
-            {
-              href: "/seller/products",
-              label: "Sản phẩm & Kho hàng",
-              icon: Package,
-              exact: false,
-              group: "catalog",
-            },
-          ]
-        : ADMIN_NAV_ITEMS.filter(
-            (item) =>
-              !item.requiredAnyPermissions ||
-              item.requiredAnyPermissions.some((perm) => Boolean(safePerms[perm]))
-          );
+  const isOwner = role === "admin";
+  const roleBadgeLabel = isOwner ? "ADMIN" : "QTV";
+  const brandLabel = isOwner ? "KetStore Admin" : "KetStore Quản trị";
 
   const navGroups = (["ops", "catalog", "system"] as const)
     .map((groupKey) => ({
       key: groupKey,
       title: ADMIN_NAV_GROUP_LABELS[groupKey],
-      items: visibleNavItems.filter((item) => item.group === groupKey),
+      items: ADMIN_NAV_ITEMS.filter((item) => item.group === groupKey),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -319,18 +267,25 @@ export function AdminNav({
                   )}
                   <span className="truncate">{item.label}</span>
                 </span>
-                {badgeCount > 0 && (
-                  <span
-                    className={cn(
-                      "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
-                      item.badgeKey === "tickets"
-                        ? "border-sky-200 bg-cyan-500/20 text-sky-700"
-                        : "border-amber-200 bg-amber-500/20 text-amber-800"
-                    )}
-                  >
-                    {badgeCount > 99 ? "99+" : badgeCount}
-                  </span>
-                )}
+                <span className="flex shrink-0 items-center gap-1">
+                  {!isOwner && item.readOnlyForStaff && (
+                    <span className="rounded border border-slate-200 bg-white px-1 py-0.5 text-[9px] font-medium text-slate-500">
+                      Xem
+                    </span>
+                  )}
+                  {badgeCount > 0 && (
+                    <span
+                      className={cn(
+                        "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
+                        item.badgeKey === "tickets"
+                          ? "border-sky-200 bg-cyan-500/20 text-sky-700"
+                          : "border-amber-200 bg-amber-500/20 text-amber-800"
+                      )}
+                    >
+                      {badgeCount > 99 ? "99+" : badgeCount}
+                    </span>
+                  )}
+                </span>
               </Link>
             );
           })}
@@ -343,7 +298,14 @@ export function AdminNav({
     <div className="space-y-3 border-t border-slate-200 p-3 text-xs">
       <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
         <span className="truncate font-mono text-slate-800">{email}</span>
-        <span className="shrink-0 rounded-full border border-[#1447E6]/35 bg-[#1447E6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-[#1447E6]">
+        <span
+          className={cn(
+            "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase",
+            isOwner
+              ? "border-[#1447E6]/35 bg-[#1447E6]/15 text-[#1447E6]"
+              : "border-sky-200 bg-sky-500/15 text-sky-700"
+          )}
+        >
           {roleBadgeLabel}
         </span>
       </div>
@@ -387,7 +349,7 @@ export function AdminNav({
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-slate-200 bg-slate-50">
         <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
-          <Link href={effectiveIsSeller ? "/seller" : "/admin"} className="flex items-center gap-2.5">
+          <Link href="/admin" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#1447E6]/35 bg-[#1447E6]/15">
               <ShieldCheck className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
             </span>
@@ -395,7 +357,14 @@ export function AdminNav({
               {brandLabel}
             </span>
           </Link>
-          <span className="rounded-full border border-[#1447E6]/30 bg-[#1447E6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-[#1447E6]">
+          <span
+            className={cn(
+              "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase",
+              isOwner
+                ? "border-[#1447E6]/30 bg-[#1447E6]/15 text-[#1447E6]"
+                : "border-sky-200 bg-sky-500/15 text-sky-700"
+            )}
+          >
             {roleBadgeLabel}
           </span>
         </div>
@@ -430,7 +399,7 @@ export function AdminNav({
                 </span>
               )}
             </button>
-            <Link href={effectiveIsSeller ? "/seller" : "/admin"} className="flex items-center gap-2">
+            <Link href="/admin" className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
               <span className="text-sm font-bold text-slate-900">
                 {brandLabel}
@@ -441,8 +410,6 @@ export function AdminNav({
           <div className="flex items-center gap-1.5">
             <AdminQuickCommandBar
               role={role}
-              staffPermissions={staffPermissions}
-              isSeller={effectiveIsSeller}
               pendingCounts={pendingCounts}
               compactTrigger
             />

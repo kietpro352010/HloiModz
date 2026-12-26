@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
@@ -10,20 +9,16 @@ import {
   type ProductsAdminTab,
 } from "@/components/admin/ProductsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
-import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { loadAdminKeyPoolsContext } from "@/lib/admin/key-pools-loader";
 import {
   classifyProductStockHealth,
   computeProductCatalogSummary,
 } from "@/lib/admin/product-analytics";
-import { computeBloxFruitsTemplateStatuses } from "@/lib/game/blox-fruits-catalog";
-import { loadAdminKeyPoolsContext } from "@/lib/admin/key-pools-loader";
-import {
-  getProductSellerApproval,
-  getProductSellerInfo,
-  isProductOwnedBySeller,
-  isSellerProfile,
-} from "@/lib/auth/roles";
+import { getStaffApprovalPolicy } from "@/lib/admin/staff-approvals";
+import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isOwnerAdmin } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { computeBloxFruitsTemplateStatuses } from "@/lib/game/blox-fruits-catalog";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Category, ProductPublic } from "@/lib/supabase/types";
@@ -58,25 +53,17 @@ async function ProductsAdminContent({
 }: {
   searchParamsPromise: Promise<RawSearchParams>;
 }) {
-  const [access, supabase, params] = await Promise.all([
+  const [access, supabase, params, staffPolicy] = await Promise.all([
     getAdminPageAccessOrRedirect(),
     tryCreateClient(),
     searchParamsPromise,
+    getStaffApprovalPolicy(),
   ]);
   if (!access.allowed) {
     forbidden();
   }
 
-  const isOwnerAdmin = access.ctx.profile.role === "admin";
-  const isSeller = isSellerProfile(access.ctx.profile);
-  const canProducts = evaluateStaffAccess(access.ctx.profile, "manage_products").ok;
-  const canKeys = evaluateStaffAccess(access.ctx.profile, "manage_keys").ok;
-  const canReviews =
-    !isSeller && evaluateStaffAccess(access.ctx.profile, "manage_reviews").ok;
-
-  if (!canProducts && !canKeys && !canReviews) {
-    forbidden();
-  }
+  const ownerAdmin = isOwnerAdmin(access.ctx.profile);
 
   if (!supabase) {
     return (
@@ -87,38 +74,13 @@ async function ProductsAdminContent({
     );
   }
 
-  const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
-
   const rawTab = readParam(params, "tab");
-  if (
-    (rawTab === "products" && !canProducts) ||
-    (rawTab === "categories" && (!canProducts || isSeller)) ||
-    (rawTab === "keys" && !canKeys) ||
-    (rawTab === "reviews" && !canReviews)
-  ) {
-    forbidden();
-  }
-
-  const defaultTab: ProductsAdminTab = canProducts
-    ? "products"
-    : canKeys
-      ? "keys"
-      : "reviews";
-
-  let activeTab: ProductsAdminTab = defaultTab;
-  if (rawTab === "products" && canProducts) activeTab = "products";
-  else if (rawTab === "categories" && canProducts) activeTab = "categories";
-  else if (rawTab === "keys" && canKeys) activeTab = "keys";
-  else if (rawTab === "reviews" && canReviews) activeTab = "reviews";
+  let activeTab: ProductsAdminTab = "products";
+  if (rawTab === "categories") activeTab = "categories";
+  else if (rawTab === "keys") activeTab = "keys";
+  else if (rawTab === "reviews") activeTab = "reviews";
 
   const q = readParam(params, "q").slice(0, 100);
-  const rawSellerId = !isSeller ? readParam(params, "sellerId") : "";
-  const filterSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    rawSellerId
-  )
-    ? rawSellerId
-    : "";
-  const effectiveSellerScopeId = isSeller ? access.ctx.userId : filterSellerId;
   const rawMode = readParam(params, "mode");
   const modeFilter =
     rawMode === "paid_manual" ||
@@ -128,9 +90,7 @@ async function ProductsAdminContent({
     rawMode === "free_link" ||
     rawMode === "free_direct" ||
     rawMode === "stock_alert" ||
-    rawMode === "inactive" ||
-    rawMode === "seller_pending" ||
-    rawMode === "seller_rejected"
+    rawMode === "inactive"
       ? rawMode
       : "";
   const rawCategoryId = readParam(params, "category");
@@ -168,70 +128,113 @@ async function ProductsAdminContent({
 
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
-  const categoriesQuery = db
-    .from("categories")
-    .select("*")
-    .order("sort_order", { ascending: true });
-  let productOptionsQuery = db
-    .from("products_public")
-    .select(
-      "id, name, slug, price, variant_group, product_mode, product_specs, category_id, is_visible, is_on_sale, available_keys, stock_limit, low_stock_threshold, sold_count"
-    )
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false });
+  const needsKeyPools = activeTab === "products" || activeTab === "keys";
 
-  if (effectiveSellerScopeId) {
-    productOptionsQuery = productOptionsQuery.contains("product_specs", {
-      seller_id: effectiveSellerScopeId,
-    });
-  }
-
-  const needsKeyPools =
-    canKeys && (activeTab === "products" || activeTab === "keys");
-
-  const adminProfileDb = tryCreateAdminClient() ?? db;
-  const [allCategoriesRes, productOptionsRes, sellerProfileRes, keyPoolsCtx] =
-    await Promise.all([
-      categoriesQuery,
-      productOptionsQuery,
-      filterSellerId
-        ? adminProfileDb
-            .from("profiles")
-            .select("id, username, email")
-            .eq("id", filterSellerId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      needsKeyPools
-        ? loadAdminKeyPoolsContext(db, {
-            isOwnerAdmin,
-            isSeller,
-            sellerScopeId: effectiveSellerScopeId || null,
-          })
-        : Promise.resolve({
-            keyPools: [],
-            productPoolMap: {} as Record<string, string | null>,
-            scopedPoolIds: [] as string[],
-            poolNameMap: new Map<string, string>(),
-          }),
-    ]);
+  const [allCategoriesRes, productOptionsRes, keyPoolsCtx] = await Promise.all([
+    supabase
+      .from("categories")
+      .select("*")
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("products_public")
+      .select(
+        "id, name, slug, price, variant_group, variant_label, hide_from_store_grid, product_mode, product_specs, category_id, is_visible, is_on_sale, available_keys, stock_limit, low_stock_threshold, sold_count, thumbnail_url, gallery_urls, sla_hours, sla_label, service_fields"
+      )
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false }),
+    needsKeyPools
+      ? loadAdminKeyPoolsContext(supabase)
+      : Promise.resolve({
+          keyPools: [],
+          productPoolMap: {} as Record<string, string | null>,
+          scopedPoolIds: [] as string[],
+          poolNameMap: new Map<string, string>(),
+        }),
+  ]);
 
   const allCategories = allCategoriesRes.data ?? [];
-  const rawProductOptions = (productOptionsRes.data ?? []).filter(
-    (p) => !effectiveSellerScopeId || isProductOwnedBySeller(p, effectiveSellerScopeId)
-  );
+  const rawProductOptions = productOptionsRes.data ?? [];
   const catalogSummary = computeProductCatalogSummary(
     rawProductOptions,
     keyPoolsCtx.productPoolMap
   );
   const bloxFruitsTemplateStatuses =
     computeBloxFruitsTemplateStatuses(rawProductOptions);
-  const sellerOwnedProductIds = rawProductOptions.map((p) => p.id);
-  const filterSellerHandle = sellerProfileRes.data
-    ? formatAccountHandle(sellerProfileRes.data)
-    : filterSellerId
-      ? "seller"
-      : null;
-  const pendingSellerProductsCount = catalogSummary.sellerPendingCount;
+
+  // Build unique variant groups with parent templates for "+ Thêm gói mini" & Grouped Accordion
+  const variantGroupOptionsMap = new Map<
+    string,
+    {
+      group: string;
+      label: string;
+      packageCount: number;
+      minPrice: number;
+      parentId: string;
+      parentName: string;
+      categoryId: string | null;
+      productMode: string;
+      thumbnailUrl: string | null;
+      galleryUrls: string[];
+      slaHours: number | null;
+      slaLabel: string | null;
+      serviceFields: unknown;
+    }
+  >();
+
+  for (const row of rawProductOptions) {
+    const vg = typeof row.variant_group === "string" ? row.variant_group.trim() : "";
+    if (!vg) continue;
+    const specs =
+      row.product_specs &&
+      typeof row.product_specs === "object" &&
+      !Array.isArray(row.product_specs)
+        ? (row.product_specs as Record<string, unknown>)
+        : {};
+    const groupTitle =
+      typeof specs.group_title === "string" && specs.group_title.trim()
+        ? specs.group_title.trim()
+        : row.name;
+    const isParent = row.hide_from_store_grid !== true;
+    const gallery = Array.isArray(row.gallery_urls)
+      ? row.gallery_urls.filter((u): u is string => typeof u === "string")
+      : [];
+
+    const existing = variantGroupOptionsMap.get(vg);
+    if (!existing) {
+      variantGroupOptionsMap.set(vg, {
+        group: vg,
+        label: groupTitle,
+        packageCount: 1,
+        minPrice: row.price,
+        parentId: row.id,
+        parentName: row.name,
+        categoryId: row.category_id,
+        productMode: row.product_mode,
+        thumbnailUrl: row.thumbnail_url,
+        galleryUrls: gallery,
+        slaHours: row.sla_hours,
+        slaLabel: row.sla_label,
+        serviceFields: row.service_fields,
+      });
+    } else {
+      existing.packageCount += 1;
+      if (row.price < existing.minPrice) existing.minPrice = row.price;
+      if (isParent) {
+        existing.label = groupTitle;
+        existing.parentId = row.id;
+        existing.parentName = row.name;
+        existing.categoryId = row.category_id;
+        existing.thumbnailUrl = row.thumbnail_url ?? existing.thumbnailUrl;
+        if (gallery.length > 0) existing.galleryUrls = gallery;
+        existing.slaHours = row.sla_hours;
+        existing.slaLabel = row.sla_label;
+        existing.serviceFields = row.service_fields;
+      }
+    }
+  }
+  const variantGroupOptions = Array.from(variantGroupOptionsMap.values()).sort(
+    (a, b) => a.label.localeCompare(b.label, "vi")
+  );
 
   const buildActiveTabPromise = async (
     from: number,
@@ -240,7 +243,7 @@ async function ProductsAdminContent({
   ) => {
     const countOpt = withCount ? ({ count: "exact" } as const) : undefined;
     if (activeTab === "products") {
-      let query = db.from("products_public").select("*", countOpt);
+      let query = supabase.from("products_public").select("*", countOpt);
 
       if (sortFilter === "price_asc") {
         query = query
@@ -262,9 +265,6 @@ async function ProductsAdminContent({
           .order("created_at", { ascending: false });
       }
 
-      if (effectiveSellerScopeId) {
-        query = query.contains("product_specs", { seller_id: effectiveSellerScopeId });
-      }
       if (categoryFilter) {
         query = query.eq("category_id", categoryFilter);
       }
@@ -281,18 +281,11 @@ async function ProductsAdminContent({
       if (orFilter) {
         query = query.or(orFilter);
       }
-      if (modeFilter === "seller_pending") {
-        query = query.contains("product_specs", {
-          seller_approval_status: "pending",
-        });
-      } else if (modeFilter === "seller_rejected") {
-        query = query.contains("product_specs", {
-          seller_approval_status: "rejected",
-        });
-      } else if (modeFilter === "inactive") {
+
+      if (modeFilter === "inactive") {
         query = query.or("is_visible.eq.false,is_on_sale.eq.false");
       } else if (modeFilter === "stock_alert") {
-        let appFilterQuery = db.from("products_public").select("*");
+        let appFilterQuery = supabase.from("products_public").select("*");
         if (sortFilter === "price_asc") {
           appFilterQuery = appFilterQuery
             .order("price", { ascending: true })
@@ -314,11 +307,6 @@ async function ProductsAdminContent({
             .order("sort_order", { ascending: true })
             .order("created_at", { ascending: false });
         }
-        if (effectiveSellerScopeId) {
-          appFilterQuery = appFilterQuery.contains("product_specs", {
-            seller_id: effectiveSellerScopeId,
-          });
-        }
         if (categoryFilter) {
           appFilterQuery = appFilterQuery.eq("category_id", categoryFilter);
         }
@@ -336,16 +324,6 @@ async function ProductsAdminContent({
         }
         const filteredRows = ((candidateRows ?? []) as ProductPublic[]).filter(
           (row) => {
-            if (
-              effectiveSellerScopeId &&
-              !isProductOwnedBySeller(row, effectiveSellerScopeId)
-            ) {
-              return false;
-            }
-            const approval = getProductSellerApproval(row);
-            if (approval.isSellerProduct && approval.status === "rejected") {
-              return false;
-            }
             const stock = classifyProductStockHealth(row);
             return stock.health === "out_of_stock" || stock.health === "low_stock";
           }
@@ -361,14 +339,19 @@ async function ProductsAdminContent({
         query = query.in("product_mode", ["paid_manual", "service"]);
       } else if (modeFilter === "free") {
         query = query.in("product_mode", ["free_link", "free_direct"]);
-      } else if (modeFilter === "paid_auto" || modeFilter === "service" || modeFilter === "free_link" || modeFilter === "free_direct") {
+      } else if (
+        modeFilter === "paid_auto" ||
+        modeFilter === "service" ||
+        modeFilter === "free_link" ||
+        modeFilter === "free_direct"
+      ) {
         query = query.eq("product_mode", modeFilter);
       }
       return query.range(from, to);
     }
 
     if (activeTab === "categories") {
-      let query = db
+      let query = supabase
         .from("categories")
         .select("*", countOpt)
         .order("sort_order", { ascending: true });
@@ -381,29 +364,8 @@ async function ProductsAdminContent({
     }
 
     if (activeTab === "keys") {
-      if (effectiveSellerScopeId) {
-        if (
-          selectedPoolId &&
-          !keyPoolsCtx.scopedPoolIds.includes(selectedPoolId)
-        ) {
-          return { data: [], count: 0, error: null };
-        }
-        if (
-          selectedProductId &&
-          !sellerOwnedProductIds.includes(selectedProductId)
-        ) {
-          return { data: [], count: 0, error: null };
-        }
-        if (
-          sellerOwnedProductIds.length === 0 &&
-          keyPoolsCtx.scopedPoolIds.length === 0
-        ) {
-          return { data: [], count: 0, error: null };
-        }
-      }
-
       const runKeysQuery = (selectCols: string) => {
-        let query = db
+        let query = supabase
           .from("product_keys")
           .select(
             selectCols as unknown as typeof SAFE_ADMIN_PRODUCT_KEY_SELECT,
@@ -423,23 +385,6 @@ async function ProductsAdminContent({
             );
           } else {
             query = query.eq("product_id", selectedProductId);
-          }
-        } else if (effectiveSellerScopeId) {
-          if (
-            keyPoolsCtx.scopedPoolIds.length > 0 &&
-            sellerOwnedProductIds.length > 0 &&
-            selectCols === SAFE_ADMIN_PRODUCT_KEY_SELECT
-          ) {
-            query = query.or(
-              `pool_id.in.(${keyPoolsCtx.scopedPoolIds.join(",")}),product_id.in.(${sellerOwnedProductIds.join(",")})`
-            );
-          } else if (
-            keyPoolsCtx.scopedPoolIds.length > 0 &&
-            selectCols === SAFE_ADMIN_PRODUCT_KEY_SELECT
-          ) {
-            query = query.in("pool_id", keyPoolsCtx.scopedPoolIds);
-          } else {
-            query = query.in("product_id", sellerOwnedProductIds);
           }
         }
         if (keyStatusFilter) {
@@ -463,7 +408,7 @@ async function ProductsAdminContent({
       return res;
     }
 
-    let query = db
+    let query = supabase
       .from("reviews")
       .select("*", countOpt)
       .order("created_at", { ascending: false });
@@ -492,7 +437,6 @@ async function ProductsAdminContent({
         name,
         product_mode,
         is_fixed_auto: specsRec.auto_delivery_kind === "fixed",
-        seller_id: getProductSellerInfo(product_specs).sellerId,
       };
     }
   );
@@ -585,64 +529,39 @@ async function ProductsAdminContent({
     });
   }
 
-  const clientKey = `${activeTab}|${q}|${modeFilter}|${categoryFilter}|${gridFilter}|${sortFilter}|${selectedProductId}|${selectedPoolId}|${keyStatusFilter}|${filterSellerId}|${clamped.page}`;
+  const clientKey = `${activeTab}|${q}|${modeFilter}|${categoryFilter}|${gridFilter}|${sortFilter}|${selectedProductId}|${selectedPoolId}|${keyStatusFilter}|${clamped.page}`;
 
   return (
-    <div className="space-y-4">
-      {filterSellerHandle && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#1447E6]">
-          <span>
-            Đang lọc sản phẩm thuộc Đối tác{" "}
-            <strong className="font-mono text-slate-900">@{filterSellerHandle}</strong>
-          </span>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin/sellers"
-              className="text-[#1447E6] hover:text-slate-900 hover:underline"
-            >
-              Về Quản lý Seller
-            </Link>
-            <Link
-              href="/admin/products"
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-900 hover:border-slate-200"
-            >
-              Xem tất cả SP
-            </Link>
-          </div>
-        </div>
-      )}
-      <ProductsAdminClient
-        key={clientKey}
-        activeTab={activeTab}
-        searchQuery={q}
-        modeFilter={modeFilter}
-        categoryFilter={categoryFilter}
-        gridFilter={gridFilter}
-        sortFilter={sortFilter}
-        selectedProductId={selectedProductId}
-        selectedPoolId={selectedPoolId}
-        keyStatusFilter={keyStatusFilter}
-        currentPage={clamped.page}
-        totalPages={clamped.totalPages ?? 1}
-        totalItems={totalCount}
-        isOwnerAdmin={isOwnerAdmin}
-        isSeller={isSeller}
-        pendingSellerProductsCount={pendingSellerProductsCount}
-        catalogSummary={catalogSummary}
-        bloxFruitsTemplateStatuses={bloxFruitsTemplateStatuses}
-        filterSellerId={filterSellerId}
-        permissions={{ canProducts, canKeys, canReviews }}
-        categories={categories}
-        allCategories={allCategories}
-        categoryProductCounts={categoryProductCounts}
-        products={products}
-        productOptions={productOptions}
-        keyPools={keyPoolsCtx.keyPools}
-        productPoolMap={keyPoolsCtx.productPoolMap}
-        keys={keys}
-        reviews={reviews}
-      />
-    </div>
+    <ProductsAdminClient
+      key={clientKey}
+      activeTab={activeTab}
+      searchQuery={q}
+      modeFilter={modeFilter}
+      categoryFilter={categoryFilter}
+      gridFilter={gridFilter}
+      sortFilter={sortFilter}
+      selectedProductId={selectedProductId}
+      selectedPoolId={selectedPoolId}
+      keyStatusFilter={keyStatusFilter}
+      currentPage={clamped.page}
+      totalPages={clamped.totalPages ?? 1}
+      totalItems={totalCount}
+      isOwnerAdmin={ownerAdmin}
+      staffApprovalPolicy={staffPolicy}
+      variantGroupOptions={variantGroupOptions}
+      catalogSummary={catalogSummary}
+      bloxFruitsTemplateStatuses={bloxFruitsTemplateStatuses}
+      permissions={{ canProducts: true, canKeys: true, canReviews: ownerAdmin }}
+      categories={categories}
+      allCategories={allCategories}
+      categoryProductCounts={categoryProductCounts}
+      products={products}
+      productOptions={productOptions}
+      keyPools={keyPoolsCtx.keyPools}
+      productPoolMap={keyPoolsCtx.productPoolMap}
+      keys={keys}
+      reviews={reviews}
+    />
   );
 }
 

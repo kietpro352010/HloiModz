@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
-import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { AdminReadOnlyBanner } from "@/components/admin/AdminReadOnlyBanner";
 import {
   UsersAdminClient,
   type AdminUserSummaryStats,
 } from "@/components/admin/UsersAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
-import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isOwnerAdmin } from "@/lib/auth/roles";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -32,7 +34,7 @@ async function UsersAdminContent({
   searchParamsPromise: Promise<RawSearchParams>;
 }) {
   const [access, supabase, params] = await Promise.all([
-    getAdminPageAccessOrRedirect("manage_users"),
+    getAdminPageAccessOrRedirect(),
     tryCreateClient(),
     searchParamsPromise,
   ]);
@@ -54,11 +56,7 @@ async function UsersAdminContent({
   const roleFilter: UserRole | "" =
     rawRole === "member" || rawRole === "staff" || rawRole === "admin"
       ? rawRole
-      : rawRole === "seller"
-        ? "staff"
-        : "";
-  const uiRoleFilter =
-    roleFilter === "staff" ? "seller" : roleFilter;
+      : "";
   const rawBanned = readParam(params, "banned");
   const bannedFilter =
     rawBanned === "true" || rawBanned === "false" ? rawBanned : "";
@@ -84,9 +82,6 @@ async function UsersAdminContent({
     }
     if (roleFilter) {
       query = query.eq("role", roleFilter);
-      if (rawRole === "seller") {
-        query = query.contains("staff_permissions", { is_seller: true });
-      }
     }
     if (bannedFilter === "true") {
       query = query.eq("is_banned", true);
@@ -191,30 +186,36 @@ async function UsersAdminContent({
     }
   }
 
-  const clientKey = `${q}|${uiRoleFilter}|${bannedFilter}|${clamped.page}`;
-  const isOwnerAdmin = access.ctx.profile.role === "admin";
-  const canOrders = evaluateStaffAccess(access.ctx.profile, "manage_orders").ok;
-  const canDeposits = evaluateStaffAccess(access.ctx.profile, "manage_deposits").ok;
+  const clientKey = `${q}|${roleFilter}|${bannedFilter}|${clamped.page}`;
+  const owner = isOwnerAdmin(access.ctx.profile);
 
   return (
-    <UsersAdminClient
-      key={clientKey}
-      users={rows}
-      userStats={userStats}
-      currentUserId={access.ctx.userId}
-      isAdmin={isOwnerAdmin}
-      permissions={{
-        canOrders,
-        canDeposits,
-        canLedger: true,
-      }}
-      searchQuery={q}
-      roleFilter={uiRoleFilter}
-      bannedFilter={bannedFilter}
-      currentPage={clamped.page}
-      totalPages={clamped.totalPages ?? 1}
-      totalItems={totalCount}
-    />
+    <div className="space-y-4">
+      {!owner && (
+        <AdminReadOnlyBanner
+          title="Chế độ Chỉ xem — Thành viên & Phân quyền"
+          description="Bạn có thể theo dõi danh sách khách hàng, số dư ví và lịch sử 360°. Mọi thao tác cộng/trừ ví, khóa/xóa tài khoản hoặc phân quyền chỉ dành cho Chủ cửa hàng (Admin)."
+        />
+      )}
+      <UsersAdminClient
+        key={clientKey}
+        users={rows}
+        userStats={userStats}
+        currentUserId={access.ctx.userId}
+        isAdmin={owner}
+        permissions={{
+          canOrders: true,
+          canDeposits: true,
+          canLedger: true,
+        }}
+        searchQuery={q}
+        roleFilter={roleFilter}
+        bannedFilter={bannedFilter}
+        currentPage={clamped.page}
+        totalPages={clamped.totalPages ?? 1}
+        totalItems={totalCount}
+      />
+    </div>
   );
 }
 

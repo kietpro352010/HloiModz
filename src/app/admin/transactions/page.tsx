@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import type { AdminOrderListItem } from "@/components/admin/OrdersAdminClient";
@@ -16,15 +15,9 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { getMaskedBankWebhookStatus } from "@/lib/admin/audit";
 import { redactAuditJson } from "@/lib/admin/audit-format";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
-import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
-import {
-  getProductSellerInfo,
-  isProductOwnedBySeller,
-  isSellerProfile,
-  parseOrderSellerSettlement,
-} from "@/lib/auth/roles";
+import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isOwnerAdmin } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
-import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   DepositStatus,
@@ -87,56 +80,24 @@ async function TransactionsAdminContent({
     forbidden();
   }
 
-  const isOwnerAdmin = access.ctx.profile.role === "admin";
-  const isSeller = isSellerProfile(access.ctx.profile);
-  const canOrders = evaluateStaffAccess(
-    access.ctx.profile,
-    "manage_orders"
-  ).ok;
-  const canDeposits =
-    !isSeller &&
-    evaluateStaffAccess(access.ctx.profile, "manage_deposits").ok;
-  const canUsers =
-    !isSeller && evaluateStaffAccess(access.ctx.profile, "manage_users").ok;
-  const canKeys = evaluateStaffAccess(access.ctx.profile, "manage_keys").ok;
-  const canLedger = !isSeller && (canDeposits || canUsers);
-  const canAudit = isOwnerAdmin;
-
+  const ownerAdmin = isOwnerAdmin(access.ctx.profile);
   const rawTab = readParam(params, "tab");
   const approveDepositParam = readParam(params, "approveDeposit");
 
-  if (
-    (rawTab === "orders" && !canOrders) ||
-    (rawTab === "deposits" && !canDeposits) ||
-    (rawTab === "withdrawals" && !canDeposits) ||
-    (rawTab === "unmatched" && !canDeposits) ||
-    (rawTab === "ledger" && !canLedger) ||
-    (rawTab === "audit" && !canAudit) ||
-    (!canOrders && !canDeposits && !canLedger && !canAudit)
-  ) {
-    forbidden();
-  }
-
   const activeTab: TransactionsAdminTab =
-    rawTab === "orders" && canOrders
+    rawTab === "orders"
       ? "orders"
-      : (rawTab === "deposits" || rawTab === "withdrawals") && canDeposits
+      : rawTab === "deposits" || rawTab === "withdrawals"
         ? "deposits"
-        : rawTab === "unmatched" && canDeposits
+        : rawTab === "unmatched"
           ? "unmatched"
-          : rawTab === "ledger" && canLedger
+          : rawTab === "ledger"
             ? "ledger"
-            : rawTab === "audit" && canAudit
+            : rawTab === "audit"
               ? "audit"
-              : approveDepositParam && canDeposits
+              : approveDepositParam
                 ? "deposits"
-                : canOrders
-                  ? "orders"
-                  : canDeposits
-                    ? "deposits"
-                    : canLedger
-                      ? "ledger"
-                      : "audit";
+                : "orders";
 
   if (!supabase) {
     return (
@@ -147,26 +108,7 @@ async function TransactionsAdminContent({
     );
   }
 
-  const rawSellerId = !isSeller ? readParam(params, "sellerId") : "";
-  const filterSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    rawSellerId
-  )
-    ? rawSellerId
-    : "";
-  const scopedOrderSellerId = isSeller ? access.ctx.userId : filterSellerId;
-
-  const db = isSeller || filterSellerId ? (tryCreateAdminClient() ?? supabase) : supabase;
-
-  const canProducts = evaluateStaffAccess(
-    access.ctx.profile,
-    "manage_products"
-  ).ok;
-  const pendingCountsPromise = getCachedAdminPendingCounts(
-    canOrders,
-    canDeposits,
-    isSeller ? access.ctx.userId : null,
-    canProducts
-  );
+  const pendingCountsPromise = getCachedAdminPendingCounts();
 
   const q = (readParam(params, "q") || readParam(params, "search")).slice(0, 100);
   const rawStatus = readParam(params, "status");
@@ -202,32 +144,17 @@ async function TransactionsAdminContent({
 
   const looksLikeSystemCode = /^(HLOI-|CART-|HLM|FT|SEPAY-|CARD-)/i.test(q);
   const userNeedle =
-    q && !isSeller && !looksLikeSystemCode
+    q && !looksLikeSystemCode
       ? q.startsWith("@")
         ? q.slice(1).trim()
         : q
       : "";
 
-  const [sellerLookup, matchedUsersRes] = await Promise.all([
-    activeTab === "orders" && scopedOrderSellerId
-      ? Promise.all([
-          db
-            .from("products")
-            .select("id, product_specs")
-            .contains("product_specs", { seller_id: scopedOrderSellerId }),
-          filterSellerId
-            ? db
-                .from("profiles")
-                .select("id, username, email")
-                .eq("id", filterSellerId)
-                .maybeSingle()
-            : Promise.resolve({ data: null }),
-        ])
-      : Promise.resolve(null),
+  const matchedUsersRes =
     userNeedle.length > 0
-      ? (() => {
+      ? await (() => {
           const userEscaped = `"%${escapePostgrestQuotedIlikePattern(userNeedle)}%"`;
-          return db
+          return supabase
             .from("profiles")
             .select("id")
             .or(
@@ -235,22 +162,7 @@ async function TransactionsAdminContent({
             )
             .limit(50);
         })()
-      : Promise.resolve({ data: [] }),
-  ]);
-
-  let sellerProductIds: string[] | null = null;
-  let filterSellerHandle: string | null = null;
-  if (scopedOrderSellerId && sellerLookup) {
-    const [sellerProductsRes, sellerProfRes] = sellerLookup;
-    sellerProductIds = (sellerProductsRes.data ?? [])
-      .filter((p) => isProductOwnedBySeller(p, scopedOrderSellerId))
-      .map((p) => p.id);
-    if (filterSellerId) {
-      filterSellerHandle = sellerProfRes.data
-        ? formatAccountHandle(sellerProfRes.data)
-        : "seller";
-    }
-  }
+      : { data: [] };
 
   const matchedUserIds = (matchedUsersRes.data ?? []).map((u) => u.id);
 
@@ -262,108 +174,84 @@ async function TransactionsAdminContent({
   let totalCount = 0;
 
   if (activeTab === "orders") {
-    if (scopedOrderSellerId && (!sellerProductIds || sellerProductIds.length === 0)) {
-      orders = [];
-      totalCount = 0;
-    } else {
-      const buildOrdersQuery = (withCount: boolean) => {
-        let query = db
-          .from("orders")
-          .select("*", withCount ? { count: "exact" } : undefined)
-          .order("created_at", { ascending: false });
+    const buildOrdersQuery = (withCount: boolean) => {
+      let query = supabase
+        .from("orders")
+        .select("*", withCount ? { count: "exact" } : undefined)
+        .order("created_at", { ascending: false });
 
-        if (scopedOrderSellerId && sellerProductIds) {
-          query = query.in("product_id", sellerProductIds);
+      if (q) {
+        const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
+        const orParts = [
+          `order_code.ilike.${escaped}`,
+          `batch_code.ilike.${escaped}`,
+          `customer_note.ilike.${escaped}`,
+        ];
+        if (matchedUserIds.length > 0) {
+          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
         }
-
-        if (q) {
-          const escaped = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
-          const orParts = [
-            `order_code.ilike.${escaped}`,
-            `batch_code.ilike.${escaped}`,
-            `customer_note.ilike.${escaped}`,
-          ];
-          if (matchedUserIds.length > 0) {
-            orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
-          }
-          query = query.or(orParts.join(","));
-        }
-        if (statusFilter === "actionable") {
-          query = query
-            .eq("fulfillment_mode", "manual")
-            .in("status", ["pending_approval", "in_progress"]);
-        } else if (statusFilter) {
-          query = query.eq("status", statusFilter as OrderStatus);
-        }
-        return query;
-      };
-
-      const { data, count } = await buildOrdersQuery(true).range(
-        initialPage.from,
-        initialPage.to
-      );
-      let rows = data ?? [];
-      totalCount = count ?? 0;
-      const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-      if (totalCount > 0 && clampedPage.page < initialPage.page) {
-        const { data: clampedRows } = await buildOrdersQuery(false).range(
-          clampedPage.from,
-          clampedPage.to
-        );
-        if (clampedRows) rows = clampedRows;
+        query = query.or(orParts.join(","));
       }
+      if (statusFilter === "actionable") {
+        query = query
+          .eq("fulfillment_mode", "manual")
+          .in("status", ["pending_approval", "in_progress"]);
+      } else if (statusFilter) {
+        query = query.eq("status", statusFilter as OrderStatus);
+      }
+      return query;
+    };
 
-      const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
-      const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
-      const [profilesRes, productsRes] = await Promise.all([
-        userIds.length > 0
-          ? db.from("profiles").select("id, username, email").in("id", userIds)
-          : Promise.resolve({ data: [] }),
-        productIds.length > 0
-          ? db
-              .from("products")
-              .select("id, name, product_specs")
-              .in("id", productIds)
-          : Promise.resolve({ data: [] }),
-      ]);
-
-      const emailMap = new Map(
-        (profilesRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+    const { data, count } = await buildOrdersQuery(true).range(
+      initialPage.from,
+      initialPage.to
+    );
+    let rows = data ?? [];
+    totalCount = count ?? 0;
+    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+    if (totalCount > 0 && clampedPage.page < initialPage.page) {
+      const { data: clampedRows } = await buildOrdersQuery(false).range(
+        clampedPage.from,
+        clampedPage.to
       );
-      const productMap = new Map(
-        (productsRes.data ?? []).map((p) => [p.id, p])
-      );
-
-      orders = rows.map((row) => {
-        const snapName =
-          row.product_snapshot &&
-          typeof row.product_snapshot === "object" &&
-          !Array.isArray(row.product_snapshot) &&
-          typeof (row.product_snapshot as Record<string, unknown>).name === "string"
-            ? ((row.product_snapshot as Record<string, unknown>).name as string)
-            : null;
-        const prod = productMap.get(row.product_id);
-        const sellerInfo = getProductSellerInfo(prod?.product_specs);
-        const sellerSettlement = parseOrderSellerSettlement(row.product_snapshot);
-
-        return {
-          ...row,
-          ...(isSeller
-            ? {
-                idempotency_key: "",
-                cash_paid: 0,
-                bonus_paid: 0,
-                coupon_id: null,
-              }
-            : {}),
-          buyerEmail: emailMap.get(row.user_id) ?? row.user_id,
-          productName: prod?.name ?? snapName ?? row.product_id,
-          sellerId: sellerSettlement?.seller_id ?? sellerInfo.sellerId,
-          sellerHandle: sellerSettlement?.seller_handle ?? sellerInfo.sellerHandle,
-          sellerSettlement,
-        };
-      });
+      if (clampedRows) rows = clampedRows;
     }
+
+    const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+    const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
+    const [profilesRes, productsRes] = await Promise.all([
+      userIds.length > 0
+        ? supabase.from("profiles").select("id, username, email").in("id", userIds)
+        : Promise.resolve({ data: [] }),
+      productIds.length > 0
+        ? supabase.from("products").select("id, name").in("id", productIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const emailMap = new Map(
+      (profilesRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+    );
+    const productMap = new Map(
+      (productsRes.data ?? []).map((p) => [p.id, p])
+    );
+
+    orders = rows.map((row) => {
+      const snapName =
+        row.product_snapshot &&
+        typeof row.product_snapshot === "object" &&
+        !Array.isArray(row.product_snapshot) &&
+        typeof (row.product_snapshot as Record<string, unknown>).name === "string"
+          ? ((row.product_snapshot as Record<string, unknown>).name as string)
+          : null;
+      const prod = productMap.get(row.product_id);
+
+      return {
+        ...row,
+        idempotency_key: "",
+        buyerEmail: emailMap.get(row.user_id) ?? row.user_id,
+        productName: prod?.name ?? snapName ?? row.product_id,
+      };
+    });
   } else if (activeTab === "deposits") {
     const buildDepositsQuery = (withCount: boolean) => {
       let query = supabase
@@ -425,10 +313,12 @@ async function TransactionsAdminContent({
     }
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
-    // Only fetch scratch card secrets for pending cards so expired/paid/failed rows never expose raw PINs in RSC payloads
-    const activeScratchDepositIds = rows
-      .filter((r) => r.provider === "scratch_card" && r.status === "pending")
-      .map((r) => r.id);
+    // Security: ONLY Owner Admin fetches scratch_card_secrets (raw card_pin stays hidden from staff)
+    const activeScratchDepositIds = ownerAdmin
+      ? rows
+          .filter((r) => r.provider === "scratch_card" && r.status === "pending")
+          .map((r) => r.id)
+      : [];
 
     const [profsRes, cardSecretsRes] = await Promise.all([
       userIds.length > 0
@@ -440,7 +330,9 @@ async function TransactionsAdminContent({
       activeScratchDepositIds.length > 0
         ? supabase
             .from("scratch_card_secrets")
-            .select("deposit_id, telco, card_value, credit_amount, serial_number, card_pin")
+            .select(
+              "deposit_id, telco, card_value, credit_amount, rate_percent, serial_number, card_pin"
+            )
             .in("deposit_id", activeScratchDepositIds)
         : Promise.resolve({ data: [] }),
     ]);
@@ -455,7 +347,7 @@ async function TransactionsAdminContent({
     deposits = rows.map((row) => ({
       ...row,
       userEmail: emailMap.get(row.user_id) ?? row.user_id,
-      scratchCard: cardSecretMap.get(row.id) ?? null,
+      scratchCard: ownerAdmin ? (cardSecretMap.get(row.id) ?? null) : null,
     }));
   } else if (activeTab === "unmatched") {
     const buildUnmatchedQuery = (withCount: boolean) => {
@@ -642,55 +534,30 @@ async function TransactionsAdminContent({
   }
 
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-  const clientKey = `${activeTab}|${q}|${statusFilter}|${providerFilter}|${txTypeFilter}|${filterSellerId}|${clamped.page}|${approveDepositParam}`;
+  const clientKey = `${activeTab}|${q}|${statusFilter}|${providerFilter}|${txTypeFilter}|${clamped.page}|${approveDepositParam}`;
   const bankWebhookStatus = getMaskedBankWebhookStatus();
   const pendingCounts = await pendingCountsPromise;
 
   return (
-    <div className="space-y-4">
-      {activeTab === "orders" && filterSellerHandle && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#1447E6]">
-          <span>
-            Đang lọc đơn hàng thuộc Đối tác{" "}
-            <strong className="font-mono text-slate-900">@{filterSellerHandle}</strong>
-          </span>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin/sellers"
-              className="text-[#1447E6] hover:text-slate-900 hover:underline"
-            >
-              Về Quản lý Seller
-            </Link>
-            <Link
-              href="/admin/transactions?tab=orders"
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-900 hover:border-slate-300"
-            >
-              Xem tất cả đơn
-            </Link>
-          </div>
-        </div>
-      )}
-      <TransactionsAdminClient
-        key={clientKey}
+    <TransactionsAdminClient
+      key={clientKey}
       activeTab={activeTab}
       searchQuery={q}
       statusFilter={statusFilter}
       providerFilter={providerFilter}
       txTypeFilter={txTypeFilter}
-      filterSellerId={activeTab === "orders" ? filterSellerId : ""}
       currentPage={clamped.page}
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
-      isOwnerAdmin={isOwnerAdmin}
-      isSeller={isSeller}
+      isOwnerAdmin={ownerAdmin}
       initialApproveDepositId={approveDepositParam || undefined}
       permissions={{
-        canOrders,
-        canDeposits,
-        canLedger,
-        canAudit,
-        canUsers,
-        canKeys,
+        canOrders: true,
+        canDeposits: true,
+        canLedger: true,
+        canAudit: true,
+        canUsers: true,
+        canKeys: true,
       }}
       pendingCounts={pendingCounts}
       bankWebhookConfigured={bankWebhookStatus.configured}
@@ -701,7 +568,6 @@ async function TransactionsAdminContent({
       ledger={ledger}
       auditLogs={auditLogs}
     />
-    </div>
   );
 }
 

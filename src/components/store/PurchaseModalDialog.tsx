@@ -8,8 +8,10 @@ import {
 } from "@animate-ui/react/utils/motion";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Eye,
   EyeOff,
   Flame,
@@ -17,6 +19,8 @@ import {
   Lock,
   Minus,
   Plus,
+  QrCode,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   TicketPercent,
@@ -26,6 +30,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -38,6 +43,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  confirmManualDepositTransferredAction,
+  createManualDepositAction,
+} from "@/app/(member)/deposit/actions";
+import {
   pollCheckoutWalletStatusAction,
   purchaseProductAction,
   validateCouponPreviewAction,
@@ -49,6 +58,9 @@ import {
   type PurchaseModalProps,
 } from "@/components/store/PurchaseModal";
 import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
+import { buildShopQrImageUrls } from "@/lib/payments/vietqr";
+import type { Deposit } from "@/lib/supabase/types";
+import type { BankInfoSettings } from "@/lib/validation/settings";
 import {
   isBoostingAccountFieldMatch,
   isSensitiveServiceField,
@@ -177,6 +189,24 @@ export default function PurchaseModalDialog({
   );
   const [, setPriceClockTick] = useState(0);
   const [isPending, startTransition] = useTransition();
+
+  // Inline VietQR shortage top-up state (preserves all filled Roblox inputs without leaving modal)
+  const [inlineDeposit, setInlineDeposit] = useState<Deposit | null>(null);
+  const [inlineBankInfo, setInlineBankInfo] = useState<BankInfoSettings | null>(
+    null
+  );
+  const [inlineBankWebhookOn, setInlineBankWebhookOn] = useState(false);
+  const [inlineQrUseFallback, setInlineQrUseFallback] = useState(false);
+  const [inlineTopupBusy, setInlineTopupBusy] = useState(false);
+  const [inlineCheckBusy, setInlineCheckBusy] = useState(false);
+  const [inlineTopupError, setInlineTopupError] = useState<string | null>(null);
+  const [inlineTopupNote, setInlineTopupNote] = useState<string | null>(null);
+  const [inlineTopupSuccess, setInlineTopupSuccess] = useState<string | null>(
+    null
+  );
+  const [copiedInlineField, setCopiedInlineField] = useState<string | null>(
+    null
+  );
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
@@ -365,6 +395,12 @@ export default function PurchaseModalDialog({
       setPriceExpiredNotice(null);
       setPriceClockTick((n) => n + 1);
       setIdempotencyKey(createIdempotencyKey());
+      setInlineDeposit(null);
+      setInlineTopupError(null);
+      setInlineTopupNote(null);
+      setInlineTopupSuccess(null);
+      setInlineQrUseFallback(false);
+      setCopiedInlineField(null);
     });
     return () => cancelAnimationFrame(resetRaf);
   }, [open, openSeq]);
@@ -800,11 +836,204 @@ export default function PurchaseModalDialog({
     router,
   ]);
 
+  const applyInlinePaidBalance = useCallback(
+    (newBalance: number) => {
+      balancePropRef.current = newBalance;
+      setLiveBalance(newBalance);
+      broadcastWalletBalanceSync({ balance: newBalance });
+      setInlineDeposit(null);
+      setInlineTopupError(null);
+      setInlineTopupNote(null);
+      setInlineTopupSuccess(
+        "Ví đã được cộng tiền! Bấm Xác nhận thanh toán bên dưới để hoàn tất đơn."
+      );
+      router.refresh();
+    },
+    [router]
+  );
+
+  // Auto-poll inline shortage deposit every 5s while pending inside modal
+  useEffect(() => {
+    if (!open || !inlineDeposit || inlineDeposit.status !== "pending") return;
+    let cancelled = false;
+    const depositId = inlineDeposit.id;
+
+    const pollOnce = async () => {
+      if (cancelled) return;
+      try {
+        const res = await fetch(
+          `/api/payments/deposit-status?depositId=${encodeURIComponent(depositId)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          deposit?: { status?: string };
+          balance?: number;
+        };
+        if (cancelled) return;
+        if (data.deposit?.status === "paid") {
+          if (typeof data.balance === "number") {
+            applyInlinePaidBalance(data.balance);
+          } else {
+            const status = await pollCheckoutWalletStatusAction().catch(
+              () => null
+            );
+            if (!cancelled && status?.authenticated) {
+              applyInlinePaidBalance(status.balance);
+            }
+          }
+        } else if (
+          data.deposit?.status === "expired" ||
+          data.deposit?.status === "cancelled" ||
+          data.deposit?.status === "failed"
+        ) {
+          setInlineDeposit(null);
+          setInlineTopupError(
+            "Mã nạp nhanh đã hết hạn hoặc bị hủy. Bấm lại để tạo mã VietQR mới."
+          );
+        }
+      } catch {
+        // Silent retry on next tick
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void pollOnce();
+    }, 5_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [open, inlineDeposit, applyInlinePaidBalance]);
+
+  const handleStartInlineVietQr = useCallback(async () => {
+    if (inlineTopupBusy || !liveAuth) return;
+    setInlineTopupBusy(true);
+    setInlineTopupError(null);
+    setInlineTopupNote(null);
+    setInlineTopupSuccess(null);
+    try {
+      const [depRes, walletRes] = await Promise.all([
+        createManualDepositAction({
+          amount: roundedDepositAmount,
+          userNote: `Nạp nhanh cho ${activeProductSlug}`,
+        }),
+        pollCheckoutWalletStatusAction(),
+      ]);
+      if (walletRes.authenticated) {
+        setInlineBankInfo(walletRes.bankInfo);
+        setInlineBankWebhookOn(walletRes.bankWebhookConfigured);
+        if (walletRes.balance !== liveBalance) {
+          setLiveBalance(walletRes.balance);
+        }
+      }
+      if (!depRes.ok || !depRes.deposit) {
+        setInlineTopupError(depRes.message || "Không thể tạo mã VietQR lúc này.");
+        return;
+      }
+      setInlineDeposit(depRes.deposit);
+      setInlineQrUseFallback(false);
+    } catch {
+      setInlineTopupError(
+        "Không thể kết nối máy chủ nạp tiền. Bạn có thể chuyển sang trang Nạp tiền."
+      );
+    } finally {
+      setInlineTopupBusy(false);
+    }
+  }, [
+    inlineTopupBusy,
+    liveAuth,
+    roundedDepositAmount,
+    activeProductSlug,
+    liveBalance,
+  ]);
+
+  const handleCheckInlineDepositNow = useCallback(async () => {
+    if (!inlineDeposit || inlineCheckBusy) return;
+    setInlineCheckBusy(true);
+    setInlineTopupError(null);
+    setInlineTopupNote(null);
+    try {
+      if (!inlineBankWebhookOn && !inlineDeposit.user_confirmed_at) {
+        await confirmManualDepositTransferredAction(inlineDeposit.id).catch(() => null);
+      }
+      const res = await fetch(
+        `/api/payments/deposit-status?depositId=${encodeURIComponent(inlineDeposit.id)}&reconcile=1`,
+        { cache: "no-store" }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        deposit?: { status?: string };
+        balance?: number;
+        reconcileMessage?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setInlineTopupError(
+          data.error || "Chưa kiểm tra được trạng thái chuyển khoản. Thử lại sau giây lát."
+        );
+        return;
+      }
+      if (data.deposit?.status === "paid") {
+        if (typeof data.balance === "number") {
+          applyInlinePaidBalance(data.balance);
+        } else {
+          const status = await pollCheckoutWalletStatusAction().catch(
+            () => null
+          );
+          if (status?.authenticated) {
+            applyInlinePaidBalance(status.balance);
+          }
+        }
+        return;
+      }
+      setInlineTopupNote(
+        data.reconcileMessage ||
+          (inlineBankWebhookOn
+            ? "Đã kiểm tra sao kê ngân hàng — chưa ghi nhận giao dịch khớp. Nếu bạn vừa chuyển, vui lòng đợi 15 giây rồi kiểm tra lại."
+            : "Đã gửi thông báo đã chuyển khoản tới Admin duyệt. Số dư sẽ tự cập nhật ngay tại đây.")
+      );
+    } catch {
+      setInlineTopupError("Lỗi mạng khi kiểm tra trạng thái nạp tiền.");
+    } finally {
+      setInlineCheckBusy(false);
+    }
+  }, [
+    inlineDeposit,
+    inlineCheckBusy,
+    inlineBankWebhookOn,
+    applyInlinePaidBalance,
+  ]);
+
+  const copyInlineValue = useCallback((key: string, value: string) => {
+    if (!value || typeof navigator === "undefined" || !navigator.clipboard) {
+      return;
+    }
+    void navigator.clipboard.writeText(value).then(() => {
+      setCopiedInlineField(key);
+      window.setTimeout(() => {
+        setCopiedInlineField((prev) => (prev === key ? null : prev));
+      }, 1800);
+    });
+  }, []);
+
+  const inlineQrResolution = useMemo(() => {
+    if (!inlineDeposit || !inlineBankInfo) return null;
+    return buildShopQrImageUrls({
+      bankInfo: inlineBankInfo,
+      amount: inlineDeposit.amount,
+      transferCode: inlineDeposit.transfer_note ?? inlineDeposit.app_trans_id,
+      preferSePay: inlineBankWebhookOn,
+    });
+  }, [inlineDeposit, inlineBankInfo, inlineBankWebhookOn]);
+
   const handleConfirmPurchase = () => {
     if (!liveAuth) return;
     if (insufficientBalance) {
-      onRequestClose();
-      router.push(depositRedirectHref);
+      if (inlineDeposit) {
+        void handleCheckInlineDepositNow();
+      } else {
+        void handleStartInlineVietQr();
+      }
       return;
     }
     if (missingRequiredServiceField) {
@@ -1913,7 +2142,15 @@ export default function PurchaseModalDialog({
               </div>
 
               <AutoHeight
-                deps={[liveAuth, insufficientBalance, shortfallAbs]}
+                deps={[
+                  liveAuth,
+                  insufficientBalance,
+                  shortfallAbs,
+                  inlineDeposit?.id ?? "",
+                  inlineTopupError ?? "",
+                  inlineTopupNote ?? "",
+                  inlineTopupSuccess ?? "",
+                ]}
                 transition={motionTokens.spring.height}
               >
                 {!liveAuth ? (
@@ -1922,23 +2159,231 @@ export default function PurchaseModalDialog({
                       onAuthenticated={handleQuickAuthenticated}
                     />
                   </div>
+                ) : inlineTopupSuccess && !insufficientBalance ? (
+                  <div
+                    role="status"
+                    data-testid="purchase-inline-topup-success"
+                    className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:border-emerald-500/35 dark:text-emerald-200"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                      aria-hidden="true"
+                    />
+                    <span>{inlineTopupSuccess}</span>
+                  </div>
                 ) : (
                   insufficientBalance && (
-                    <div className="space-y-3">
-                      <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs">
-                        <p className="font-semibold text-amber-800">
-                          Số dư ví chưa đủ — còn thiếu{" "}
-                          <span className="font-mono tabular-nums">
-                            {shortfallAbs.toLocaleString("vi-VN")} ₫
-                          </span>
-                        </p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-amber-800 opacity-90">
-                          Đơn hàng thanh toán bằng số dư Ví. Bấm nút bên dưới để tự động chuyển sang trang nạp{" "}
-                          <strong className="font-mono">
-                            {roundedDepositAmount.toLocaleString("vi-VN")} ₫
-                          </strong>{" "}
-                          (bội số 1.000 ₫ gần nhất — hỗ trợ VietQR tự động hoặc Thẻ cào 75%).
-                        </p>
+                    <div
+                      data-testid="purchase-inline-shortage-topup"
+                      className="space-y-2.5"
+                    >
+                      <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs dark:border-amber-500/35">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-amber-900 dark:text-amber-200">
+                              Số dư ví còn thiếu{" "}
+                              <span className="font-mono tabular-nums">
+                                {shortfallAbs.toLocaleString("vi-VN")} ₫
+                              </span>
+                            </p>
+                            <p className="mt-1 text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-200/85">
+                              Nạp nhanh đúng{" "}
+                              <strong className="font-mono">
+                                {roundedDepositAmount.toLocaleString("vi-VN")} ₫
+                              </strong>{" "}
+                              bằng VietQR ngay tại đây — giữ nguyên toàn bộ thông tin tài khoản game bạn vừa nhập.
+                            </p>
+                          </div>
+                        </div>
+
+                        {!inlineDeposit ? (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              data-testid="purchase-inline-vietqr-start-btn"
+                              disabled={inlineTopupBusy}
+                              onClick={() => void handleStartInlineVietQr()}
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 text-[11.5px] font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                            >
+                              {inlineTopupBusy ? (
+                                <Loader2
+                                  className="h-3.5 w-3.5 animate-spin"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <QrCode
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>
+                                {inlineTopupBusy
+                                  ? "Đang tạo mã VietQR..."
+                                  : `Hiện mã VietQR ${roundedDepositAmount.toLocaleString("vi-VN")} ₫ tại đây`}
+                              </span>
+                            </button>
+                            <Link
+                              href={depositRedirectHref}
+                              onClick={onRequestClose}
+                              className="inline-flex min-h-9 items-center rounded-lg border border-amber-300 bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition hover:bg-white dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
+                            >
+                              Nạp thẻ cào / số khác →
+                            </Link>
+                          </div>
+                        ) : (
+                          <div
+                            data-testid="purchase-inline-vietqr-panel"
+                            className="mt-3 space-y-2.5 rounded-xl border border-blue-200 bg-white p-3 text-slate-800 dark:border-blue-500/35 dark:bg-[#0D1321] dark:text-slate-100"
+                          >
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                              {(() => {
+                                const qrSrc = inlineQrUseFallback
+                                  ? inlineQrResolution?.fallbackUrl ||
+                                    inlineBankInfo?.qr_image_url ||
+                                    null
+                                  : inlineQrResolution?.primaryUrl ||
+                                    inlineBankInfo?.qr_image_url ||
+                                    null;
+                                if (!qrSrc) return null;
+                                return (
+                                  <div className="mx-auto shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 sm:mx-0">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={qrSrc}
+                                      alt="Mã VietQR nạp nhanh"
+                                      width={128}
+                                      height={128}
+                                      onError={() => {
+                                        if (!inlineQrUseFallback) {
+                                          setInlineQrUseFallback(true);
+                                        }
+                                      }}
+                                      className="h-32 w-32 object-contain"
+                                    />
+                                  </div>
+                                );
+                              })()}
+
+                              <div className="min-w-0 flex-1 space-y-1.5 text-[11px]">
+                                <p className="font-semibold text-slate-900 dark:text-white">
+                                  {inlineBankInfo?.bank_name || "Chuyển khoản ngân hàng"}
+                                  {inlineBankInfo?.account_holder
+                                    ? ` · ${inlineBankInfo.account_holder}`
+                                    : ""}
+                                </p>
+
+                                {inlineQrResolution?.effectiveAccount && (
+                                  <div className="flex items-center justify-between gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 dark:border-[#272D3D] dark:bg-[#161F33]">
+                                    <span className="truncate font-mono font-semibold">
+                                      STK: {inlineQrResolution.effectiveAccount}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        copyInlineValue(
+                                          "acc",
+                                          inlineQrResolution.effectiveAccount
+                                        )
+                                      }
+                                      className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[var(--accent-primary)]"
+                                    >
+                                      {copiedInlineField === "acc" ? (
+                                        <Check className="h-3 w-3" />
+                                      ) : (
+                                        <Copy className="h-3 w-3" />
+                                      )}
+                                      <span>
+                                        {copiedInlineField === "acc" ? "Đã chép" : "Chép"}
+                                      </span>
+                                    </button>
+                                  </div>
+                                )}
+
+                                <div className="flex items-center justify-between gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 dark:border-blue-500/35 dark:bg-blue-500/15">
+                                  <span className="truncate font-mono font-bold text-[#1447E6] dark:text-blue-200">
+                                    ND: {inlineQrResolution?.effectiveMemo || inlineDeposit.transfer_note || inlineDeposit.app_trans_id}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      copyInlineValue(
+                                        "memo",
+                                        inlineQrResolution?.effectiveMemo ||
+                                          inlineDeposit.transfer_note ||
+                                          inlineDeposit.app_trans_id
+                                      )
+                                    }
+                                    className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#1447E6] dark:text-blue-200"
+                                  >
+                                    {copiedInlineField === "memo" ? (
+                                      <Check className="h-3 w-3" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" />
+                                    )}
+                                    <span>
+                                      {copiedInlineField === "memo" ? "Đã chép" : "Chép"}
+                                    </span>
+                                  </button>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 dark:border-[#272D3D] dark:bg-[#161F33]">
+                                  <span className="font-mono font-semibold tabular-nums">
+                                    Số tiền: {inlineDeposit.amount.toLocaleString("vi-VN")} ₫
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-300">
+                                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                    Tự kiểm tra 5s
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                data-testid="purchase-inline-reconcile-btn"
+                                disabled={inlineCheckBusy}
+                                onClick={() => void handleCheckInlineDepositNow()}
+                                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                              >
+                                {inlineCheckBusy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-3.5 w-3.5" />
+                                )}
+                                <span>
+                                  {inlineCheckBusy
+                                    ? "Đang đối soát..."
+                                    : "Tôi đã chuyển khoản — Kiểm tra ngay"}
+                                </span>
+                              </button>
+                              <Link
+                                href={depositRedirectHref}
+                                onClick={onRequestClose}
+                                className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 dark:border-[#272D3D] dark:text-slate-300"
+                              >
+                                Trang Nạp tiền
+                              </Link>
+                            </div>
+                          </div>
+                        )}
+
+                        {inlineTopupNote && (
+                          <p
+                            role="status"
+                            className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200"
+                          >
+                            {inlineTopupNote}
+                          </p>
+                        )}
+                        {inlineTopupError && (
+                          <p
+                            role="alert"
+                            className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200"
+                          >
+                            {inlineTopupError}
+                          </p>
+                        )}
                       </div>
                     </div>
                   )
@@ -2010,12 +2455,28 @@ export default function PurchaseModalDialog({
                     <span>Đăng nhập / Đăng ký để đặt đơn</span>
                   </>
                 ) : insufficientBalance ? (
-                  <>
-                    <Wallet className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      Nạp {roundedDepositAmount.toLocaleString("vi-VN")} ₫ vào Ví ngay
-                    </span>
-                  </>
+                  inlineDeposit ? (
+                    <>
+                      <RefreshCw
+                        className={`h-4 w-4 ${inlineCheckBusy ? "animate-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {inlineCheckBusy
+                          ? "Đang kiểm tra chuyển khoản..."
+                          : "Kiểm tra số dư sau chuyển khoản"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Wallet className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {inlineTopupBusy
+                          ? "Đang tạo mã VietQR..."
+                          : `Nạp nhanh ${roundedDepositAmount.toLocaleString("vi-VN")} ₫ tại đây`}
+                      </span>
+                    </>
+                  )
                 ) : (
                   <>
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />

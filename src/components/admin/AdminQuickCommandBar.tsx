@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  ClipboardCheck,
   Command,
   History,
   KeyRound,
@@ -13,7 +14,6 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Store,
   TicketPercent,
   Users,
   Wallet,
@@ -22,8 +22,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AdminNavPendingCounts } from "@/components/admin/AdminNav";
-import { isSellerProfile } from "@/lib/auth/roles";
-import type { StaffPermissionKey, UserRole } from "@/lib/supabase/types";
+import type { UserRole } from "@/lib/supabase/types";
 
 interface AdminCommandItem {
   id: string;
@@ -33,25 +32,17 @@ interface AdminCommandItem {
   group: "Vận hành" | "Cửa hàng" | "Cấu hình" | "Thao tác nhanh";
   keywords: string;
   icon: typeof LayoutDashboard;
-  requiredAnyPermissions?: readonly StaffPermissionKey[];
-  ownerOnly?: boolean;
-  sellerHref?: string;
-  sellerAllowed?: boolean;
   badgeCount?: number;
 }
 
 export interface AdminQuickCommandBarProps {
   role: UserRole;
-  staffPermissions?: Partial<Record<StaffPermissionKey, boolean>>;
-  isSeller?: boolean;
   pendingCounts?: AdminNavPendingCounts;
   compactTrigger?: boolean;
 }
 
 export function AdminQuickCommandBar({
   role,
-  staffPermissions,
-  isSeller = false,
   pendingCounts,
   compactTrigger = false,
 }: AdminQuickCommandBarProps) {
@@ -65,51 +56,54 @@ export function AdminQuickCommandBar({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const safePerms = useMemo(() => staffPermissions ?? {}, [staffPermissions]);
-  const effectiveIsSeller =
-    Boolean(isSeller) ||
-    isSellerProfile({ role, staff_permissions: safePerms });
   const isOwnerAdmin = role === "admin";
-
   const orderCount = Math.max(0, pendingCounts?.orders ?? 0);
   const depositCount = Math.max(0, pendingCounts?.deposits ?? 0);
   const unmatchedCount = Math.max(0, pendingCounts?.unmatchedTransfers ?? 0);
   const ticketCount = Math.max(0, pendingCounts?.tickets ?? 0);
-  const sellerPendingCount = Math.max(0, pendingCounts?.sellerPendingProducts ?? 0);
+  const staffPendingCount = Math.max(0, pendingCounts?.staffPendingRequests ?? 0);
 
-  const allItems = useMemo<AdminCommandItem[]>(() => {
-    const raw: AdminCommandItem[] = [
+  const allItems = useMemo<AdminCommandItem[]>(
+    () => [
       {
         id: "dashboard",
-        label: effectiveIsSeller ? "Tổng quan Seller" : "Tổng quan Quản trị",
+        label: "Tổng quan Quản trị",
         hint: "Hàng đợi xử lý, KPI doanh thu & thống kê",
-        href: effectiveIsSeller ? "/seller" : "/admin",
+        href: "/admin",
         group: "Vận hành",
         keywords: "tong quan dashboard kpi bieu do thong ke",
         icon: LayoutDashboard,
-        sellerAllowed: true,
+      },
+      {
+        id: "approvals",
+        label: isOwnerAdmin ? "Kiểm duyệt Quản trị viên" : "Đề xuất chờ Admin duyệt",
+        hint: isOwnerAdmin
+          ? "Bật/tắt chế độ Auto hoặc duyệt các đề xuất từ Quản trị viên"
+          : "Theo dõi đề xuất đã gửi lên Admin",
+        href: "/admin/approvals",
+        group: "Vận hành",
+        keywords: "kiem duyet approval auto thu cong de xuat quan tri vien",
+        icon: ClipboardCheck,
+        badgeCount: staffPendingCount,
       },
       {
         id: "orders",
-        label: effectiveIsSeller ? "Đơn hàng của tôi" : "Đơn hàng & Giao đơn thủ công",
+        label: "Đơn hàng & Giao đơn thủ công",
         hint: "Xử lý đơn cày thuê, giao hàng & hoàn tiền",
-        href: effectiveIsSeller ? "/seller/orders" : "/admin/transactions?tab=orders",
+        href: "/admin/transactions?tab=orders",
         group: "Vận hành",
         keywords: "don hang order giao don cay thue hoan tien",
         icon: History,
-        requiredAnyPermissions: ["manage_orders"],
-        sellerAllowed: true,
         badgeCount: orderCount,
       },
       {
         id: "deposits",
-        label: "Duyệt nạp ví & Thẻ cào",
-        hint: "Duyệt lệnh VietQR, thẻ cào 75% & đối soát",
+        label: "Nạp ví & Thẻ cào",
+        hint: "Theo dõi & duyệt lệnh VietQR, thẻ cào & đối soát",
         href: "/admin/transactions?tab=deposits",
         group: "Vận hành",
         keywords: "nap vi deposit the cao vietqr sepay",
         icon: Wallet,
-        requiredAnyPermissions: ["manage_deposits"],
         badgeCount: depositCount,
       },
       {
@@ -120,7 +114,6 @@ export function AdminQuickCommandBar({
         group: "Vận hành",
         keywords: "lech unmatched chuyen khoan doi soat",
         icon: ShieldCheck,
-        requiredAnyPermissions: ["manage_deposits"],
         badgeCount: unmatchedCount,
       },
       {
@@ -131,127 +124,91 @@ export function AdminQuickCommandBar({
         group: "Vận hành",
         keywords: "ho tro ticket chat bao hanh khieu nai",
         icon: MessageSquare,
-        requiredAnyPermissions: ["manage_orders"],
         badgeCount: ticketCount,
       },
       {
         id: "products",
         label: "Sản phẩm & Gói dịch vụ",
         hint: "Quản lý sản phẩm, giá bán, tồn kho & bộ mẫu Blox Fruits",
-        href: effectiveIsSeller ? "/seller/products" : "/admin/products",
+        href: "/admin/products",
         group: "Cửa hàng",
         keywords: "san pham product blox fruits cay thue acc goi",
         icon: Package,
-        requiredAnyPermissions: ["manage_products", "manage_keys", "manage_reviews"],
-        sellerAllowed: true,
       },
       {
         id: "keys",
-        label: "Kho hàng tự động & Kho tạo sẵn",
+        label: "Kho hàng tự động & Nhập Acc Random",
         hint: "Nạp kho Acc/Key tự động, gán kho vào sản phẩm",
-        href: effectiveIsSeller
-          ? "/seller/products?tab=keys"
-          : "/admin/products?tab=keys",
+        href: "/admin/products?tab=keys",
         group: "Cửa hàng",
-        keywords: "kho hang key pool acc tu dong nap kho",
+        keywords: "kho hang key pool acc random tu dong nap kho",
         icon: KeyRound,
-        requiredAnyPermissions: ["manage_keys"],
-        sellerAllowed: true,
       },
       {
         id: "coupons",
         label: "Mã giảm giá (Voucher)",
-        hint: "Tạo & quản lý voucher giảm giá theo % hoặc VND",
-        href: effectiveIsSeller ? "/seller/coupons" : "/admin/coupons",
+        hint: isOwnerAdmin
+          ? "Tạo & quản lý voucher giảm giá"
+          : "Xem danh sách mã giảm giá (Chỉ xem)",
+        href: "/admin/coupons",
         group: "Cửa hàng",
         keywords: "voucher ma giam gia coupon khuyen mai",
         icon: TicketPercent,
-        requiredAnyPermissions: ["manage_products"],
-        sellerAllowed: true,
       },
       {
         id: "users",
         label: "Khách hàng & Số dư ví",
-        hint: "Tìm thành viên, cộng/trừ ví, khóa/xóa & phân quyền",
+        hint: isOwnerAdmin
+          ? "Tìm thành viên, cộng/trừ ví, khóa/xóa & phân quyền"
+          : "Xem danh sách thành viên & lịch sử (Chỉ xem)",
         href: "/admin/users",
         group: "Cửa hàng",
         keywords: "khach hang user thanh vien vi khoa xoa phan quyen",
         icon: Users,
-        requiredAnyPermissions: ["manage_users"],
-      },
-      {
-        id: "sellers",
-        label: "Quản lý Đối tác Seller",
-        hint: "Duyệt sản phẩm Seller, quyết toán & quản lý 360°",
-        href: "/admin/sellers",
-        group: "Cửa hàng",
-        keywords: "doi tac seller duyet san pham quyet toan cong tien",
-        icon: Store,
-        requiredAnyPermissions: ["manage_products", "manage_orders", "manage_users"],
-        badgeCount: sellerPendingCount,
       },
       {
         id: "appearance",
         label: "Giao diện, Banner & Thông báo Popup",
-        hint: "Chỉnh Trang chủ, nút Zalo/Discord, FAQ & Popup",
+        hint: isOwnerAdmin
+          ? "Chỉnh Trang chủ, nút Zalo/Discord, FAQ & Popup"
+          : "Xem cấu hình giao diện (Chỉ xem)",
         href: "/admin/appearance",
         group: "Cấu hình",
         keywords: "giao dien banner hero popup thong bao zalo discord faq",
         icon: Palette,
-        requiredAnyPermissions: ["manage_theme", "manage_music"],
       },
       {
         id: "settings",
-        label: "Cài đặt Shop, VietQR & Bot cảnh báo",
-        hint: "Tên/Logo, Ngân hàng SePay/VietQR, Chính sách & Telegram",
+        label: "Cài đặt Shop, VietQR & Cổng thẻ cào",
+        hint: isOwnerAdmin
+          ? "Tên/Logo, Ngân hàng VietQR, Tỷ lệ thẻ & Telegram"
+          : "Xem cấu hình cửa hàng (Chỉ xem)",
         href: "/admin/settings",
         group: "Cấu hình",
-        keywords: "cai dat settings ngan hang vietqr sepay logo telegram discord",
+        keywords: "cai dat settings ngan hang vietqr sepay logo telegram the cao",
         icon: Settings,
-        requiredAnyPermissions: ["manage_settings"],
       },
       {
         id: "quick_stock_alert",
         label: "Lọc nhanh sản phẩm sắp hết / hết hàng",
         hint: "Xem ngay các gói cần nạp kho hoặc mở bán lại",
-        href: effectiveIsSeller
-          ? "/seller/products?mode=stock_alert"
-          : "/admin/products?mode=stock_alert",
+        href: "/admin/products?mode=stock_alert",
         group: "Thao tác nhanh",
         keywords: "het hang sap het kho yeu stock alert",
         icon: Plus,
-        requiredAnyPermissions: ["manage_products", "manage_keys"],
-        sellerAllowed: true,
       },
       {
         id: "quick_audit",
         label: "Nhật ký hệ thống (Audit Log)",
-        hint: "Kiểm tra lịch sử thao tác quản trị & biến động",
+        hint: "Kiểm tra lịch sử thao tác quản trị & kiểm duyệt",
         href: "/admin/transactions?tab=audit",
         group: "Thao tác nhanh",
         keywords: "nhat ky audit log lich su bao mat",
         icon: Bell,
-        ownerOnly: true,
       },
-    ];
-
-    return raw.filter((item) => {
-      if (isOwnerAdmin) return true;
-      if (item.ownerOnly) return false;
-      if (effectiveIsSeller) return Boolean(item.sellerAllowed);
-      if (!item.requiredAnyPermissions) return true;
-      return item.requiredAnyPermissions.some((perm) => Boolean(safePerms[perm]));
-    });
-  }, [
-    effectiveIsSeller,
-    isOwnerAdmin,
-    safePerms,
-    orderCount,
-    depositCount,
-    unmatchedCount,
-    ticketCount,
-    sellerPendingCount,
-  ]);
+    ],
+    [isOwnerAdmin, orderCount, depositCount, unmatchedCount, ticketCount, staffPendingCount]
+  );
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -303,8 +260,6 @@ export function AdminQuickCommandBar({
   useEffect(() => {
     const handleGlobalKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        // AdminLayout mounts a desktop instance (lg:flex) and AdminNav mounts a mobile instance (lg:hidden).
-        // Gate the shortcut to whichever instance matches the active viewport so only one <dialog> opens.
         if (typeof window.matchMedia === "function") {
           const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
           if (compactTrigger && isDesktop) return;
@@ -399,7 +354,7 @@ export function AdminQuickCommandBar({
               setActiveIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Nhập tên mục: sản phẩm, đơn hàng, nạp ví, seller, vietqr..."
+            placeholder="Nhập tên mục: sản phẩm, kiểm duyệt, đơn hàng, nạp ví, vietqr..."
             className="h-9 min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none sm:text-sm"
           />
           <button

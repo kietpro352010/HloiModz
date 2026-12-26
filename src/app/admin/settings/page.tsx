@@ -4,12 +4,14 @@ import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import {
   SettingsAdminClient,
+  type MaskedCardGatewayView,
   type MaskedPrivateAlertView,
 } from "@/components/admin/SettingsAdminClient";
 import { getMaskedBankWebhookStatus } from "@/lib/admin/audit";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { resolveRuntimeSiteBaseUrl } from "@/lib/seo/site-url";
 import { getLiveSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -80,7 +82,7 @@ function parseMaskedPrivateAlertView(raw: unknown): MaskedPrivateAlertView {
 
 async function SettingsAdminContent() {
   const [access, settings, supabase, runtimeBaseUrl] = await Promise.all([
-    getAdminPageAccessOrRedirect("manage_settings"),
+    getAdminPageAccessOrRedirect(),
     getLiveSiteSettings(),
     tryCreateClient(),
     resolveRuntimeSiteBaseUrl(),
@@ -91,11 +93,46 @@ async function SettingsAdminContent() {
 
   const isOwnerAdmin = access.ctx.profile.role === "admin";
   let maskedAlertView = DEFAULT_MASKED_ALERT_VIEW;
+  let maskedCardGatewayView: MaskedCardGatewayView | undefined;
+  const cardCallbackUrl = `${runtimeBaseUrl.replace(/\/+$/, "")}/api/payments/card-callback`;
+
   if (isOwnerAdmin && supabase) {
-    const { data, error } = await supabase.rpc("admin_get_private_alert_settings");
-    if (!error && data) {
-      maskedAlertView = parseMaskedPrivateAlertView(data);
+    const adminDb = tryCreateAdminClient();
+    const [alertRes, gwRes] = await Promise.all([
+      supabase.rpc("admin_get_private_alert_settings"),
+      adminDb
+        ? adminDb
+            .from("admin_private_settings")
+            .select(
+              "card_gateway_enabled, card_gateway_url, card_gateway_partner_id, card_gateway_partner_key"
+            )
+            .eq("id", 1)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+
+    if (!alertRes.error && alertRes.data) {
+      maskedAlertView = parseMaskedPrivateAlertView(alertRes.data);
     }
+
+    const gw = gwRes.data;
+    const rawKey =
+      typeof gw?.card_gateway_partner_key === "string"
+        ? gw.card_gateway_partner_key.trim()
+        : "";
+    maskedCardGatewayView = {
+      card_gateway_enabled: Boolean(gw?.card_gateway_enabled),
+      card_gateway_url:
+        typeof gw?.card_gateway_url === "string" ? gw.card_gateway_url : "",
+      card_gateway_partner_id:
+        typeof gw?.card_gateway_partner_id === "string"
+          ? gw.card_gateway_partner_id
+          : "",
+      has_partner_key: rawKey.length > 0,
+      masked_partner_key:
+        rawKey.length > 0 ? `••••••••${rawKey.slice(-4)}` : "",
+      callbackUrl: cardCallbackUrl,
+    };
   }
 
   const sanitizedSettings = isOwnerAdmin
@@ -117,6 +154,7 @@ async function SettingsAdminContent() {
       initialSettings={sanitizedSettings}
       isOwnerAdmin={isOwnerAdmin}
       maskedAlertView={isOwnerAdmin ? maskedAlertView : undefined}
+      maskedCardGatewayView={isOwnerAdmin ? maskedCardGatewayView : undefined}
       bankWebhookStatus={
         isOwnerAdmin ? getMaskedBankWebhookStatus(runtimeBaseUrl) : undefined
       }

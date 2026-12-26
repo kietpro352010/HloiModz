@@ -34,7 +34,6 @@ export interface StoreHeaderProps {
   userEmail?: string | null;
   balance?: number | null;
   isStaff?: boolean;
-  isSeller?: boolean;
   hasGlobalBroadcast?: boolean;
   notificationSlot?: ReactNode;
   desktopAuthSlot?: ReactNode;
@@ -83,7 +82,6 @@ export function StoreHeader({
   userEmail = null,
   balance = null,
   isStaff = false,
-  isSeller = false,
   hasGlobalBroadcast = false,
   notificationSlot,
   desktopAuthSlot,
@@ -296,7 +294,6 @@ export function StoreHeader({
               username={userEmail || "Tài khoản"}
               balance={balance}
               isStaff={isStaff}
-              isSeller={isSeller}
               logoutAction={logoutAction}
             />
           ) : (
@@ -454,12 +451,12 @@ export function StoreHeader({
               ))}
               {isStaff && (
                 <Link
-                  href={isSeller ? "/seller" : "/admin"}
+                  href="/admin"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--accent-primary)] transition-colors hover:bg-blue-50"
                 >
                   <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>{isSeller ? "Kênh Seller" : "Trang quản trị"}</span>
+                  <span>Trang quản trị</span>
                 </Link>
               )}
               {logoutAction && (

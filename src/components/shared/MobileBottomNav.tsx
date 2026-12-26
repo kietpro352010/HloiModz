@@ -10,7 +10,6 @@ const HIDDEN_PREFIXES = [
   "/forgot-password",
   "/reset-password",
   "/admin",
-  "/seller",
 ] as const;
 
 const MOBILE_TABS = [
@@ -24,7 +23,7 @@ const MOBILE_TABS = [
 export function MobileBottomNav() {
   const pathname = usePathname() ?? "";
 
-  // Hide on auth/admin/seller routes and on PDP (/store/[slug]) where StickyMobileBuyBar lives
+  // Hide on auth/admin routes and on PDP (/store/[slug]) where StickyMobileBuyBar lives
   const isProductDetailRoute =
     pathname.startsWith("/store/") && pathname !== "/store";
   const isHiddenPrefix = HIDDEN_PREFIXES.some(

@@ -56,6 +56,32 @@ export const DEFAULT_BANK_INFO_SETTINGS = {
   require_sevqr_prefix: false,
 };
 
+export type StaffApprovalMode = "manual" | "auto";
+
+export interface StaffApprovalPolicy {
+  /** Kho Key & Nhập Acc Random */
+  key_pool_mode: StaffApprovalMode;
+  /** Tạo / Sửa Sản phẩm & Giá */
+  product_mode: StaffApprovalMode;
+  /** Bàn giao đơn thủ công / Cày thuê */
+  order_delivery_mode: StaffApprovalMode;
+}
+
+export const DEFAULT_STAFF_APPROVAL_POLICY: StaffApprovalPolicy = {
+  key_pool_mode: "manual",
+  product_mode: "manual",
+  order_delivery_mode: "manual",
+};
+
+export const DEFAULT_SCRATCH_CARD_RATES_SETTINGS = {
+  VIETTEL: 75,
+  MOBIFONE: 75,
+  VINAPHONE: 75,
+  GARENA: 75,
+};
+
+export const DEFAULT_SCRATCH_CARD_PENALTY_PERCENT = 50;
+
 export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
   enabled: false,
   title: "Thông báo hằng ngày",

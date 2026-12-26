@@ -8,6 +8,7 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { getLiveSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Deposit } from "@/lib/supabase/types";
 import { getPaginationRange } from "@/lib/utils/pagination";
@@ -117,6 +118,25 @@ async function DepositContent({
   const initialWalletSection: "deposit" | "card" =
     sp.tab === "card" ? "card" : "deposit";
 
+  let cardGatewayAutoEnabled = false;
+  const adminReader = tryCreateAdminClient();
+  if (adminReader) {
+    try {
+      const { data: gwCfg } = await adminReader
+        .from("admin_private_settings")
+        .select("card_gateway_enabled, card_gateway_url, card_gateway_partner_id")
+        .eq("id", 1)
+        .maybeSingle();
+      cardGatewayAutoEnabled = Boolean(
+        gwCfg?.card_gateway_enabled &&
+          gwCfg.card_gateway_url?.trim() &&
+          gwCfg.card_gateway_partner_id?.trim()
+      );
+    } catch {
+      cardGatewayAutoEnabled = false;
+    }
+  }
+
   if (!supabase) {
     return (
       <div className="space-y-6">
@@ -223,6 +243,11 @@ async function DepositContent({
         requestedAmountRoundedFrom={effectiveRoundedFrom}
         shortfallAmount={shortfallVnd}
         returnToHref={returnToHref}
+        scratchCardRates={settings.scratch_card_rates}
+        scratchCardPenaltyPercent={
+          settings.scratch_card_wrong_denom_penalty_percent
+        }
+        cardGatewayAutoEnabled={cardGatewayAutoEnabled}
       />
 
       {ledgerLoadError ? (

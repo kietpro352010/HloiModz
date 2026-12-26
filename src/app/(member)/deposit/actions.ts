@@ -5,9 +5,16 @@ import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
+import { submitCardToChargingWsV2 } from "@/lib/payments/card-gateway";
+import { handleCheckoutIntentSideEffects } from "@/lib/payments/checkout-intent-side-effects";
 import { resolveEffectiveBankAccount } from "@/lib/payments/vietqr";
 import { getLiveSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import {
+  calculateScratchCardCreditVnd,
+  resolveScratchCardRatePercent,
+} from "@/lib/constants/payment";
 import type {
   Database,
   Deposit,
@@ -21,7 +28,6 @@ import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import type { withdrawalRequestSchema } from "@/lib/validation/order";
 import {
-  calculateScratchCardCreditVnd,
   createDepositAmountSchema,
   scratchCardDepositSchema,
   type ScratchCardDepositInput,
@@ -383,6 +389,113 @@ export async function createScratchCardDepositAction(
       };
     }
 
+    const settings = await getLiveSiteSettings();
+    const activeRate = resolveScratchCardRatePercent(
+      parsed.data.telco,
+      settings.scratch_card_rates
+    );
+    const expectedCredit = calculateScratchCardCreditVnd(
+      parsed.data.cardValue,
+      activeRate
+    );
+
+    let finalDeposit = deposit;
+    let gatewayHandledMessage: string | null = null;
+
+    // Optional automated 24/7 ChargingWS v2 card gateway submission (graceful fallback to manual review)
+    const admin = tryCreateAdminClient();
+    if (admin) {
+      try {
+        const { data: gwCfg } = await admin
+          .from("admin_private_settings")
+          .select(
+            "card_gateway_enabled, card_gateway_url, card_gateway_partner_id, card_gateway_partner_key"
+          )
+          .eq("id", 1)
+          .maybeSingle();
+
+        if (
+          gwCfg?.card_gateway_enabled &&
+          gwCfg.card_gateway_url?.trim() &&
+          gwCfg.card_gateway_partner_id?.trim() &&
+          gwCfg.card_gateway_partner_key?.trim()
+        ) {
+          const requestId = deposit.app_trans_id;
+          const gwRes = await submitCardToChargingWsV2({
+            apiUrl: gwCfg.card_gateway_url,
+            partnerId: gwCfg.card_gateway_partner_id,
+            partnerKey: gwCfg.card_gateway_partner_key,
+            telco: parsed.data.telco,
+            code: parsed.data.cardPin,
+            serial: parsed.data.serialNumber,
+            amount: parsed.data.cardValue,
+            requestId,
+          });
+
+          if (gwRes.ok) {
+            const { data: settled } = await admin.rpc(
+              "settle_scratch_card_from_gateway",
+              {
+                p_app_trans_id: requestId,
+                p_gateway_status: gwRes.statusCode,
+                p_actual_card_value: gwRes.actualValue ?? parsed.data.cardValue,
+                p_partner_trans_id: gwRes.gatewayTransId ?? null,
+                p_message: gwRes.message || "",
+                p_raw_callback: {
+                  source: "immediate_submit",
+                  status: gwRes.statusCode,
+                  trans_id: gwRes.gatewayTransId,
+                  message: gwRes.message,
+                } as Json,
+              }
+            );
+
+            const settledRec =
+              settled && typeof settled === "object" && !Array.isArray(settled)
+                ? (settled as Record<string, unknown>)
+                : {};
+            const creditedVnd =
+              typeof settledRec.amount === "number" ? settledRec.amount : 0;
+
+            if (
+              gwRes.outcome === "approved" ||
+              gwRes.outcome === "wrong_denomination"
+            ) {
+              await handleCheckoutIntentSideEffects(
+                settledRec.checkout_intent_outcome,
+                {
+                  source: "Cổng gạch thẻ tự động 24/7",
+                  depositId: deposit.id,
+                  amount: creditedVnd || deposit.amount,
+                }
+              ).catch(() => null);
+              finalDeposit = {
+                ...deposit,
+                status: "paid",
+                amount: creditedVnd || deposit.amount,
+              };
+              gatewayHandledMessage =
+                gwRes.outcome === "approved"
+                  ? `Gạch thẻ tự động thành công! Đã cộng +${(creditedVnd || deposit.amount).toLocaleString("vi-VN")} ₫ vào Ví của bạn.`
+                  : `Thẻ đúng nhưng sai mệnh giá (thực tế: ${(gwRes.actualValue ?? parsed.data.cardValue).toLocaleString("vi-VN")} ₫) — đã áp dụng mức phạt sai mệnh giá và cộng +${creditedVnd.toLocaleString("vi-VN")} ₫ vào Ví.`;
+            } else if (gwRes.outcome === "rejected") {
+              finalDeposit = {
+                ...deposit,
+                status: "failed",
+                error_note:
+                  gwRes.message || "Thẻ không hợp lệ hoặc đã sử dụng.",
+              };
+              gatewayHandledMessage = `Thẻ cào bị từ chối: ${gwRes.message || "Mã thẻ/Seri không hợp lệ hoặc đã sử dụng."}`;
+            } else {
+              gatewayHandledMessage = `Đã gửi thẻ ${parsed.data.telco} ${parsed.data.cardValue.toLocaleString("vi-VN")} ₫ tới cổng gạch thẻ tự động 24/7 — hệ thống sẽ tự cộng +${deposit.amount.toLocaleString("vi-VN")} ₫ (${activeRate}%) trong 15–60 giây.`;
+            }
+          }
+        }
+      } catch {
+        // Graceful fallback: keep pending for manual Owner Admin review
+      }
+    }
+
     try {
       revalidatePath("/deposit");
       revalidatePath("/orders");
@@ -392,7 +505,6 @@ export async function createScratchCardDepositAction(
       // Ignore outside Next.js request context
     }
 
-    const expectedCredit = calculateScratchCardCreditVnd(parsed.data.cardValue);
     runAfterResponse(() =>
       dispatchAdminAlert({
         kind: "deposit",
@@ -400,15 +512,18 @@ export async function createScratchCardDepositAction(
         lines: [
           `Thành viên: @${ctx.username || "member"}`,
           `Thẻ: ${deposit.transfer_note ?? deposit.app_trans_id}`,
-          `Duyệt tay tại: /admin/transactions?tab=deposits&approveDeposit=${deposit.id}`,
+          `Trạng thái: ${finalDeposit.status === "paid" ? "Đã gạch thẻ tự động" : finalDeposit.status === "failed" ? "Từ chối tự động" : "Chờ duyệt"}`,
+          `Quản lý tại: /admin/transactions?tab=deposits&approveDeposit=${deposit.id}`,
         ],
       })
     );
 
     return {
       ok: true,
-      message: `Đã gửi thẻ ${parsed.data.telco} ${parsed.data.cardValue.toLocaleString("vi-VN")} ₫! Admin sẽ kiểm tra duyệt tay và cộng +${deposit.amount.toLocaleString("vi-VN")} ₫ (75%) vào Ví của bạn.`,
-      deposit,
+      message:
+        gatewayHandledMessage ??
+        `Đã gửi thẻ ${parsed.data.telco} ${parsed.data.cardValue.toLocaleString("vi-VN")} ₫! Admin sẽ kiểm tra duyệt tay và cộng +${deposit.amount.toLocaleString("vi-VN")} ₫ (${activeRate}%) vào Ví của bạn.`,
+      deposit: finalDeposit,
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {

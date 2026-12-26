@@ -52,6 +52,7 @@ import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import {
   DEPOSIT_STATUS_LABELS,
+  SCRATCH_CARD_VALUES,
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_TYPE_LABELS,
 } from "@/lib/constants/payment";
@@ -81,6 +82,7 @@ export type AdminDepositItem = Omit<
       telco: string;
       card_value: number;
       credit_amount: number;
+      rate_percent?: number;
       serial_number: string;
       card_pin: string | null;
     } | null;
@@ -113,8 +115,6 @@ interface TransactionsAdminClientProps {
   totalPages: number;
   totalItems: number;
   isOwnerAdmin?: boolean;
-  isSeller?: boolean;
-  filterSellerId?: string;
   initialApproveDepositId?: string;
   permissions: {
     canOrders?: boolean;
@@ -230,8 +230,6 @@ export function TransactionsAdminClient({
   totalPages,
   totalItems,
   isOwnerAdmin = false,
-  isSeller = false,
-  filterSellerId = "",
   initialApproveDepositId,
   permissions,
   pendingCounts,
@@ -286,6 +284,7 @@ export function TransactionsAdminClient({
     );
     return target ? buildDefaultDepositApproveNote(target) : "";
   });
+  const [approveActualCardValue, setApproveActualCardValue] = useState<string>("");
   const [rejectDeposit, setRejectDeposit] = useState<AdminDepositItem | null>(
     null
   );
@@ -348,15 +347,24 @@ export function TransactionsAdminClient({
     e.preventDefault();
     if (!approveDeposit) return;
     setFeedback(null);
+    const parsedActualCardValue =
+      approveDeposit.provider === "scratch_card" && approveActualCardValue.trim()
+        ? Number.parseInt(approveActualCardValue, 10)
+        : undefined;
     startTransition(async () => {
       const res = await adminApproveManualDepositAction({
         depositId: approveDeposit.id,
         note: approveNote,
+        actualCardValue:
+          parsedActualCardValue && Number.isFinite(parsedActualCardValue)
+            ? parsedActualCardValue
+            : undefined,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
         setApproveDeposit(null);
         setApproveNote("");
+        setApproveActualCardValue("");
         router.refresh();
       }
     });
@@ -530,14 +538,12 @@ export function TransactionsAdminClient({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">
-          {isSeller
-            ? "Đơn hàng sản phẩm của tôi"
-            : "Đơn hàng, Nạp ví & Đối soát"}
+          Đơn hàng, Nạp ví &amp; Đối soát
         </h1>
         <p className="text-xs text-slate-500">
-          {isSeller
-            ? "Xem đơn hàng và bàn giao đơn thủ công cho các sản phẩm do bạn đăng bán. Mọi dòng tiền & hoàn tiền ví do Admin quản lý."
-            : "Quản lý đơn hàng, duyệt nạp ví, xử lý chuyển khoản lệch mã và lịch sử biến động."}
+          {isOwnerAdmin
+            ? "Quản lý đơn hàng, duyệt nạp ví, xử lý chuyển khoản lệch mã và lịch sử biến động."
+            : "Theo dõi toàn bộ đơn hàng, nạp ví, sổ cái và nhật ký. Mọi thao tác cộng/trừ tiền sẽ được gửi sang hàng đợi Kiểm duyệt để Admin xác nhận."}
         </p>
       </div>
 
@@ -677,10 +683,8 @@ export function TransactionsAdminClient({
           <OrdersAdminClient
             embedded
             isOwnerAdmin={isOwnerAdmin}
-            isSeller={isSeller}
-            filterSellerId={filterSellerId}
-            canUsers={permissions.canUsers ?? isOwnerAdmin}
-            canTickets={!isSeller && (permissions.canOrders ?? true)}
+            canUsers={permissions.canUsers ?? true}
+            canTickets={permissions.canOrders ?? true}
             canManageKeys={permissions.canKeys ?? true}
             basePath="/admin/transactions"
             orders={orders}
@@ -2060,6 +2064,45 @@ export function TransactionsAdminClient({
                 </p>
               )}
             </div>
+
+            {!isOwnerAdmin && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                <strong>Chế độ Quản trị viên:</strong> Thao tác này sẽ gửi đề xuất lên hàng đợi{" "}
+                <strong>Kiểm duyệt (/admin/approvals)</strong> để Admin kiểm tra và xác nhận cộng tiền.
+              </div>
+            )}
+
+            {approveDeposit.provider === "scratch_card" && (
+              <div className="space-y-1.5 rounded-xl border border-blue-200 bg-blue-50/70 p-3">
+                <label className="block font-medium text-slate-800">
+                  Mệnh giá thẻ thực tế (chọn nếu khách khai sai mệnh giá)
+                </label>
+                <select
+                  value={approveActualCardValue}
+                  onChange={(e) => setApproveActualCardValue(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
+                >
+                  <option value="">
+                    Đúng mệnh giá khách khai (
+                    {(
+                      approveDeposit.requested_amount ??
+                      approveDeposit.scratchCard?.card_value ??
+                      approveDeposit.amount
+                    ).toLocaleString("vi-VN")}{" "}
+                    ₫)
+                  </option>
+                  {SCRATCH_CARD_VALUES.map((val) => (
+                    <option key={val} value={String(val)}>
+                      {val.toLocaleString("vi-VN")} ₫
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-600">
+                  Nếu khác mệnh giá khai báo, hệ thống tự tính lại mức phạt trên{" "}
+                  <code className="font-mono">MIN(mệnh giá khai, mệnh giá thực)</code> theo tỷ lệ cấu hình.
+                </p>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label className="block font-medium text-slate-800">

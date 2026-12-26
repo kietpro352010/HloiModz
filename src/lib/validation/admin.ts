@@ -35,6 +35,8 @@ import {
   PoliciesSettingsSchema,
   SafeHrefSchema,
   SafeMediaUrlSchema,
+  ScratchCardRatesSchema,
+  StaffApprovalPolicySchema,
   StorefrontContentSchema,
   SupportSettingsSchema,
   ThemeSettingsSchema,
@@ -248,16 +250,6 @@ export const productSpecsSchema = z
       .max(20, "Tối đa 20 thông số kỹ thuật tùy chỉnh.")
       .optional()
       .default([]),
-    seller_id: z.string().uuid().nullable().optional(),
-    seller_handle: z.string().trim().max(64).nullable().optional(),
-    seller_approval_status: z
-      .enum(["pending", "approved", "rejected"])
-      .nullable()
-      .optional(),
-    seller_submitted_at: z.string().trim().max(64).nullable().optional(),
-    seller_reviewed_at: z.string().trim().max(64).nullable().optional(),
-    seller_reviewed_by: z.string().trim().max(80).nullable().optional(),
-    seller_rejection_reason: z.string().trim().max(500).nullable().optional(),
     admin_hidden: z.boolean().optional(),
     key_type: z
       .string()
@@ -695,6 +687,19 @@ export const approveManualDepositSchema = z.object({
     .max(500, "Ghi chú duyệt tối đa 500 ký tự.")
     .optional()
     .default(""),
+  actualCardValue: z
+    .number({ error: "Mệnh giá thực tế phải là số nguyên VND." })
+    .int("Mệnh giá thực tế phải là số nguyên VND.")
+    .refine(
+      (v) =>
+        [10000, 20000, 30000, 50000, 100000, 200000, 300000, 500000, 1000000].includes(
+          v
+        ),
+      "Mệnh giá thực tế của thẻ cào không hợp lệ."
+    )
+    .nullable()
+    .optional()
+    .default(null),
 });
 
 export const rejectManualDepositSchema = z.object({
@@ -732,21 +737,6 @@ export const replaceOrderKeySchema = z.object({
     .trim()
     .min(3, "Vui lòng nhập lý do đổi bảo hành tối thiểu 3 ký tự.")
     .max(500, "Lý do đổi bảo hành tối đa 500 ký tự."),
-});
-
-export const confirmSellerPayoutSchema = z.object({
-  orderId: z.string().uuid("Mã đơn hàng không hợp lệ."),
-  payoutAmount: z
-    .number({ error: "Số tiền cộng cho Seller phải là số nguyên VND." })
-    .int("Số tiền cộng cho Seller phải là số nguyên VND.")
-    .min(0, "Số tiền cộng cho Seller không được âm.")
-    .max(500_000_000, "Số tiền cộng cho Seller tối đa 500.000.000 ₫."),
-  isBonus: z.boolean().optional().default(false),
-  note: z
-    .string()
-    .trim()
-    .min(5, "Ghi chú xác nhận cộng tiền tối thiểu 5 ký tự.")
-    .max(400, "Ghi chú xác nhận tối đa 400 ký tự."),
 });
 
 export const resolveUnmatchedTransferSchema = z
@@ -806,8 +796,8 @@ export const staffPermissionsRecordSchema = z.object(staffPermissionsShape);
 
 export const updateUserRoleSchema = z.object({
   targetUserId: z.string().uuid("Mã người dùng không hợp lệ."),
-  role: z.enum(["member", "seller", "staff", "admin"], {
-    error: "Vai trò tài khoản không hợp lệ.",
+  role: z.enum(["member", "staff", "admin"], {
+    error: "Vai trò tài khoản không hợp lệ (chỉ gồm Khách hàng, Quản trị viên hoặc Admin).",
   }),
   staffPermissions: staffPermissionsRecordSchema
     .optional()
@@ -916,6 +906,14 @@ export const generalSettingsSchema = z
       .max(500, "Thông báo bảo trì tối đa 500 ký tự."),
     topup_bonus_tiers: z.array(TopupBonusTierSchema).max(6).optional(),
     vip_tiers_enabled: z.boolean().optional(),
+    scratch_card_rates: ScratchCardRatesSchema.optional(),
+    scratch_card_wrong_denom_penalty_percent: z
+      .number()
+      .int("Tỷ lệ phạt sai mệnh giá phải là số nguyên (%).")
+      .min(0, "Tỷ lệ phạt tối thiểu 0%.")
+      .max(90, "Tỷ lệ phạt tối đa 90%.")
+      .optional(),
+    staff_approval_policy: StaffApprovalPolicySchema.optional(),
     bank_info: BankInfoSettingsSchema.optional(),
     footer: FooterSettingsSchema.optional(),
     policies: PoliciesSettingsSchema,
@@ -1175,6 +1173,84 @@ export const privateAlertSettingsSchema = z
     }
   });
 
+function isSafeCardGatewayUrlOrEmpty(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
+      host === "::1" ||
+      host.startsWith("[")
+    ) {
+      return false;
+    }
+    return host.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+export const cardGatewaySettingsSchema = z
+  .object({
+    card_gateway_enabled: z.boolean().default(false),
+    card_gateway_url: z
+      .string()
+      .trim()
+      .max(300, "URL cổng gạch thẻ tối đa 300 ký tự.")
+      .refine(
+        isSafeCardGatewayUrlOrEmpty,
+        "URL cổng gạch thẻ phải là HTTPS công khai hợp lệ (VD: https://thesieure.com/chargingws/v2)."
+      )
+      .default(""),
+    card_gateway_partner_id: z
+      .string()
+      .trim()
+      .max(120, "Partner ID tối đa 120 ký tự.")
+      .default(""),
+    card_gateway_partner_key: z
+      .string()
+      .trim()
+      .max(200, "Partner Key tối đa 200 ký tự.")
+      .default(""),
+    has_existing_partner_key: z.boolean().optional().default(false),
+    clear_card_gateway_partner_key: z.boolean().optional().default(false),
+  })
+  .superRefine((data, ctx) => {
+    const hasEffectiveKey =
+      Boolean(data.card_gateway_partner_key) ||
+      (data.has_existing_partner_key && !data.clear_card_gateway_partner_key);
+    if (data.card_gateway_enabled) {
+      if (!data.card_gateway_url) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["card_gateway_url"],
+          message: "Vui lòng nhập URL API cổng gạch thẻ khi bật chế độ tự động 24/7.",
+        });
+      }
+      if (!data.card_gateway_partner_id) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["card_gateway_partner_id"],
+          message: "Vui lòng nhập Partner ID của cổng gạch thẻ.",
+        });
+      }
+      if (!hasEffectiveKey) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["card_gateway_partner_key"],
+          message: "Vui lòng nhập Partner Key của cổng gạch thẻ.",
+        });
+      }
+    }
+  });
+
 export const adminWithdrawalReviewSchema = z
   .object({
     requestId: z.string().uuid("Mã yêu cầu rút tiền không hợp lệ."),
@@ -1216,9 +1292,9 @@ export type MusicTrackUpsertInput = z.input<typeof musicTrackUpsertSchema>;
 export type AppearanceSettingsInput = z.input<typeof appearanceSettingsSchema>;
 export type GeneralSettingsInput = z.input<typeof generalSettingsSchema>;
 export type PrivateAlertSettingsInput = z.input<typeof privateAlertSettingsSchema>;
+export type CardGatewaySettingsInput = z.input<typeof cardGatewaySettingsSchema>;
 export type AdminWithdrawalReviewInput = z.input<typeof adminWithdrawalReviewSchema>;
 export type ReplaceOrderKeyInput = z.input<typeof replaceOrderKeySchema>;
-export type ConfirmSellerPayoutInput = z.input<typeof confirmSellerPayoutSchema>;
 export type ResolveUnmatchedTransferInput = z.input<
   typeof resolveUnmatchedTransferSchema
 >;

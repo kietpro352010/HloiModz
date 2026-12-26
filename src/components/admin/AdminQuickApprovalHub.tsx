@@ -47,6 +47,7 @@ import {
   AdminFeedbackBanner,
   type AdminFeedbackState,
 } from "@/components/admin/AdminFeedbackBanner";
+import { SCRATCH_CARD_VALUES } from "@/lib/constants/payment";
 import { isSensitiveServiceField } from "@/lib/store/cart";
 import type { OrderStatus, TicketStatus } from "@/lib/supabase/types";
 import {
@@ -231,6 +232,8 @@ export function AdminQuickApprovalHub({
     const target = pendingDeposits.find((d) => d.id === initialApproveDepositId);
     return target ? buildDefaultHubApproveDepositNote(target) : "";
   });
+  const [approveDepositActualCardValue, setApproveDepositActualCardValue] =
+    useState("");
   const [rejectDepositTarget, setRejectDepositTarget] =
     useState<HubPendingDeposit | null>(null);
   const [rejectDepositReason, setRejectDepositReason] = useState("");
@@ -281,6 +284,7 @@ export function AdminQuickApprovalHub({
     setFeedback(null);
     setApproveDepositTarget(dep);
     setApproveDepositNote(buildDefaultHubApproveDepositNote(dep));
+    setApproveDepositActualCardValue("");
   };
 
   const handleStartOrderProcessing = (order: HubPendingOrder) => {
@@ -300,15 +304,25 @@ export function AdminQuickApprovalHub({
     e.preventDefault();
     if (!approveDepositTarget) return;
     setFeedback(null);
+    const parsedActualCard =
+      approveDepositTarget.provider === "scratch_card" &&
+      approveDepositActualCardValue.trim()
+        ? Number.parseInt(approveDepositActualCardValue, 10)
+        : undefined;
     startTransition(async () => {
       const res = await adminApproveManualDepositAction({
         depositId: approveDepositTarget.id,
         note: approveDepositNote,
+        actualCardValue:
+          parsedActualCard && Number.isFinite(parsedActualCard)
+            ? parsedActualCard
+            : undefined,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
         setApproveDepositTarget(null);
         setApproveDepositNote("");
+        setApproveDepositActualCardValue("");
         router.refresh();
       }
     });
@@ -1543,6 +1557,39 @@ export function AdminQuickApprovalHub({
                 </p>
               )}
             </div>
+            {!isOwnerAdmin && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                <strong>Quản trị viên:</strong> Thao tác này sẽ gửi đề xuất sang mục{" "}
+                <strong>Kiểm duyệt</strong> để Admin duyệt cộng tiền.
+              </div>
+            )}
+            {approveDepositTarget.provider === "scratch_card" && (
+              <div className="space-y-1 rounded-xl border border-blue-200 bg-blue-50/70 p-2.5">
+                <label className="block font-medium text-slate-800">
+                  Mệnh giá thẻ thực tế (nếu khách chọn sai mệnh giá)
+                </label>
+                <select
+                  value={approveDepositActualCardValue}
+                  onChange={(e) => setApproveDepositActualCardValue(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-slate-900"
+                >
+                  <option value="">
+                    Đúng mệnh giá khai (
+                    {(
+                      approveDepositTarget.requested_amount ??
+                      approveDepositTarget.scratchCard?.card_value ??
+                      approveDepositTarget.amount
+                    ).toLocaleString("vi-VN")}{" "}
+                    ₫)
+                  </option>
+                  {SCRATCH_CARD_VALUES.map((val) => (
+                    <option key={val} value={String(val)}>
+                      {val.toLocaleString("vi-VN")} ₫
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="space-y-1">
               <label className="block font-medium text-slate-800">
                 Ghi chú duyệt (gửi tới chuông thông báo khách)

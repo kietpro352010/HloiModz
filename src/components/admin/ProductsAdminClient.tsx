@@ -4,7 +4,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  Clock,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Eye,
   EyeOff,
@@ -14,12 +15,14 @@ import {
   ImagePlus,
   KeyRound,
   Layers,
+  LayoutList,
   Link2,
   Package,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -53,7 +56,6 @@ import {
   linkProductKeyPoolAction,
   quickUpdateProductPriceStockAction,
   reorderCategoryAction,
-  reviewSellerProductApprovalAction,
   seedDefaultGameCategoriesAction,
   syncBloxFruitsTemplatePackAction,
   toggleBloxFruitsTemplateGroupAction,
@@ -71,8 +73,10 @@ import {
 import { createAdminPublicMediaSignedUploadAction } from "@/app/admin/upload-public-media-action";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
+import { AdminReadOnlyBanner } from "@/components/admin/AdminReadOnlyBanner";
 import { ProductCatalogSummaryBar } from "@/components/admin/ProductCatalogSummaryBar";
 import type { ProductPreviewData } from "@/components/admin/ProductLivePreview";
+import type { StaffApprovalPolicy } from "@/lib/validation/settings";
 
 const LazyBloxFruitsTemplateModal = dynamic(
   () =>
@@ -94,11 +98,6 @@ import {
   classifyProductStockHealth,
   type ProductCatalogSummary,
 } from "@/lib/admin/product-analytics";
-import {
-  getProductSellerApproval,
-  getProductSellerInfo,
-  type SellerProductApprovalStatus,
-} from "@/lib/auth/roles";
 import {
   BLOX_FRUITS_ALL_PACKAGES,
   BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
@@ -173,6 +172,22 @@ export interface AdminReviewListItem extends Review {
   reviewerEmail: string;
 }
 
+export interface AdminVariantGroupOption {
+  group: string;
+  label: string;
+  packageCount: number;
+  minPrice: number;
+  parentId: string;
+  parentName: string;
+  categoryId: string | null;
+  productMode: string;
+  thumbnailUrl: string | null;
+  galleryUrls: string[];
+  slaHours: number | null;
+  slaLabel: string | null;
+  serviceFields: unknown;
+}
+
 interface ProductsAdminClientProps {
   activeTab: ProductsAdminTab;
   searchQuery: string;
@@ -187,11 +202,10 @@ interface ProductsAdminClientProps {
   totalPages: number;
   totalItems: number;
   isOwnerAdmin?: boolean;
-  isSeller?: boolean;
-  pendingSellerProductsCount?: number;
+  staffApprovalPolicy?: StaffApprovalPolicy;
+  variantGroupOptions?: AdminVariantGroupOption[];
   catalogSummary?: ProductCatalogSummary;
   bloxFruitsTemplateStatuses?: Record<string, BloxFruitsGroupInstalledStatus>;
-  filterSellerId?: string;
   basePath?: string;
   couponsHref?: string;
   permissions: {
@@ -208,7 +222,6 @@ interface ProductsAdminClientProps {
     name: string;
     product_mode?: ProductMode;
     is_fixed_auto?: boolean;
-    seller_id?: string | null;
   }[];
   keyPools?: AdminKeyPoolSummary[];
   productPoolMap?: Record<string, string | null>;
@@ -273,9 +286,6 @@ interface ProductFormState {
   sort_order: string;
   rawInitialKeys: string;
   existingAvailableKeys?: number;
-  ownerSellerId?: string | null;
-  sellerApprovalStatus?: SellerProductApprovalStatus;
-  sellerRejectionReason?: string | null;
 }
 
 interface CategoryFormState {
@@ -531,11 +541,10 @@ export function ProductsAdminClient({
   totalPages,
   totalItems,
   isOwnerAdmin = false,
-  isSeller = false,
-  pendingSellerProductsCount = 0,
+  staffApprovalPolicy,
+  variantGroupOptions = [],
   catalogSummary,
   bloxFruitsTemplateStatuses = {},
-  filterSellerId = "",
   basePath = "/admin/products",
   couponsHref = "/admin/coupons",
   permissions,
@@ -556,6 +565,9 @@ export function ProductsAdminClient({
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [productsViewMode, setProductsViewMode] = useState<"flat" | "grouped">("flat");
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [creatingNewVariantGroup, setCreatingNewVariantGroup] = useState(false);
 
   // Confirm inline delete states (2-step safety without intrusive browser popups)
   const [confirmDeleteProductId, setConfirmDeleteProductId] = useState<string | null>(null);
@@ -578,8 +590,6 @@ export function ProductsAdminClient({
   const [advancedSpecsOpen, setAdvancedSpecsOpen] = useState(false);
   const [productModalTab, setProductModalTab] = useState<"edit" | "preview">("edit");
   const [previewTarget, setPreviewTarget] = useState<ProductPublic | null>(null);
-  const [rejectTarget, setRejectTarget] = useState<ProductPublic | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [galleryUrlInput, setGalleryUrlInput] = useState("");
@@ -673,7 +683,6 @@ export function ProductsAdminClient({
     const keyStatusVal = overrides?.keyStatus ?? keyStatusFilter;
 
     params.set("tab", tabVal);
-    if (filterSellerId) params.set("sellerId", filterSellerId);
     if (qVal) params.set("q", qVal);
     if (tabVal === "products" && modeVal) params.set("mode", modeVal);
     if (tabVal === "products" && categoryVal) params.set("category", categoryVal);
@@ -872,6 +881,7 @@ export function ProductsAdminClient({
     setDraftVaultUrls([]);
     setPrivatePreviewUrls({});
     setSlugTouched(false);
+    setCreatingNewVariantGroup(false);
     setGalleryUrlInput("");
     setFixedImageLinkInput("");
     setFixedFileNameInput("");
@@ -880,19 +890,102 @@ export function ProductsAdminClient({
       allCategories.find((c) => c.slug === BLOX_FRUITS_CATEGORY_SLUG)?.id ??
       allCategories[0]?.id ??
       "";
+    setProductForm(createEmptyProductForm(defaultBfCategory));
+    setProductModalOpen(true);
+  };
+
+  const openAddMiniPackageForGroup = (groupOpt: AdminVariantGroupOption) => {
+    setFeedback(null);
+    setProductModalTab("edit");
+    setLoadingPrivateFields(false);
+    setPrivateFieldsError(null);
+    setDraftVaultUrls([]);
+    setPrivatePreviewUrls({});
+    setSlugTouched(false);
+    setCreatingNewVariantGroup(false);
+    setGalleryUrlInput("");
+    setFixedImageLinkInput("");
+    setFixedFileNameInput("");
+    setFixedFileUrlInput("");
+    const baseCategoryId =
+      groupOpt.categoryId ??
+      allCategories.find((c) => c.slug === BLOX_FRUITS_CATEGORY_SLUG)?.id ??
+      allCategories[0]?.id ??
+      "";
+    const normalizedMode: ProductMode =
+      groupOpt.productMode === "paid_auto" ? "paid_auto" : "paid_manual";
+    const inheritedGallery = Array.from(
+      new Set(
+        [groupOpt.thumbnailUrl ?? "", ...groupOpt.galleryUrls]
+          .map((u) => u.trim())
+          .filter(Boolean)
+      )
+    ).slice(0, 8);
+    const inheritedFields = parseServiceFields(groupOpt.serviceFields);
     setProductForm({
-      ...createEmptyProductForm(defaultBfCategory),
-      ...(isSeller
-        ? {
-            is_visible: false,
-            is_on_sale: false,
-            sellerApprovalStatus: "pending" as SellerProductApprovalStatus,
-            sellerRejectionReason: null,
-          }
-        : {}),
+      ...createEmptyProductForm(baseCategoryId),
+      product_mode: normalizedMode,
+      variant_group: groupOpt.group,
+      variant_label: "",
+      variant_sort_order: String(groupOpt.packageCount + 1),
+      hide_from_store_grid: true,
+      thumbnail_url: inheritedGallery[0] ?? "",
+      gallery_urls: inheritedGallery,
+      sla_hours:
+        typeof groupOpt.slaHours === "number" && groupOpt.slaHours > 0
+          ? String(groupOpt.slaHours)
+          : "12",
+      sla_label: groupOpt.slaLabel ?? "2 – 12 giờ",
+      service_fields:
+        normalizedMode === "paid_manual"
+          ? inheritedFields.length > 0
+            ? inheritedFields
+            : BLOX_FRUITS_BASE_ACCOUNT_FIELDS.map((f) => ({ ...f }))
+          : [],
     });
     setProductModalOpen(true);
   };
+
+  const variantGroupOptionMap = useMemo(
+    () => new Map(variantGroupOptions.map((g) => [g.group, g])),
+    [variantGroupOptions]
+  );
+
+  const groupedProducts = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        groupKey: string;
+        label: string;
+        option: AdminVariantGroupOption | null;
+        items: ProductPublic[];
+        minPrice: number;
+      }
+    >();
+
+    for (const p of products) {
+      const vg = p.variant_group?.trim() || "__standalone__";
+      const opt = vg !== "__standalone__" ? variantGroupOptionMap.get(vg) ?? null : null;
+      const existing = groups.get(vg);
+      if (!existing) {
+        groups.set(vg, {
+          groupKey: vg,
+          label:
+            vg === "__standalone__"
+              ? "Sản phẩm đơn lẻ (chưa gom nhóm)"
+              : opt?.label || vg,
+          option: opt,
+          items: [p],
+          minPrice: p.price,
+        });
+      } else {
+        existing.items.push(p);
+        if (p.price < existing.minPrice) existing.minPrice = p.price;
+      }
+    }
+
+    return Array.from(groups.values());
+  }, [products, variantGroupOptionMap]);
 
   const handleInstallBloxFruitsTemplates = (opts: {
     groupIds?: string[];
@@ -951,7 +1044,11 @@ export function ProductsAdminClient({
           .filter(Boolean)
       )
     ).slice(0, 8);
-    const approval = getProductSellerApproval(product);
+    const existingGroup = product.variant_group?.trim() ?? "";
+    setCreatingNewVariantGroup(
+      Boolean(existingGroup) &&
+        !variantGroupOptions.some((g) => g.group === existingGroup)
+    );
     setProductForm({
       id: product.id,
       original_product_mode: mode,
@@ -1013,9 +1110,6 @@ export function ProductsAdminClient({
       sort_order: String(product.sort_order),
       rawInitialKeys: "",
       existingAvailableKeys: product.available_keys,
-      ownerSellerId: getProductSellerInfo(product.product_specs).sellerId,
-      sellerApprovalStatus: approval.status,
-      sellerRejectionReason: approval.rejectionReason,
     });
     setProductModalOpen(true);
     void loadPrivateFieldsForProduct(product.id, (prev) => prev.id === product.id);
@@ -1487,38 +1581,7 @@ export function ProductsAdminClient({
     });
   };
 
-  const handleReviewSellerProduct = (
-    product: ProductPublic,
-    decision: "approve" | "reject",
-    reason?: string
-  ) => {
-    setFeedback(null);
-    startTransition(async () => {
-      try {
-        const res = await reviewSellerProductApprovalAction({
-          productId: product.id,
-          decision,
-          reason,
-        });
-        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-        if (res.ok) {
-          setPreviewTarget(null);
-          setRejectTarget(null);
-          setRejectReason("");
-          router.refresh();
-        }
-      } catch {
-        setFeedback({
-          type: "error",
-          text: "Lỗi kết nối khi xét duyệt sản phẩm. Vui lòng thử lại.",
-        });
-      }
-    });
-  };
-
   const buildPreviewFromProductRow = (p: ProductPublic): ProductPreviewData => {
-    const sellerInfo = getProductSellerInfo(p.product_specs);
-    const approval = getProductSellerApproval(p);
     return {
       name: p.name,
       slug: p.slug,
@@ -1544,9 +1607,6 @@ export function ProductsAdminClient({
       servicePrerequisite: parseProductSpecs(p.product_specs).service_prerequisite ?? null,
       volumeTiers: parseVolumeTiers(p.volume_tiers),
       serviceFields: parseServiceFields(p.service_fields),
-      sellerHandle: sellerInfo.sellerHandle,
-      approvalStatus: approval.isSellerProduct ? approval.status : undefined,
-      rejectionReason: approval.rejectionReason,
     };
   };
 
@@ -1627,17 +1687,12 @@ export function ProductsAdminClient({
         productForm.product_mode === "service"
           ? productForm.service_fields
           : [],
-      approvalStatus: isSeller
-        ? (productForm.sellerApprovalStatus ?? "pending")
-        : undefined,
-      rejectionReason: productForm.sellerRejectionReason ?? null,
     };
   }, [
     productModalOpen,
     productModalTab,
     productForm,
     categoryNameMap,
-    isSeller,
   ]);
 
   const handleImportKeysTabSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -1795,9 +1850,9 @@ export function ProductsAdminClient({
       id: "categories",
       label: "Danh mục",
       icon: FolderTree,
-      allowed: !isSeller && permissions.canProducts,
+      allowed: permissions.canProducts,
     },
-    { id: "reviews", label: "Đánh giá", icon: Star, allowed: !isSeller && permissions.canReviews },
+    { id: "reviews", label: "Đánh giá", icon: Star, allowed: isOwnerAdmin && permissions.canReviews },
   ];
 
   return (
@@ -1816,7 +1871,7 @@ export function ProductsAdminClient({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {permissions.canProducts && (
             <>
-              {!isSeller && (
+              {isOwnerAdmin && (
                 <button
                   type="button"
                   data-testid="open-bf-template-studio-btn"
@@ -1840,7 +1895,7 @@ export function ProductsAdminClient({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white transition hover:brightness-110"
               >
                 <Plus className="h-4 w-4" />
-                <span>Thêm sản phẩm</span>
+                <span>{isOwnerAdmin ? "Thêm sản phẩm" : "Đề xuất / Thêm SP"}</span>
               </button>
               <Link
                 href={couponsHref}
@@ -1854,8 +1909,48 @@ export function ProductsAdminClient({
         </div>
       </div>
 
-      {/* 1-Click Blox Fruits Pre-Configured Setup / Price Sync Banner */}
-      {!isSeller &&
+      {/* Staff Approval Policy Banner for Quản trị viên */}
+      {!isOwnerAdmin && (
+        <div
+          data-testid="staff-products-policy-banner"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-sky-200 bg-sky-50/85 px-4 py-3 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100"
+        >
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                Chế độ Quản trị viên — Quyền thao tác theo thiết lập của Chủ shop:
+              </p>
+              <p className="text-[11px] opacity-90">
+                Kho Key &amp; Acc:{" "}
+                <strong>
+                  {staffApprovalPolicy?.key_pool_mode === "auto"
+                    ? "Tự động áp dụng"
+                    : "Gửi chờ Admin duyệt"}
+                </strong>
+                {" · "}
+                Sản phẩm &amp; Giá:{" "}
+                <strong>
+                  {staffApprovalPolicy?.product_mode === "auto"
+                    ? "Tự động áp dụng"
+                    : "Gửi chờ Admin duyệt"}
+                </strong>
+                {" · "}
+                Xóa sản phẩm, Bộ mẫu, Danh mục &amp; Giá vốn chỉ dành cho Chủ shop.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin/approvals"
+            className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-sky-300 bg-white px-3 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-50 dark:border-sky-500/40 dark:bg-[#0D1321] dark:text-sky-200"
+          >
+            Xem hàng đợi duyệt →
+          </Link>
+        </div>
+      )}
+
+      {/* 1-Click Blox Fruits Pre-Configured Setup / Price Sync Banner (Owner Admin only) */}
+      {isOwnerAdmin &&
         permissions.canProducts &&
         activeTab === "products" &&
         (() => {
@@ -1936,11 +2031,7 @@ export function ProductsAdminClient({
             return (
               <Link
                 key={t.id}
-                href={
-                  filterSellerId
-                    ? `${basePath}?tab=${t.id}&sellerId=${encodeURIComponent(filterSellerId)}`
-                    : `${basePath}?tab=${t.id}`
-                }
+                href={`${basePath}?tab=${t.id}`}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                   active
                     ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
@@ -1949,6 +2040,11 @@ export function ProductsAdminClient({
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{t.label}</span>
+                {t.id === "categories" && !isOwnerAdmin && (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500">
+                    Xem
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -1959,7 +2055,6 @@ export function ProductsAdminClient({
       {activeTab === "products" && catalogSummary && (
         <ProductCatalogSummaryBar
           summary={catalogSummary}
-          isSeller={isSeller}
           activeModeFilter={modeFilter}
           onSelectMode={(nextMode) => pushFilters({ mode: nextMode })}
           onOpenKeysTab={
@@ -1992,35 +2087,6 @@ export function ProductsAdminClient({
                     ? `Đang ẩn (${catalogSummary.inactive})`
                     : "Đang ẩn",
               },
-              ...(!isSeller &&
-              (pendingSellerProductsCount > 0 || modeFilter === "seller_pending")
-                ? [
-                    {
-                      value: "seller_pending",
-                      label: `Chờ duyệt Seller (${pendingSellerProductsCount})`,
-                    },
-                  ]
-                : []),
-              ...(isSeller &&
-              ((catalogSummary?.sellerPendingCount ?? 0) > 0 ||
-                modeFilter === "seller_pending")
-                ? [
-                    {
-                      value: "seller_pending",
-                      label: `Chờ duyệt (${catalogSummary?.sellerPendingCount ?? 0})`,
-                    },
-                  ]
-                : []),
-              ...(isSeller &&
-              ((catalogSummary?.sellerRejectedCount ?? 0) > 0 ||
-                modeFilter === "seller_rejected")
-                ? [
-                    {
-                      value: "seller_rejected",
-                      label: `Bị từ chối (${catalogSummary?.sellerRejectedCount ?? 0})`,
-                    },
-                  ]
-                : []),
             ].map((pill) => {
               const active =
                 modeFilter === pill.value ||
@@ -2202,6 +2268,40 @@ export function ProductsAdminClient({
                 <option value="best_selling">Bán chạy nhất</option>
                 <option value="newest">Mới tạo nhất</option>
               </select>
+              <div
+                role="group"
+                aria-label="Chế độ hiển thị danh sách sản phẩm"
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+              >
+                <button
+                  type="button"
+                  data-testid="admin-products-view-flat"
+                  aria-pressed={productsViewMode === "flat"}
+                  onClick={() => setProductsViewMode("flat")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                    productsViewMode === "flat"
+                      ? "bg-white text-[#1447E6] shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <LayoutList className="h-3 w-3" aria-hidden="true" />
+                  <span>Phẳng</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="admin-products-view-grouped"
+                  aria-pressed={productsViewMode === "grouped"}
+                  onClick={() => setProductsViewMode("grouped")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                    productsViewMode === "grouped"
+                      ? "bg-white text-[#1447E6] shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Layers className="h-3 w-3" aria-hidden="true" />
+                  <span>Theo nhóm SP</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -2255,8 +2355,8 @@ export function ProductsAdminClient({
               </div>
             ) : (
               <>
-                {/* Bulk Action Toolbar */}
-                {permissions.canProducts && selectedActiveIds.length > 0 && (
+                {/* Bulk Action Toolbar (Owner Admin only) */}
+                {isOwnerAdmin && permissions.canProducts && selectedActiveIds.length > 0 && (
                   <div
                     data-testid="admin-products-bulk-bar"
                     className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs dark:border-blue-500/35 dark:bg-blue-500/15"
@@ -2352,8 +2452,8 @@ export function ProductsAdminClient({
                   </div>
                 )}
 
-                {/* Mobile Select-All Bar (375px) */}
-                {permissions.canProducts && products.length > 0 && (
+                {/* Mobile Select-All Bar (375px · Owner Admin only) */}
+                {isOwnerAdmin && permissions.canProducts && products.length > 0 && productsViewMode === "flat" && (
                   <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs md:hidden dark:border-[#272D3D] dark:bg-white/[0.03]">
                     <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
                       <input
@@ -2377,6 +2477,120 @@ export function ProductsAdminClient({
                   </div>
                 )}
 
+                {/* Grouped Accordion View */}
+                {productsViewMode === "grouped" ? (
+                  <div
+                    data-testid="admin-products-grouped-accordion"
+                    className="space-y-3"
+                  >
+                    {groupedProducts.map((grp) => {
+                      const isCollapsed = Boolean(collapsedGroups[grp.groupKey]);
+                      return (
+                        <div
+                          key={grp.groupKey}
+                          className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5 text-xs">
+                            <button
+                              type="button"
+                              aria-expanded={!isCollapsed}
+                              onClick={() =>
+                                setCollapsedGroups((prev) => ({
+                                  ...prev,
+                                  [grp.groupKey]: !prev[grp.groupKey],
+                                }))
+                              }
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                            >
+                              {isCollapsed ? (
+                                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4 shrink-0 text-[#1447E6]" />
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate font-bold text-slate-900">
+                                  {grp.label}
+                                </p>
+                                <p className="font-mono text-[10.5px] text-slate-500 tabular-nums">
+                                  {grp.groupKey !== "__standalone__"
+                                    ? `#${grp.groupKey} · `
+                                    : ""}
+                                  {grp.items.length} gói trên trang này
+                                  {grp.option
+                                    ? ` (tổng ${grp.option.packageCount} gói)`
+                                    : ""}{" "}
+                                  · Từ {grp.minPrice.toLocaleString("vi-VN")} ₫
+                                </p>
+                              </div>
+                            </button>
+                            {grp.option && permissions.canProducts && (
+                              <button
+                                type="button"
+                                data-testid={`add-mini-package-${grp.groupKey}`}
+                                onClick={() => openAddMiniPackageForGroup(grp.option!)}
+                                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] transition hover:bg-blue-100"
+                              >
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>+ Thêm gói mini</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {!isCollapsed && (
+                            <div className="divide-y divide-slate-200 border-t border-slate-200 bg-white/70">
+                              {grp.items.map((p) => (
+                                <div
+                                  key={`grp-row-${p.id}`}
+                                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-semibold text-slate-900">
+                                        {p.variant_label?.trim() || p.name}
+                                      </span>
+                                      {!p.hide_from_store_grid && (
+                                        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1447E6]">
+                                          Thẻ chính
+                                        </span>
+                                      )}
+                                      {!p.is_visible && (
+                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                                          Ẩn
+                                        </span>
+                                      )}
+                                      {!p.is_on_sale && (
+                                        <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] text-rose-700">
+                                          Ngừng bán
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="truncate font-mono text-[10.5px] text-slate-500">
+                                      {p.name} · /{p.slug}
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono font-semibold text-[#1447E6] tabular-nums">
+                                      {p.price.toLocaleString("vi-VN")} ₫
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditProduct(p)}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-[#1447E6] hover:text-[#1447E6]"
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                      <span>Sửa</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <>
                 {/* Mobile Cards (375px) */}
                 <div className="space-y-3 md:hidden">
                   {products.map((p) => {
@@ -2390,11 +2604,7 @@ export function ProductsAdminClient({
                     const finiteStock = getRemainingStockLimit(p);
                     const isFreeItem =
                       mode === "free_direct" || mode === "free_link";
-                    const sellerInfo = getProductSellerInfo(p.product_specs);
-                    const approval = getProductSellerApproval(p);
                     const stockStatus = classifyProductStockHealth(p);
-                    const isSellerLockedPending =
-                      isSeller && approval.status !== "approved";
 
                     return (
                       <div
@@ -2402,7 +2612,7 @@ export function ProductsAdminClient({
                         className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                       >
                         <div className="flex items-start gap-2.5">
-                          {permissions.canProducts && (
+                          {isOwnerAdmin && permissions.canProducts && (
                             <input
                               type="checkbox"
                               aria-label={`Chọn ${p.name}`}
@@ -2447,36 +2657,6 @@ export function ProductsAdminClient({
                                   </span>
                                 )}
                               </div>
-                            )}
-                            {isOwnerAdmin && sellerInfo.sellerId && (
-                              <span className="mt-1 inline-flex rounded-full border border-sky-200 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-700">
-                                Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
-                              </span>
-                            )}
-                            {approval.isSellerProduct && (
-                              <span
-                                className={`mt-1 ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                                  approval.status === "approved"
-                                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                    : approval.status === "rejected"
-                                      ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                                      : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                                }`}
-                              >
-                                <Clock className="h-3 w-3" aria-hidden="true" />
-                                <span>
-                                  {approval.status === "approved"
-                                    ? "Đã duyệt lên shop"
-                                    : approval.status === "rejected"
-                                      ? "Admin từ chối"
-                                      : "Chờ Admin duyệt"}
-                                </span>
-                              </span>
-                            )}
-                            {approval.status === "rejected" && approval.rejectionReason && (
-                              <p className="mt-1 rounded-md border border-rose-200 bg-rose-500/10 px-2 py-1 text-[10px] text-rose-700">
-                                Lý do: {approval.rejectionReason}
-                              </p>
                             )}
                           </div>
                           <div className="shrink-0 text-right">
@@ -2558,12 +2738,7 @@ export function ProductsAdminClient({
                           )}
                           <button
                             type="button"
-                            disabled={isPending || (isSellerLockedPending && !p.is_on_sale)}
-                            title={
-                              isSellerLockedPending && !p.is_on_sale
-                                ? "Sản phẩm cần Admin duyệt trước khi mở bán"
-                                : undefined
-                            }
+                            disabled={isPending}
                             onClick={() => handleToggleQuickFlag(p, "is_on_sale")}
                             className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                               p.is_on_sale
@@ -2575,12 +2750,7 @@ export function ProductsAdminClient({
                           </button>
                           <button
                             type="button"
-                            disabled={isPending || (isSellerLockedPending && !p.is_visible)}
-                            title={
-                              isSellerLockedPending && !p.is_visible
-                                ? "Sản phẩm cần Admin duyệt trước khi hiển thị trên shop"
-                                : undefined
-                            }
+                            disabled={isPending}
                             onClick={() => handleToggleQuickFlag(p, "is_visible")}
                             className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50 ${
                               p.is_visible
@@ -2601,19 +2771,6 @@ export function ProductsAdminClient({
                             <Eye className="h-3.5 w-3.5" />
                             <span>Xem trước</span>
                           </button>
-                          {!isSeller &&
-                            approval.isSellerProduct &&
-                            approval.status !== "approved" && (
-                              <button
-                                type="button"
-                                disabled={isPending}
-                                onClick={() => handleReviewSellerProduct(p, "approve")}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                <span>Duyệt</span>
-                              </button>
-                            )}
                           {isAuto && !isFixedAuto && permissions.canKeys && (
                             <button
                               type="button"
@@ -2638,24 +2795,26 @@ export function ProductsAdminClient({
                                 <Pencil className="h-3.5 w-3.5" />
                                 <span>Sửa</span>
                               </button>
-                              {isConfirmingDelete ? (
-                                <button
-                                  type="button"
-                                  disabled={isPending}
-                                  onClick={() => handleConfirmDeleteProduct(p.id)}
-                                  className="min-h-9 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-500"
-                                >
-                                  Chắc chắn xóa?
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteProductId(p.id)}
-                                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-3 py-1.5 text-rose-700 hover:bg-red-500/20"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                  <span>Xóa</span>
-                                </button>
+                              {isOwnerAdmin && (
+                                isConfirmingDelete ? (
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => handleConfirmDeleteProduct(p.id)}
+                                    className="min-h-9 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-500"
+                                  >
+                                    Chắc chắn xóa?
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteProductId(p.id)}
+                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-3 py-1.5 text-rose-700 hover:bg-red-500/20"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <span>Xóa</span>
+                                  </button>
+                                )
                               )}
                             </>
                           )}
@@ -2670,7 +2829,7 @@ export function ProductsAdminClient({
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 uppercase text-slate-500">
-                      {permissions.canProducts && (
+                      {isOwnerAdmin && permissions.canProducts && (
                         <th scope="col" className="w-8 py-2.5 pr-2 font-medium">
                           <input
                             type="checkbox"
@@ -2704,15 +2863,11 @@ export function ProductsAdminClient({
                       const customFieldsCount = isManualLike
                         ? parseServiceFields(p.service_fields).length
                         : 0;
-                      const sellerInfo = getProductSellerInfo(p.product_specs);
-                      const approval = getProductSellerApproval(p);
                       const stockStatus = classifyProductStockHealth(p);
-                      const isSellerLockedPending =
-                        isSeller && approval.status !== "approved";
 
                       return (
                         <tr key={p.id} className="text-slate-800">
-                          {permissions.canProducts && (
+                          {isOwnerAdmin && permissions.canProducts && (
                             <td className="py-3 pr-2 align-top">
                               <input
                                 type="checkbox"
@@ -2760,36 +2915,6 @@ export function ProductsAdminClient({
                                       </span>
                                     )}
                                   </div>
-                                )}
-                                {isOwnerAdmin && sellerInfo.sellerId && (
-                                  <span className="mt-1 inline-flex rounded-full border border-sky-200 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-700">
-                                    Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
-                                  </span>
-                                )}
-                                {approval.isSellerProduct && (
-                                  <span
-                                    className={`mt-1 ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                                      approval.status === "approved"
-                                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                        : approval.status === "rejected"
-                                          ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                                          : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                                    }`}
-                                  >
-                                    <Clock className="h-3 w-3" aria-hidden="true" />
-                                    <span>
-                                      {approval.status === "approved"
-                                        ? "Đã duyệt lên shop"
-                                        : approval.status === "rejected"
-                                          ? "Admin từ chối"
-                                          : "Chờ Admin duyệt"}
-                                    </span>
-                                  </span>
-                                )}
-                                {approval.status === "rejected" && approval.rejectionReason && (
-                                  <p className="mt-1 max-w-xs rounded-md border border-rose-200 bg-rose-500/10 px-2 py-1 text-[10px] text-rose-700">
-                                    Lý do: {approval.rejectionReason}
-                                  </p>
                                 )}
                               </div>
                             </div>
@@ -2964,14 +3089,7 @@ export function ProductsAdminClient({
                             <div className="flex flex-wrap gap-1.5">
                               <button
                                 type="button"
-                                disabled={
-                                  isPending || (isSellerLockedPending && !p.is_on_sale)
-                                }
-                                title={
-                                  isSellerLockedPending && !p.is_on_sale
-                                    ? "Sản phẩm cần Admin duyệt trước khi mở bán"
-                                    : undefined
-                                }
+                                disabled={isPending}
                                 onClick={() => handleToggleQuickFlag(p, "is_on_sale")}
                                 className={`rounded-lg border px-2 py-1 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                                   p.is_on_sale
@@ -2983,14 +3101,7 @@ export function ProductsAdminClient({
                               </button>
                               <button
                                 type="button"
-                                disabled={
-                                  isPending || (isSellerLockedPending && !p.is_visible)
-                                }
-                                title={
-                                  isSellerLockedPending && !p.is_visible
-                                    ? "Sản phẩm cần Admin duyệt trước khi hiển thị trên shop"
-                                    : undefined
-                                }
+                                disabled={isPending}
                                 onClick={() => handleToggleQuickFlag(p, "is_visible")}
                                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] disabled:cursor-not-allowed disabled:opacity-50 ${
                                   p.is_visible
@@ -3023,19 +3134,6 @@ export function ProductsAdminClient({
                                 <Eye className="h-3.5 w-3.5" />
                                 <span>Xem trước</span>
                               </button>
-                              {!isSeller &&
-                                approval.isSellerProduct &&
-                                approval.status !== "approved" && (
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() => handleReviewSellerProduct(p, "approve")}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-                                  >
-                                    <Check className="h-3.5 w-3.5" />
-                                    <span>Duyệt</span>
-                                  </button>
-                                )}
                               {isAuto && !isFixedAuto && permissions.canKeys && (
                                 <button
                                   type="button"
@@ -3060,34 +3158,38 @@ export function ProductsAdminClient({
                                     <Pencil className="h-3.5 w-3.5" />
                                     <span>Sửa</span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    title="Nhân bản thành sản phẩm mới (nháp ẩn)"
-                                    onClick={() => handleDuplicateProduct(p.id)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-slate-700 hover:border-[var(--accent-primary)]/45 hover:text-[var(--accent-primary)] disabled:opacity-50"
-                                  >
-                                    <Copy className="h-3.5 w-3.5" />
-                                    <span className="sr-only sm:not-sr-only">Nhân bản</span>
-                                  </button>
-                                  {isConfirmingDelete ? (
-                                    <button
-                                      type="button"
-                                      disabled={isPending}
-                                      onClick={() => handleConfirmDeleteProduct(p.id)}
-                                      className="rounded-lg bg-red-600 px-2.5 py-1.5 font-semibold text-white hover:bg-red-500"
-                                    >
-                                      Chắc chắn xóa?
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteProductId(p.id)}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                      <span>Xóa</span>
-                                    </button>
+                                  {isOwnerAdmin && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={isPending}
+                                        title="Nhân bản thành sản phẩm mới (nháp ẩn)"
+                                        onClick={() => handleDuplicateProduct(p.id)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-slate-700 hover:border-[var(--accent-primary)]/45 hover:text-[var(--accent-primary)] disabled:opacity-50"
+                                      >
+                                        <Copy className="h-3.5 w-3.5" />
+                                        <span className="sr-only sm:not-sr-only">Nhân bản</span>
+                                      </button>
+                                      {isConfirmingDelete ? (
+                                        <button
+                                          type="button"
+                                          disabled={isPending}
+                                          onClick={() => handleConfirmDeleteProduct(p.id)}
+                                          className="rounded-lg bg-red-600 px-2.5 py-1.5 font-semibold text-white hover:bg-red-500"
+                                        >
+                                          Chắc chắn xóa?
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteProductId(p.id)}
+                                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                          <span>Xóa</span>
+                                        </button>
+                                      )}
+                                    </>
                                   )}
                                 </>
                               )}
@@ -3099,6 +3201,8 @@ export function ProductsAdminClient({
                   </tbody>
                 </table>
               </div>
+                  </>
+                )}
               </>
             )}
           </>
@@ -3198,11 +3302,8 @@ export function ProductsAdminClient({
                       pool.linkedProducts.length === 0 &&
                       pool.soldCount === 0 &&
                       pool.revokedCount === 0;
-                    const poolOwnerId = pool.owner_id ?? null;
                     const linkableProducts = autoProductOptions.filter(
-                      (opt) =>
-                        productPoolMap[opt.id] !== pool.id &&
-                        (opt.seller_id ?? null) === poolOwnerId
+                      (opt) => productPoolMap[opt.id] !== pool.id
                     );
                     const isSelectedPool = selectedPoolId === pool.id;
 
@@ -3258,11 +3359,6 @@ export function ProductsAdminClient({
                                   <p className="truncate font-semibold text-slate-900">
                                     {pool.name}
                                   </p>
-                                  {isOwnerAdmin && !filterSellerId && pool.owner_id && (
-                                    <span className="shrink-0 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1447E6]">
-                                      Kho Seller
-                                    </span>
-                                  )}
                                 </div>
                                 {pool.description && (
                                   <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-500">
@@ -3851,12 +3947,18 @@ export function ProductsAdminClient({
 
         {activeTab === "categories" && (
           <div className="space-y-4 text-xs">
+            {!isOwnerAdmin && (
+              <AdminReadOnlyBanner
+                title="Chế độ Chỉ xem — Danh mục cửa hàng"
+                description="Bạn có thể xem danh sách danh mục game hiện tại. Chỉ Chủ shop mới được tạo, sửa, sắp xếp hoặc xóa danh mục."
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-slate-500">
                 Mỗi danh mục tương ứng 1 Tựa Game trên Game Hub &amp; bộ lọc Cửa hàng.
               </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {!isSeller && (
+              {isOwnerAdmin && (
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={isPending}
@@ -3877,20 +3979,20 @@ export function ProductsAdminClient({
                     <Gamepad2 className="h-4 w-4" aria-hidden="true" />
                     <span>Tạo nhanh 4 danh mục Game chuẩn</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFeedback(null);
-                    setCategoryForm(EMPTY_CATEGORY_FORM);
-                    setCategoryModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Thêm danh mục</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFeedback(null);
+                      setCategoryForm(EMPTY_CATEGORY_FORM);
+                      setCategoryModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Thêm danh mục</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {categories.length === 0 ? (
@@ -3923,6 +4025,7 @@ export function ProductsAdminClient({
                         {cat.is_visible ? "Đang hiện" : "Đang ẩn"}
                       </span>
                     </div>
+                    {isOwnerAdmin && (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
                       <div className="inline-flex items-center gap-1">
                         <button
@@ -3987,6 +4090,7 @@ export function ProductsAdminClient({
                         </button>
                       </div>
                     </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -3998,7 +4102,9 @@ export function ProductsAdminClient({
                       <th scope="col" className="py-2 pr-4 font-medium">Sản phẩm</th>
                       <th scope="col" className="py-2 pr-4 font-medium">Vị trí hiển thị</th>
                       <th scope="col" className="py-2 pr-4 font-medium">Hiển thị</th>
-                      <th scope="col" className="py-2 text-right font-medium">Thao tác</th>
+                      {isOwnerAdmin && (
+                        <th scope="col" className="py-2 text-right font-medium">Thao tác</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -4020,6 +4126,7 @@ export function ProductsAdminClient({
                           {categoryProductCounts[cat.id] ?? 0} SP
                         </td>
                         <td className="py-3 pr-4">
+                          {isOwnerAdmin ? (
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
@@ -4054,6 +4161,9 @@ export function ProductsAdminClient({
                               <ArrowDown className="h-3.5 w-3.5" />
                             </button>
                           </div>
+                          ) : (
+                            <span className="font-mono text-slate-500">#{cat.sort_order}</span>
+                          )}
                         </td>
                         <td className="py-3 pr-4">
                           <span
@@ -4066,6 +4176,7 @@ export function ProductsAdminClient({
                             {cat.is_visible ? "Đang hiện" : "Đang ẩn"}
                           </span>
                         </td>
+                        {isOwnerAdmin && (
                         <td className="py-3 text-right">
                           <div className="inline-flex gap-1.5">
                             <button
@@ -4127,6 +4238,7 @@ export function ProductsAdminClient({
                             )}
                           </div>
                         </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -4233,7 +4345,6 @@ export function ProductsAdminClient({
           basePath={basePath}
           queryParams={{
             tab: activeTab,
-            sellerId: filterSellerId || undefined,
             q: searchQuery || undefined,
             mode: activeTab === "products" && modeFilter ? modeFilter : undefined,
             category:
@@ -5209,14 +5320,7 @@ export function ProductsAdminClient({
                               <option value="">
                                 Kho riêng của sản phẩm này (mặc định)
                               </option>
-                              {keyPools
-                                .filter((pool) =>
-                                  isSeller
-                                    ? true
-                                    : (pool.owner_id ?? null) ===
-                                      (productForm.ownerSellerId ?? null)
-                                )
-                                .map((pool) => (
+                              {keyPools.map((pool) => (
                                   <option key={pool.id} value={pool.id}>
                                     Kho tạo sẵn: {pool.name} (còn {pool.availableCount} key
                                     {pool.is_active ? "" : " · Tạm tắt"})
@@ -5642,18 +5746,54 @@ export function ProductsAdminClient({
                         <label className="block text-[11px] font-medium text-slate-800">
                           Nhóm gói (gom chung 1 trang SP)
                         </label>
-                        <input
-                          type="text"
-                          value={productForm.variant_group}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              variant_group: toKebabSlug(e.target.value),
-                            }))
+                        <select
+                          aria-label="Chọn nhóm gói sản phẩm"
+                          data-testid="product-variant-group-select"
+                          value={
+                            creatingNewVariantGroup
+                              ? "__new__"
+                              : productForm.variant_group
                           }
-                          placeholder="VD: bf-cay-level"
-                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-slate-900"
-                        />
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === "__new__") {
+                              setCreatingNewVariantGroup(true);
+                              setProductForm((prev) => ({
+                                ...prev,
+                                variant_group: "",
+                              }));
+                            } else {
+                              setCreatingNewVariantGroup(false);
+                              setProductForm((prev) => ({
+                                ...prev,
+                                variant_group: val,
+                              }));
+                            }
+                          }}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                        >
+                          <option value="">Không gom nhóm (SP độc lập)</option>
+                          {variantGroupOptions.map((g) => (
+                            <option key={g.group} value={g.group}>
+                              {g.label} (#{g.group} · {g.packageCount} gói)
+                            </option>
+                          ))}
+                          <option value="__new__">➕ Tạo nhóm mới...</option>
+                        </select>
+                        {creatingNewVariantGroup && (
+                          <input
+                            type="text"
+                            value={productForm.variant_group}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                variant_group: toKebabSlug(e.target.value),
+                              }))
+                            }
+                            placeholder="Nhập mã nhóm mới (vd: bf-cay-level)"
+                            className="mt-1 w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                          />
+                        )}
                       </div>
                       <div className="space-y-1">
                         <label className="block text-[11px] font-medium text-slate-800">
@@ -6083,18 +6223,55 @@ export function ProductsAdminClient({
                           Nhóm biến thể gói / thời hạn (Variant Group)
                         </p>
                         <div className="grid gap-2.5 sm:grid-cols-3">
-                          <input
-                            type="text"
-                            value={productForm.variant_group}
-                            onChange={(e) =>
-                              setProductForm((prev) => ({
-                                ...prev,
-                                variant_group: toKebabSlug(e.target.value),
-                              }))
-                            }
-                            placeholder="Mã nhóm (vd: cay-thue-blox-fruits)"
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-slate-900"
-                          />
+                          <div className="space-y-1">
+                            <select
+                              aria-label="Chọn nhóm biến thể"
+                              value={
+                                creatingNewVariantGroup
+                                  ? "__new__"
+                                  : productForm.variant_group
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === "__new__") {
+                                  setCreatingNewVariantGroup(true);
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    variant_group: "",
+                                  }));
+                                } else {
+                                  setCreatingNewVariantGroup(false);
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    variant_group: val,
+                                  }));
+                                }
+                              }}
+                              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                            >
+                              <option value="">Không gom nhóm</option>
+                              {variantGroupOptions.map((g) => (
+                                <option key={g.group} value={g.group}>
+                                  {g.label} (#{g.group})
+                                </option>
+                              ))}
+                              <option value="__new__">➕ Tạo nhóm mới...</option>
+                            </select>
+                            {creatingNewVariantGroup && (
+                              <input
+                                type="text"
+                                value={productForm.variant_group}
+                                onChange={(e) =>
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    variant_group: toKebabSlug(e.target.value),
+                                  }))
+                                }
+                                placeholder="Mã nhóm mới (vd: cay-thue-blox-fruits)"
+                                className="w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                              />
+                            )}
+                          </div>
                           <input
                             type="text"
                             maxLength={40}
@@ -6345,45 +6522,33 @@ export function ProductsAdminClient({
 
               {/* Compact Visibility & Status Controls */}
               <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                {isSeller &&
-                (!productForm.id ||
-                  productForm.sellerApprovalStatus !== "approved") ? (
-                  <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-amber-800">
-                    {productForm.sellerApprovalStatus === "rejected"
-                      ? `Bị từ chối (${productForm.sellerRejectionReason || "Cần chỉnh sửa"}): Lưu lại để gửi Admin xem xét duyệt lại.`
-                      : "Sản phẩm Seller mới sẽ gửi Admin kiểm tra & phê duyệt trước khi hiển thị công khai trên Cửa hàng."}
-                  </p>
-                ) : (
-                  <>
-                    <label className="flex items-center gap-2 text-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_on_sale}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            is_on_sale: e.target.checked,
-                          }))
-                        }
-                      />
-                      <span>Mở bán</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_visible}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            is_visible: e.target.checked,
-                          }))
-                        }
-                      />
-                      <span>Hiện trên cửa hàng</span>
-                    </label>
-                  </>
-                )}
-                {!isSeller && (
+                <label className="flex items-center gap-2 text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={productForm.is_on_sale}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        is_on_sale: e.target.checked,
+                      }))
+                    }
+                  />
+                  <span>Mở bán</span>
+                </label>
+                <label className="flex items-center gap-2 text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={productForm.is_visible}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        is_visible: e.target.checked,
+                      }))
+                    }
+                  />
+                  <span>Hiện trên cửa hàng</span>
+                </label>
+                {isOwnerAdmin && (
                   <label className="flex items-center gap-2 text-slate-800">
                     <input
                       type="checkbox"
@@ -6639,7 +6804,7 @@ export function ProductsAdminClient({
         </form>
       </AdminDialog>
 
-      {/* Quick Storefront Preview & Seller Approval Modal */}
+      {/* Quick Storefront Preview Modal */}
       <AdminDialog
         open={Boolean(previewTarget)}
         onClose={() => setPreviewTarget(null)}
@@ -6653,175 +6818,92 @@ export function ProductsAdminClient({
             : undefined
         }
       >
-        {previewTarget && (() => {
-          const previewApproval = getProductSellerApproval(previewTarget);
-          return (
-            <div className="space-y-4 text-xs">
-              <LazyProductLivePreview
-                product={buildPreviewFromProductRow(previewTarget)}
-                defaultTab="card"
-              />
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
-                {!isSeller && previewApproval.isSellerProduct && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => {
-                        const target = previewTarget;
-                        setPreviewTarget(null);
-                        setRejectTarget(target);
-                        setRejectReason(previewApproval.rejectionReason ?? "");
-                      }}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-500/15 px-3.5 py-2 font-semibold text-rose-700 hover:bg-rose-500/25 disabled:opacity-50"
-                    >
-                      <XCircle className="h-4 w-4" />
-                      <span>Từ chối</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleReviewSellerProduct(previewTarget, "approve")}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-                    >
-                      <Check className="h-4 w-4" />
-                      <span>
-                        {previewApproval.status === "approved"
-                          ? "Đã duyệt (Bật lại lên shop)"
-                          : "Duyệt đưa lên cửa hàng"}
-                      </span>
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setPreviewTarget(null)}
-                  className="min-h-9 rounded-xl border border-slate-200 px-4 py-2 text-slate-600 hover:text-slate-900"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-      </AdminDialog>
-
-      {/* Bulk Delete Products Confirmation Modal */}
-      <AdminDialog
-        open={bulkDeleteDialogOpen && selectedProducts.length > 0}
-        onClose={() => {
-          if (!isPending) setBulkDeleteDialogOpen(false);
-        }}
-        disableBackdropClose={isPending}
-        maxWidthClassName="max-w-md"
-        title={`Xóa ${selectedProducts.length} sản phẩm đã chọn?`}
-        subtitle="Thao tác xóa vĩnh viễn và không thể hoàn tác."
-      >
-        <div
-          data-testid="admin-products-bulk-delete-dialog"
-          className="space-y-3.5 text-xs"
-        >
-          <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-rose-800 dark:border-rose-500/35 dark:text-rose-200">
-            <p className="font-semibold">
-              Danh sách sản phẩm sẽ xóa ({selectedProducts.length}):
-            </p>
-            <ul className="max-h-40 space-y-1 overflow-y-auto pl-4 list-disc text-[11px]">
-              {selectedProducts.slice(0, 8).map((item) => (
-                <li key={item.id} className="truncate">
-                  {item.name}
-                </li>
-              ))}
-              {selectedProducts.length > 8 && (
-                <li className="list-none font-semibold">
-                  ...và {selectedProducts.length - 8} sản phẩm khác
-                </li>
-              )}
-            </ul>
-            <p className="pt-1 text-[11px] opacity-90">
-              Lưu ý: Sản phẩm nào đã phát sinh đơn hàng sẽ tự động được giữ lại
-              để bảo toàn lịch sử đơn hàng (bạn có thể Ẩn hoặc Ngừng bán thay vì
-              xóa).
-            </p>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() => setBulkDeleteDialogOpen(false)}
-              className="min-h-9 rounded-xl border border-slate-200 px-4 py-2 font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              data-testid="admin-products-bulk-delete-confirm"
-              disabled={isPending}
-              onClick={handleConfirmBulkDeleteProducts}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white transition hover:bg-rose-500 active:scale-[0.98] disabled:opacity-50"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {isPending
-                  ? "Đang xóa..."
-                  : `Xác nhận xóa ${selectedProducts.length} sản phẩm`}
-              </span>
-            </button>
-          </div>
-        </div>
-      </AdminDialog>
-
-      {/* Reject Seller Product Modal */}
-      <AdminDialog
-        open={Boolean(rejectTarget)}
-        onClose={() => setRejectTarget(null)}
-        disableBackdropClose={isPending}
-        feedback={feedback}
-        onDismissFeedback={() => setFeedback(null)}
-        maxWidthClassName="max-w-md"
-        title={rejectTarget ? `Từ chối sản phẩm: ${rejectTarget.name}` : "Từ chối sản phẩm"}
-        subtitle="Ghi rõ điểm cần chỉnh sửa để Seller cập nhật và gửi duyệt lại."
-      >
-        {rejectTarget && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleReviewSellerProduct(rejectTarget, "reject", rejectReason);
-            }}
-            className="space-y-3 text-xs"
-          >
-            <textarea
-              rows={3}
-              required
-              minLength={3}
-              maxLength={400}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="VD: Vui lòng bổ sung ảnh minh họa và ghi rõ điều kiện bảo hành..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-rose-400 focus:outline-none"
+        {previewTarget && (
+          <div className="space-y-4 text-xs">
+            <LazyProductLivePreview
+              product={buildPreviewFromProductRow(previewTarget)}
+              defaultTab="card"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+              <button
+                type="button"
+                onClick={() => setPreviewTarget(null)}
+                className="min-h-9 rounded-xl border border-slate-200 px-4 py-2 text-slate-600 hover:text-slate-900"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        )}
+      </AdminDialog>
+
+      {/* Bulk Delete Products Confirmation Modal (Owner Admin only) */}
+      {isOwnerAdmin && (
+        <AdminDialog
+          open={bulkDeleteDialogOpen && selectedProducts.length > 0}
+          onClose={() => {
+            if (!isPending) setBulkDeleteDialogOpen(false);
+          }}
+          disableBackdropClose={isPending}
+          maxWidthClassName="max-w-md"
+          title={`Xóa ${selectedProducts.length} sản phẩm đã chọn?`}
+          subtitle="Thao tác xóa vĩnh viễn và không thể hoàn tác."
+        >
+          <div
+            data-testid="admin-products-bulk-delete-dialog"
+            className="space-y-3.5 text-xs"
+          >
+            <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-rose-800 dark:border-rose-500/35 dark:text-rose-200">
+              <p className="font-semibold">
+                Danh sách sản phẩm sẽ xóa ({selectedProducts.length}):
+              </p>
+              <ul className="max-h-40 space-y-1 overflow-y-auto pl-4 list-disc text-[11px]">
+                {selectedProducts.slice(0, 8).map((item) => (
+                  <li key={item.id} className="truncate">
+                    {item.name}
+                  </li>
+                ))}
+                {selectedProducts.length > 8 && (
+                  <li className="list-none font-semibold">
+                    ...và {selectedProducts.length - 8} sản phẩm khác
+                  </li>
+                )}
+              </ul>
+              <p className="pt-1 text-[11px] opacity-90">
+                Lưu ý: Sản phẩm nào đã phát sinh đơn hàng sẽ tự động được giữ lại
+                để bảo toàn lịch sử đơn hàng (bạn có thể Ẩn hoặc Ngừng bán thay vì
+                xóa).
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => setRejectTarget(null)}
-                className="min-h-9 rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
+                onClick={() => setBulkDeleteDialogOpen(false)}
+                className="min-h-9 rounded-xl border border-slate-200 px-4 py-2 font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
               >
                 Hủy
               </button>
               <button
-                type="submit"
-                disabled={isPending || rejectReason.trim().length < 3}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                type="button"
+                data-testid="admin-products-bulk-delete-confirm"
+                disabled={isPending}
+                onClick={handleConfirmBulkDeleteProducts}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white transition hover:bg-rose-500 active:scale-[0.98] disabled:opacity-50"
               >
-                <XCircle className="h-4 w-4" />
-                <span>{isPending ? "Đang gửi..." : "Xác nhận từ chối"}</span>
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {isPending
+                    ? "Đang xóa..."
+                    : `Xác nhận xóa ${selectedProducts.length} sản phẩm`}
+                </span>
               </button>
             </div>
-          </form>
-        )}
-      </AdminDialog>
-      {!isSeller && bfTemplateModalOpen && (
+          </div>
+        </AdminDialog>
+      )}
+      {isOwnerAdmin && bfTemplateModalOpen && (
         <LazyBloxFruitsTemplateModal
           open={bfTemplateModalOpen}
           onClose={() => setBfTemplateModalOpen(false)}

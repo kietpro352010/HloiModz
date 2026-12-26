@@ -6,7 +6,7 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r13";
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r14";
 export const ROBUX_RATE_VND_PER_100 = 25_000;
 export const ROBUX_RATE_VND_PER_UNIT = 250;
 
@@ -69,6 +69,7 @@ export interface BloxFruitsServicePackageSeed {
     "boosting" | "item" | "account_random"
   >;
   thumbnailUrl?: string | null;
+  galleryUrls?: readonly string[];
   volumeTiers?: readonly VolumeTierConfig[];
   shortDescription: string;
   description: string;
@@ -88,6 +89,7 @@ export interface BloxFruitsServiceGroupSeed {
   shortTitle: string;
   icon: BloxFruitsGroupIconKey;
   thumbnailUrl: string;
+  galleryUrls: readonly string[];
   summary: string;
   accentTone: "amber" | "blue" | "sky" | "emerald" | "rose" | "indigo";
   sortOrderBase: number;
@@ -363,6 +365,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Cày Level & NV Ẩn",
       icon: "level",
       thumbnailUrl: "/images/catalog/bf-cay-level.webp",
+      galleryUrls: [
+        "/images/catalog/bf-cay-level-2.webp",
+        "/images/catalog/bf-cay-level-3.webp",
+        "/images/catalog/bf-cay-level-4.webp",
+      ],
       summary:
         "Đủ 5 mốc cày cấp chất lượng: Lv 1→700 (40K), 700→1500 (50K), 1500→Max 2800 (80K), trọn gói Lv 1→Max (150K) & Nhiệm vụ ẩn 2800→3000 (100K).",
       accentTone: "blue",
@@ -535,6 +542,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Beli & Fragment",
       icon: "beli",
       thumbnailUrl: "/images/catalog/bf-beli-fragment.webp",
+      galleryUrls: [
+        "/images/catalog/bf-beli-fragment-2.webp",
+        "/images/catalog/bf-beli-fragment-3.webp",
+        "/images/catalog/bf-beli-fragment-4.webp",
+      ],
       summary:
         "Chuẩn rate 3K/1M Beli & 3K/1K Fragment (8 gói): 5M/10M/50M/100M Beli (15K–240K) & 10K/20K/50K/100K Fragment (30K–240K) — gói lớn & mua nhiều giảm đến 20%.",
       accentTone: "amber",
@@ -816,6 +828,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Mastery & Raid V2",
       icon: "mastery",
       thumbnailUrl: "/images/catalog/bf-mastery-raid.webp",
+      galleryUrls: [
+        "/images/catalog/bf-mastery-raid-2.webp",
+        "/images/catalog/bf-mastery-raid-3.webp",
+        "/images/catalog/bf-mastery-raid-4.webp",
+      ],
       summary:
         "Đủ 6 gói nâng cấp chiêu thức: Mastery Vũ Khí 1→300 (25K) / 1→600 (60K), Trái 1→300 (40K) / 1→600 (100K), Raid Thường Full bao Chip & Fragment (60K) & Raid Đặc Biệt Mochi/Phoenix (80K).",
       accentTone: "indigo",
@@ -1018,6 +1035,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Vũ Khí, Võ & Quest",
       icon: "weapons",
       thumbnailUrl: "/images/catalog/bf-vu-khi-vo.webp",
+      galleryUrls: [
+        "/images/catalog/bf-vu-khi-vo-2.webp",
+        "/images/catalog/bf-vu-khi-vo-3.webp",
+        "/images/catalog/bf-vu-khi-vo-4.webp",
+      ],
       summary:
         "Đủ 17 Quest trang bị & Boss: Yama, Tushita, CDK, Mỏ Neo, TTK, Soul Guitar, Fox Lamp, Full Đảo Cáo, Yoru V2/V3, Godhuman, Sanguine, Tim Leviathan (Tiki/Hydra), Nguyệt Thạch & Boss Rip Indra/Dough King.",
       accentTone: "rose",
@@ -1511,6 +1533,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Tộc Race & V4 Gear",
       icon: "race_v4",
       thumbnailUrl: "/images/catalog/bf-toc-race.webp",
+      galleryUrls: [
+        "/images/catalog/bf-toc-race-2.webp",
+        "/images/catalog/bf-toc-race-3.webp",
+        "/images/catalog/bf-toc-race-4.webp",
+      ],
       summary:
         "7 gói siêu gọn: Gộp V1→V3 Tộc Thường (Người/Thỏ/Cá/Thiên Thần: 40K) & Tộc Đặc Biệt (Cyborg/Quỷ: 100K), Gạt Cần A–Z (50K) & Up 1/2/3/Full Gear V4 (35K–140K, áp dụng mọi tộc).",
       accentTone: "sky",
@@ -1733,6 +1760,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Tộc Draco & Dojo",
       icon: "draco",
       thumbnailUrl: "/images/catalog/bf-toc-draco-boss.webp",
+      galleryUrls: [
+        "/images/catalog/bf-toc-draco-boss-2.webp",
+        "/images/catalog/bf-toc-draco-boss-3.webp",
+        "/images/catalog/bf-toc-draco-boss-4.webp",
+      ],
       summary:
         "Đủ 8 gói nhánh Update Rồng: Draco V1 (40K), V2 (40K), V3 (30K), V4 1 Gear (35K), V4 Full Gear (160K), Súng Rồng (45K), Kiếm Rồng (55K) & Full 8 Đai Dojo (120K).",
       accentTone: "rose",
@@ -1977,6 +2009,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Random Acc",
       icon: "acc_random",
       thumbnailUrl: "/images/catalog/bf-acc-random.webp",
+      galleryUrls: [
+        "/images/catalog/bf-acc-random-mini.webp",
+        "/images/catalog/bf-acc-random-pro.webp",
+        "/images/catalog/bf-acc-random-ultra.webp",
+      ],
       summary:
         "3 thẻ sản phẩm riêng biệt hiển thị trực tiếp trong mục Random Acc (giao TK|MK tự động 24/7 từ kho FIFO): Mini (9K), Pro (29K), Ultra (49K).",
       accentTone: "emerald",
@@ -1994,6 +2031,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           productMode: "paid_auto",
           gameServiceType: "account_random",
           thumbnailUrl: "/images/catalog/bf-acc-random-mini.webp",
+          galleryUrls: [
+            "/images/catalog/bf-acc-random-mini-2.webp",
+            "/images/catalog/bf-acc-random-mini-3.webp",
+            "/images/catalog/bf-acc-random-mini-4.webp",
+          ],
           allowMultiQuantity: true,
           volumeTiers: [{ min_qty: 10, unit_price: 8_000 }],
           shortDescription:
@@ -2026,6 +2068,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           productMode: "paid_auto",
           gameServiceType: "account_random",
           thumbnailUrl: "/images/catalog/bf-acc-random-pro.webp",
+          galleryUrls: [
+            "/images/catalog/bf-acc-random-pro-2.webp",
+            "/images/catalog/bf-acc-random-pro-3.webp",
+            "/images/catalog/bf-acc-random-pro-4.webp",
+          ],
           allowMultiQuantity: true,
           volumeTiers: [
             { min_qty: 3, unit_price: 28_000 },
@@ -2060,6 +2107,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           productMode: "paid_auto",
           gameServiceType: "account_random",
           thumbnailUrl: "/images/catalog/bf-acc-random-ultra.webp",
+          galleryUrls: [
+            "/images/catalog/bf-acc-random-ultra-2.webp",
+            "/images/catalog/bf-acc-random-ultra-3.webp",
+            "/images/catalog/bf-acc-random-ultra-4.webp",
+          ],
           allowMultiQuantity: true,
           volumeTiers: [
             { min_qty: 3, unit_price: 47_000 },
@@ -2094,6 +2146,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Robux 120h",
       icon: "robux",
       thumbnailUrl: "/images/catalog/bf-robux-120h.webp",
+      galleryUrls: [
+        "/images/catalog/bf-robux-120h-2.webp",
+        "/images/catalog/bf-robux-120h-3.webp",
+        "/images/catalog/bf-robux-120h-4.webp",
+      ],
       summary:
         "3 bậc rate minh bạch (chịu thuế 30%, chờ 120h, không hỏi mật khẩu): Lẻ 25K/100R$ · Từ 1.000R$ còn 22.5K/100R$ · Từ 5.000R$ còn 20K/100R$.",
       accentTone: "emerald",
@@ -2330,6 +2387,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Gamepass & Vật Phẩm",
       icon: "gamepass",
       thumbnailUrl: "/images/catalog/bf-gamepass.webp",
+      galleryUrls: [
+        "/images/catalog/bf-gamepass-2.webp",
+        "/images/catalog/bf-gamepass-3.webp",
+        "/images/catalog/bf-gamepass-4.webp",
+      ],
       summary:
         "Đủ 7 Gamepass (Dark Blade, 2x Mastery/Money, +1 Storage, 2x Boss Drops, Fast Boats, Fruit Notifier) & 7 Vật phẩm Robux (Cuộn Scrolls, 2x EXP 1–12h, Stat Refund, Race Reroll) theo rate 25K/100R$ (19K – 675K).",
       accentTone: "emerald",
@@ -2723,6 +2785,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Trái Vĩnh Viễn",
       icon: "perm_fruit",
       thumbnailUrl: "/images/catalog/bf-perm-fruits.webp",
+      galleryUrls: [
+        "/images/catalog/bf-perm-fruits-2.webp",
+        "/images/catalog/bf-perm-fruits-3.webp",
+        "/images/catalog/bf-perm-fruits-4.webp",
+      ],
       summary:
         "Đủ 36 Trái Vĩnh Viễn mới nhất từ 300 Robux trở lên theo rate 25K/100R$ (Spike 95K → Dragon 1.250K): Dragon, Control Rework, Kitsune, Magnet, Yeti, Tiger, Spirit, Gas, Dough, Buddha, Portal, Lightning, Creation, Eagle...",
       accentTone: "indigo",
@@ -3080,6 +3147,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       shortTitle: "Trái Rương",
       icon: "chest_fruit",
       thumbnailUrl: "/images/catalog/bf-trai-ruong.webp",
+      galleryUrls: [
+        "/images/catalog/bf-trai-ruong-2.webp",
+        "/images/catalog/bf-trai-ruong-3.webp",
+        "/images/catalog/bf-trai-ruong-4.webp",
+      ],
       summary:
         "16 Trái Ác Quỷ vật lý lưu sẵn trong rương (20K – 580K): Dragon, Kitsune, Yeti, Control, Leopard/Tiger, Gas, Venom, Dough, Spirit, Rumble/Lightning, Mammoth, Gravity, T-Rex, Portal, Buddha & Blizzard.",
       accentTone: "amber",
@@ -3295,6 +3367,7 @@ export const BLOX_FRUITS_ALL_PACKAGES: readonly (BloxFruitsServicePackageSeed & 
   groupMinPrice: number;
   groupPackageCount: number;
   thumbnailUrl: string;
+  galleryUrls: readonly string[];
   variantGroup: string | null;
   sortOrder: number;
 })[] = BLOX_FRUITS_TEMPLATE_GROUPS.flatMap((group) => {
@@ -3307,6 +3380,7 @@ export const BLOX_FRUITS_ALL_PACKAGES: readonly (BloxFruitsServicePackageSeed & 
     groupMinPrice: min,
     groupPackageCount,
     thumbnailUrl: pkg.thumbnailUrl ?? group.thumbnailUrl,
+    galleryUrls: pkg.galleryUrls ?? group.galleryUrls,
     variantGroup: group.variantGroup,
     sortOrder: group.sortOrderBase + idx,
   }));

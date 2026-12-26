@@ -1,10 +1,8 @@
 "use client";
 
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Clock,
   Eye,
   FileText,
   KeyRound,
@@ -12,12 +10,10 @@ import {
   Package,
   ShieldCheck,
   Sparkles,
-  Store,
   Tag,
   Wrench,
 } from "lucide-react";
 import { useState } from "react";
-import type { SellerProductApprovalStatus } from "@/lib/auth/roles";
 import { GAME_SERVICE_TYPE_META } from "@/lib/game/presets";
 import type {
   GameServiceType,
@@ -52,9 +48,6 @@ export interface ProductPreviewData {
   servicePrerequisite?: string | null;
   volumeTiers?: VolumeTierConfig[];
   serviceFields?: ServiceFieldConfig[];
-  sellerHandle?: string | null;
-  approvalStatus?: SellerProductApprovalStatus;
-  rejectionReason?: string | null;
 }
 
 interface ProductLivePreviewProps {
@@ -197,18 +190,6 @@ export function ProductLivePreview({
           <span className="font-semibold text-slate-900">
             Xem trước hiển thị ngoài Cửa hàng
           </span>
-          {product.approvalStatus === "pending" && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-              <Clock className="h-3 w-3" />
-              <span>Chờ Admin duyệt</span>
-            </span>
-          )}
-          {product.approvalStatus === "rejected" && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-              <AlertTriangle className="h-3 w-3" />
-              <span>Bị từ chối</span>
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -238,13 +219,6 @@ export function ProductLivePreview({
           </button>
         </div>
       </div>
-
-      {product.approvalStatus === "rejected" && product.rejectionReason && (
-        <div className="rounded-xl border border-rose-200 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700">
-          <strong className="font-semibold text-rose-700">Lý do Admin từ chối: </strong>
-          {product.rejectionReason}
-        </div>
-      )}
 
       {viewMode === "card" ? (
         <div className="mx-auto max-w-sm">
@@ -305,7 +279,6 @@ export function ProductLivePreview({
               <div>
                 <p className="text-[11px] font-medium text-slate-500">
                   {product.categoryName?.trim() || "Sản phẩm số"}
-                  {product.sellerHandle ? ` · Đối tác @${product.sellerHandle}` : ""}
                 </p>
                 <h3 className="mt-1 line-clamp-2 text-base font-bold text-slate-900">
                   {product.name.trim() || "Tên sản phẩm mẫu"}
@@ -421,12 +394,6 @@ export function ProductLivePreview({
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                 <span>{statusBadge.label}</span>
               </span>
-              {product.sellerHandle && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-cyan-500/15 px-2.5 py-1 text-[11px] text-sky-700">
-                  <Store className="h-3 w-3" aria-hidden="true" />
-                  <span>Cung cấp bởi @{product.sellerHandle}</span>
-                </span>
-              )}
             </div>
 
             <div>

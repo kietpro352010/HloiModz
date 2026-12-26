@@ -43,15 +43,14 @@ function mentionsPrivateVaultPath(rawValue: string): boolean {
 }
 
 /**
- * Enforces cross-tenant `private-vault` isolation on product/order delivery fields:
+ * Enforces `private-vault` isolation on product/order delivery fields:
  * - Blocks ALL `tickets/*` vault paths from being re-signed via product or order delivery flows.
- * - For Sellers (`isSeller = true`), permits ONLY `deliveries/seller-<userId>/*` vault paths.
  */
 export function validatePrivateVaultUrlsForActor(
   rawValues: ReadonlyArray<string | null | undefined>,
-  actor: { isSeller: boolean; userId: string }
+  _actor?: { userId?: string }
 ): { ok: true } | { ok: false; error: string } {
-  const sellerPrefix = `deliveries/seller-${actor.userId.trim().toLowerCase()}/`;
+  void _actor;
 
   for (const raw of rawValues) {
     if (!raw) continue;
@@ -69,7 +68,7 @@ export function validatePrivateVaultUrlsForActor(
       return {
         ok: false,
         error:
-          "Đường dẫn tệp két bảo mật (private-vault) không hợp lệ hoặc không thuộc quyền sở hữu của bạn.",
+          "Đường dẫn tệp két bảo mật (private-vault) không hợp lệ.",
       };
     }
 
@@ -81,14 +80,6 @@ export function validatePrivateVaultUrlsForActor(
           "Không được phép đính kèm tệp từ thư mục hỗ trợ (tickets) vào sản phẩm hoặc bàn giao đơn hàng.",
       };
     }
-
-    if (actor.isSeller && !lowerPath.startsWith(sellerPrefix)) {
-      return {
-        ok: false,
-        error:
-          "Đối tác (Seller) chỉ được đính kèm tệp két bảo mật do chính mình tải lên.",
-      };
-    }
   }
 
   return { ok: true };
@@ -96,7 +87,7 @@ export function validatePrivateVaultUrlsForActor(
 
 export function validateDeliveryNoteVaultOwnership(
   rawNote: string | null | undefined,
-  actor: { isSeller: boolean; userId: string }
+  actor?: { userId?: string }
 ): { ok: true } | { ok: false; error: string } {
   if (!rawNote || !rawNote.trim()) return { ok: true };
   const parsed = parseStructuredDeliveryPayload(rawNote);
@@ -109,7 +100,7 @@ export function validateDeliveryNoteVaultOwnership(
 
 export function validateKeyLinesVaultOwnership(
   keyLines: readonly string[],
-  actor: { isSeller: boolean; userId: string }
+  actor?: { userId?: string }
 ): { ok: true } | { ok: false; error: string } {
   if (!keyLines || keyLines.length === 0) return { ok: true };
   const candidates: string[] = [];

@@ -6,11 +6,11 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/orders",
   "/tickets",
   "/admin",
-  "/seller",
 ] as const;
 
 export const PROXY_BYPASS_PREFIXES = [
   "/api/payments/bank-webhook",
+  "/api/payments/card-callback",
   "/api/cron/reconcile-deposits",
   "/api/v1/license",
   "/api/health",

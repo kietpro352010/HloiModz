@@ -53,6 +53,7 @@ export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
 export const DEPOSIT_STEP_VND = 1_000;
 
 export const SCRATCH_CARD_CREDIT_PERCENT = 75;
+export const DEFAULT_SCRATCH_CARD_WRONG_DENOM_PENALTY_PERCENT = 50;
 
 export const SCRATCH_CARD_TELCOS = [
   { value: "VIETTEL", label: "Viettel" },
@@ -62,6 +63,15 @@ export const SCRATCH_CARD_TELCOS = [
 ] as const;
 
 export type ScratchCardTelco = (typeof SCRATCH_CARD_TELCOS)[number]["value"];
+
+export type ScratchCardRatesMap = Record<ScratchCardTelco, number>;
+
+export const DEFAULT_SCRATCH_CARD_RATES: ScratchCardRatesMap = {
+  VIETTEL: 75,
+  MOBIFONE: 75,
+  VINAPHONE: 75,
+  GARENA: 75,
+};
 
 export const SCRATCH_CARD_TELCO_VALUES = SCRATCH_CARD_TELCOS.map(
   (t) => t.value
@@ -77,9 +87,48 @@ export const SCRATCH_CARD_VALUES = [
   500_000,
 ] as const;
 
-export function calculateScratchCardCreditVnd(cardValue: number): number {
+export function resolveScratchCardRatePercent(
+  telco: string,
+  rates?: Partial<Record<string, number>> | null
+): number {
+  const key = telco.trim().toUpperCase();
+  const raw = rates?.[key];
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return Math.max(50, Math.min(98, Math.trunc(raw)));
+  }
+  return SCRATCH_CARD_CREDIT_PERCENT;
+}
+
+export function calculateScratchCardCreditVnd(
+  cardValue: number,
+  ratePercent = SCRATCH_CARD_CREDIT_PERCENT
+): number {
   if (!Number.isFinite(cardValue) || cardValue <= 0) return 0;
-  return Math.floor((cardValue * SCRATCH_CARD_CREDIT_PERCENT) / 100);
+  const clampedRate = Math.max(50, Math.min(98, Math.trunc(ratePercent)));
+  return Math.floor((cardValue * clampedRate) / 100);
+}
+
+export function calculateWrongDenomScratchCardCreditVnd(
+  declaredValue: number,
+  actualValue: number,
+  ratePercent = SCRATCH_CARD_CREDIT_PERCENT,
+  penaltyPercent = DEFAULT_SCRATCH_CARD_WRONG_DENOM_PENALTY_PERCENT
+): number {
+  if (
+    !Number.isFinite(declaredValue) ||
+    !Number.isFinite(actualValue) ||
+    declaredValue <= 0 ||
+    actualValue <= 0
+  ) {
+    return 0;
+  }
+  const effectiveFace = Math.min(declaredValue, actualValue);
+  const clampedRate = Math.max(50, Math.min(98, Math.trunc(ratePercent)));
+  const clampedPenalty = Math.max(0, Math.min(90, Math.trunc(penaltyPercent)));
+  return Math.floor(
+    (Math.floor((effectiveFace * clampedRate) / 100) * (100 - clampedPenalty)) /
+      100
+  );
 }
 
 /**

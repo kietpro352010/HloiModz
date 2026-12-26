@@ -20,7 +20,6 @@ export interface AccountDropdownMenuProps {
   username: string;
   balance?: number | null;
   isStaff?: boolean;
-  isSeller?: boolean;
   logoutAction?: () => Promise<void>;
 }
 
@@ -37,7 +36,6 @@ export function AccountDropdownMenu({
   username,
   balance = null,
   isStaff = false,
-  isSeller = false,
   logoutAction,
 }: AccountDropdownMenuProps) {
   const [open, setOpen] = useState(false);
@@ -218,13 +216,13 @@ export function AccountDropdownMenu({
 
           {isStaff && (
             <Link
-              href={isSeller ? "/seller" : "/admin"}
+              href="/admin"
               role="menuitem"
               onClick={() => setOpen(false)}
               className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/15 hover:text-slate-900"
             >
               <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span>{isSeller ? "Kênh Seller" : "Trang quản trị"}</span>
+              <span>Trang quản trị</span>
             </Link>
           )}
         </div>

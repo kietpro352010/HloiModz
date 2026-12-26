@@ -142,6 +142,180 @@ function normalizeSibling(sibling: ProductVariantSibling): NormalizedSibling {
   };
 }
 
+export interface VariantSubFilterChip {
+  id: string;
+  label: string;
+  count: number;
+}
+
+const MYTHICAL_FRUIT_REGEX =
+  /\b(dragon|kitsune|yeti|leopard|spirit|control|venom|shadow|dough|mochi|t-?rex|mammoth|gravity|gas|tiger|mythical)\b/i;
+const LEGENDARY_FRUIT_REGEX =
+  /\b(portal|buddha|rumble|lightning|pain|blizzard|phoenix|sound|spider|love|quake|creation|legendary)\b/i;
+const RARE_UNCOMMON_FRUIT_REGEX =
+  /\b(magma|light|ghost|rubber|barrier|diamond|dark|sand|ice|flame|falcon|eagle|rare|uncommon)\b/i;
+
+function classifyVariantSubBucket(
+  sibling: Pick<ProductVariantSibling, "slug" | "name" | "variant_label">
+): { family: string; bucketId: string; bucketLabel: string } | null {
+  const text = `${sibling.slug} ${sibling.variant_label} ${sibling.name}`;
+
+  // 1. Beli & Fragment group
+  if (/\bbeli\b/i.test(text) && !/\bfragment\b/i.test(text)) {
+    return { family: "currency", bucketId: "beli", bucketLabel: "Beli" };
+  }
+  if (/\b(fragment|frag)\b/i.test(text)) {
+    return { family: "currency", bucketId: "fragment", bucketLabel: "Fragment" };
+  }
+
+  // 2. Mastery & Raid V2 group
+  if (/\bmastery\b/i.test(text)) {
+    return { family: "mastery_raid", bucketId: "mastery", bucketLabel: "Mastery" };
+  }
+  if (/\braid\b/i.test(text)) {
+    return { family: "mastery_raid", bucketId: "raid", bucketLabel: "Raid V2" };
+  }
+
+  // 3. Draco group
+  if (/\b(draco|rong|rồng)\b/i.test(text) || /\b(dai|đai|sung rong|súng rồng|kiem rong|kiếm rồng)\b/i.test(text)) {
+    if (/\b(dai|đai|sung|súng|kiem|kiếm|vu khi|vũ khí)\b/i.test(text)) {
+      return { family: "draco", bucketId: "draco_gear", bucketLabel: "Vũ khí & Đai" };
+    }
+    if (/\bdraco\b/i.test(text)) {
+      return { family: "draco", bucketId: "draco_race", bucketLabel: "Tộc Draco" };
+    }
+  }
+
+  // 4. Race V1-V3 & V4 Gear group
+  if (/\b(v4|gear|gat can|gạt cần|trial|full gear)\b/i.test(text)) {
+    return { family: "race", bucketId: "race_v4", bucketLabel: "V4 & Gear" };
+  }
+  if (/\b(v1|v2|v3|toc|tộc|cyborg|ghoul|quy|quỷ|mink|tho|thỏ|shark|ca|cá|angel|thien than|thiên thần|human)\b/i.test(text)) {
+    return { family: "race", bucketId: "race_v13", bucketLabel: "Tộc V1–V3" };
+  }
+
+  // 5. Weapons, Fighting Styles & Bosses group
+  if (/\b(godhuman|sanguine|superhuman|death step|sharkman|electric claw|dragon talon|vo|võ)\b/i.test(text)) {
+    return { family: "weapons", bucketId: "fighting", bucketLabel: "Võ & Melee" };
+  }
+  if (/\b(boss|indra|dough king|katakuri|leviathan|hydra|tiki|dao cao|đảo cáo|fox|nguyet thach|nguyệt thạch|quest)\b/i.test(text)) {
+    return { family: "weapons", bucketId: "boss_quest", bucketLabel: "Boss & Quest" };
+  }
+  if (/\b(cdk|yama|tushita|ttk|tam bao|tam bảo|soul guitar|shark anchor|mo neo|mỏ neo|yuru|dark blade|kiem|kiếm|sung|súng)\b/i.test(text)) {
+    return { family: "weapons", bucketId: "weapons", bucketLabel: "Kiếm & Súng" };
+  }
+
+  // 6. Robux & Gamepass group
+  if (/\bgamepass\b|2x\s*(mastery|money|boss)|fast\s*boat|fruit\s*notifier|dark\s*blade|\+\s*1\s*fruit/i.test(text)) {
+    return { family: "robux_gp", bucketId: "gamepass", bucketLabel: "Gamepass" };
+  }
+  if (/\brobux\b/i.test(text)) {
+    return { family: "robux_gp", bucketId: "robux", bucketLabel: "Robux 120h" };
+  }
+
+  // 7. Permanent & Chest Fruits rarity buckets
+  if (MYTHICAL_FRUIT_REGEX.test(text)) {
+    return { family: "fruit", bucketId: "mythical", bucketLabel: "Mythical" };
+  }
+  if (LEGENDARY_FRUIT_REGEX.test(text)) {
+    return { family: "fruit", bucketId: "legendary", bucketLabel: "Legendary" };
+  }
+  if (RARE_UNCOMMON_FRUIT_REGEX.test(text)) {
+    return { family: "fruit", bucketId: "rare", bucketLabel: "Rare / Phổ thông" };
+  }
+
+  return null;
+}
+
+export function deriveVariantSubFilterChips(
+  siblings: ReadonlyArray<Pick<ProductVariantSibling, "slug" | "name" | "variant_label">>
+): {
+  chips: VariantSubFilterChip[];
+  matchesBucket: (
+    sibling: Pick<ProductVariantSibling, "slug" | "name" | "variant_label">,
+    bucketId: string
+  ) => boolean;
+} {
+  if (siblings.length < 6) {
+    return { chips: [], matchesBucket: () => true };
+  }
+
+  const familyCounts = new Map<string, number>();
+  const classified = siblings.map((sib) => {
+    const c = classifyVariantSubBucket(sib);
+    if (c) {
+      familyCounts.set(c.family, (familyCounts.get(c.family) ?? 0) + 1);
+    }
+    return c;
+  });
+
+  // Pick dominant family covering at least 50% of siblings
+  let dominantFamily: string | null = null;
+  let dominantCount = 0;
+  for (const [family, count] of familyCounts.entries()) {
+    if (count > dominantCount) {
+      dominantFamily = family;
+      dominantCount = count;
+    }
+  }
+  if (!dominantFamily || dominantCount < Math.ceil(siblings.length * 0.5)) {
+    return { chips: [], matchesBucket: () => true };
+  }
+
+  const bucketOrder: Record<string, string[]> = {
+    fruit: ["mythical", "legendary", "rare"],
+    currency: ["beli", "fragment"],
+    mastery_raid: ["mastery", "raid"],
+    race: ["race_v13", "race_v4"],
+    draco: ["draco_race", "draco_gear"],
+    weapons: ["weapons", "fighting", "boss_quest"],
+    robux_gp: ["robux", "gamepass"],
+  };
+
+  const bucketMap = new Map<string, { label: string; count: number }>();
+  let otherCount = 0;
+  for (const c of classified) {
+    if (c && c.family === dominantFamily) {
+      const existing = bucketMap.get(c.bucketId);
+      if (existing) existing.count += 1;
+      else bucketMap.set(c.bucketId, { label: c.bucketLabel, count: 1 });
+    } else {
+      otherCount += 1;
+    }
+  }
+
+  if (bucketMap.size < 2) {
+    return { chips: [], matchesBucket: () => true };
+  }
+
+  const orderedIds = bucketOrder[dominantFamily] ?? Array.from(bucketMap.keys());
+  const chips: VariantSubFilterChip[] = [
+    { id: "all", label: "Tất cả", count: siblings.length },
+  ];
+  for (const id of orderedIds) {
+    const entry = bucketMap.get(id);
+    if (entry && entry.count > 0) {
+      chips.push({ id, label: entry.label, count: entry.count });
+    }
+  }
+  if (otherCount > 0) {
+    chips.push({ id: "other", label: "Khác", count: otherCount });
+  }
+
+  const finalFamily = dominantFamily;
+  return {
+    chips,
+    matchesBucket: (sib, bucketId) => {
+      if (bucketId === "all") return true;
+      const c = classifyVariantSubBucket(sib);
+      if (bucketId === "other") {
+        return !c || c.family !== finalFamily;
+      }
+      return Boolean(c && c.family === finalFamily && c.bucketId === bucketId);
+    },
+  };
+}
+
 export function ProductVariantPicker({
   currentProductId,
   siblings,
@@ -156,6 +330,7 @@ export function ProductVariantPicker({
   const searchInputId = useId();
   const [mode, setMode] = useState<"single" | "multi">("single");
   const [filterText, setFilterText] = useState("");
+  const [activeSubBucket, setActiveSubBucket] = useState("all");
   const [sortByPriceAsc, setSortByPriceAsc] = useState(false);
   const [selectedQtyById, setSelectedQtyById] = useState<
     Record<string, number>
@@ -185,15 +360,31 @@ export function ProductVariantPicker({
   const showSearchAndSort = normalizedSiblings.length >= 5;
   const canUseMultiSelect = purchasableCount >= 2;
 
+  const subFilterMeta = useMemo(
+    () => deriveVariantSubFilterChips(siblings),
+    [siblings]
+  );
+
+  const effectiveSubBucket =
+    subFilterMeta.chips.some((chip) => chip.id === activeSubBucket)
+      ? activeSubBucket
+      : "all";
+
   const visibleSiblings = useMemo(() => {
     const needle = filterText.trim().toLowerCase();
-    const filtered = needle
-      ? normalizedSiblings.filter(
-          (item) =>
-            item.label.toLowerCase().includes(needle) ||
-            item.raw.name.toLowerCase().includes(needle)
-        )
-      : normalizedSiblings;
+    const filtered = normalizedSiblings.filter((item) => {
+      if (
+        effectiveSubBucket !== "all" &&
+        !subFilterMeta.matchesBucket(item.raw, effectiveSubBucket)
+      ) {
+        return false;
+      }
+      if (!needle) return true;
+      return (
+        item.label.toLowerCase().includes(needle) ||
+        item.raw.name.toLowerCase().includes(needle)
+      );
+    });
 
     if (!sortByPriceAsc) return filtered;
     return [...filtered].sort((a, b) => {
@@ -202,7 +393,13 @@ export function ProductVariantPicker({
       }
       return a.effectivePrice - b.effectivePrice;
     });
-  }, [normalizedSiblings, filterText, sortByPriceAsc]);
+  }, [
+    normalizedSiblings,
+    effectiveSubBucket,
+    subFilterMeta,
+    filterText,
+    sortByPriceAsc,
+  ]);
 
   const selectedEntries = useMemo(() => {
     const entries: Array<{ item: NormalizedSibling; qty: number; subtotal: number }> = [];
@@ -467,6 +664,43 @@ export function ProductVariantPicker({
         </p>
       )}
 
+      {/* 1-Tap Sub-Filter Chips for Large Groups */}
+      {subFilterMeta.chips.length > 0 && (
+        <div
+          data-testid="variant-subfilter-chips"
+          role="group"
+          aria-label="Lọc nhanh nhóm gói con"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {subFilterMeta.chips.map((chip) => {
+            const active = effectiveSubBucket === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                data-testid={`variant-subfilter-${chip.id}`}
+                aria-pressed={active}
+                onClick={() => setActiveSubBucket(chip.id)}
+                className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${
+                  active
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-solid)] text-white shadow-2xs"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-[var(--accent-primary)]/45 hover:text-slate-900 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                <span>{chip.label}</span>
+                <span
+                  className={`font-mono text-[10px] tabular-nums ${
+                    active ? "text-white/85" : "text-slate-400"
+                  }`}
+                >
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Quick search & sort bar when a group has many options */}
       {showSearchAndSort && (
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -524,10 +758,17 @@ export function ProductVariantPicker({
       {/* Package Grid */}
       {visibleSiblings.length === 0 ? (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-3 text-xs text-slate-600 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-300">
-          <span>Không tìm thấy gói khớp &ldquo;{filterText.trim()}&rdquo;.</span>
+          <span>
+            {filterText.trim()
+              ? `Không tìm thấy gói khớp "${filterText.trim()}".`
+              : "Không có gói nào trong nhóm lọc này."}
+          </span>
           <button
             type="button"
-            onClick={() => setFilterText("")}
+            onClick={() => {
+              setFilterText("");
+              setActiveSubBucket("all");
+            }}
             className="shrink-0 font-semibold text-[var(--accent-primary)] hover:underline"
           >
             Xem tất cả

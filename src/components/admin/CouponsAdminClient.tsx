@@ -30,9 +30,7 @@ interface CouponProductOption {
 interface CouponsAdminClientProps {
   coupons: Coupon[];
   productOptions: CouponProductOption[];
-  isSeller?: boolean;
-  creatorHandles?: Record<string, string>;
-  filterSellerId?: string;
+  readOnly?: boolean;
   basePath?: string;
   searchQuery?: string;
   currentPage?: number;
@@ -94,9 +92,7 @@ function fromDateTimeLocalInput(value: string): string | null {
 export function CouponsAdminClient({
   coupons,
   productOptions,
-  isSeller = false,
-  creatorHandles = {},
-  filterSellerId = "",
+  readOnly = false,
   basePath = "/admin/coupons",
   searchQuery = "",
   currentPage = 1,
@@ -128,7 +124,6 @@ export function CouponsAdminClient({
     e.preventDefault();
     const trimmed = search.trim();
     const params = new URLSearchParams();
-    if (filterSellerId) params.set("sellerId", filterSellerId);
     if (trimmed) params.set("q", trimmed);
     const qs = params.toString();
     startTransition(() => {
@@ -137,10 +132,11 @@ export function CouponsAdminClient({
   };
 
   const openCreate = () => {
+    if (readOnly) return;
     setFeedback(null);
     setForm({
       ...EMPTY_FORM,
-      product_id: isSeller ? (productOptions[0]?.id ?? "") : "",
+      product_id: "",
     });
     setModalOpen(true);
   };
@@ -253,14 +249,16 @@ export function CouponsAdminClient({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#193CB8)] hover:brightness-110 active:scale-[0.98] px-4 py-2.5 text-xs font-semibold text-white transition"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Tạo mã giảm giá</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#193CB8)] hover:brightness-110 active:scale-[0.98] px-4 py-2.5 text-xs font-semibold text-white transition"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Tạo mã giảm giá</span>
+          </button>
+        )}
       </div>
 
       {feedback?.type === "error" && !modalOpen && !deleteTarget && (
@@ -345,11 +343,6 @@ export function CouponsAdminClient({
                               Gợi ý công khai
                             </span>
                           )}
-                          {!isSeller && c.created_by && creatorHandles[c.created_by] && (
-                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] text-[#1447E6]">
-                              Seller: @{creatorHandles[c.created_by]}
-                            </span>
-                          )}
                         </div>
                         {c.title && (
                           <p className="text-[11px] text-slate-500">{c.title}</p>
@@ -409,33 +402,35 @@ export function CouponsAdminClient({
                         : ""}
                     </p>
 
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-200 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(c)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-800 hover:border-slate-200"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Sửa</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleToggle(c)}
-                        className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-800 hover:border-slate-200"
-                      >
-                        {c.is_active ? "Tạm dừng" : "Bật"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => setDeleteTarget(c)}
-                        aria-label={`Xóa mã ${c.code}`}
-                        className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-red-500/10 px-3 py-1.5 text-rose-700 hover:bg-red-500/20"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    {!readOnly && (
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-200 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(c)}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-800 hover:border-slate-200"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Sửa</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleToggle(c)}
+                          className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-800 hover:border-slate-200"
+                        >
+                          {c.is_active ? "Tạm dừng" : "Bật"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => setDeleteTarget(c)}
+                          aria-label={`Xóa mã ${c.code}`}
+                          className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-red-500/10 px-3 py-1.5 text-rose-700 hover:bg-red-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -469,11 +464,6 @@ export function CouponsAdminClient({
                           {c.is_public_hint && (
                             <span className="rounded-full border border-sky-200 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-sky-700">
                               Gợi ý công khai
-                            </span>
-                          )}
-                          {!isSeller && c.created_by && creatorHandles[c.created_by] && (
-                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] text-[#1447E6]">
-                              Seller: @{creatorHandles[c.created_by]}
                             </span>
                           )}
                         </div>
@@ -543,33 +533,37 @@ export function CouponsAdminClient({
                         })()}
                       </td>
                       <td className="py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                            <span>Sửa</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleToggle(c)}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
-                          >
-                            {c.is_active ? "Tạm dừng" : "Bật"}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => setDeleteTarget(c)}
-                            aria-label={`Xóa mã ${c.code}`}
-                            className="inline-flex items-center rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {!readOnly ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(c)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span>Sửa</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => handleToggle(c)}
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
+                            >
+                              {c.is_active ? "Tạm dừng" : "Bật"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => setDeleteTarget(c)}
+                              aria-label={`Xóa mã ${c.code}`}
+                              className="inline-flex items-center rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Chỉ xem</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -588,7 +582,6 @@ export function CouponsAdminClient({
           basePath={basePath}
           queryParams={{
             q: searchQuery || undefined,
-            sellerId: filterSellerId || undefined,
           }}
         />
       </div>
@@ -714,23 +707,16 @@ export function CouponsAdminClient({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block font-medium text-slate-800">
-                    Áp dụng cho sản phẩm {isSeller ? "*" : ""}
+                    Áp dụng cho sản phẩm
                   </label>
                   <select
-                    required={isSeller}
                     value={form.product_id}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, product_id: e.target.value }))
                     }
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                   >
-                    {!isSeller ? (
-                      <option value="">Toàn bộ sản phẩm trả phí</option>
-                    ) : productOptions.length === 0 ? (
-                      <option value="">
-                        Cần tạo ít nhất 1 sản phẩm trả phí trước
-                      </option>
-                    ) : null}
+                    <option value="">Toàn bộ sản phẩm trả phí</option>
                     {productOptions.map((opt) => (
                       <option key={opt.id} value={opt.id}>
                         {opt.name}

@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  CreditCard,
   Gift,
   Globe,
   Image as ImageIcon,
@@ -31,6 +32,7 @@ import { useEffect, useState, useTransition } from "react";
 import {
   clearStorefrontCacheAction,
   reconcileSePayNowAction,
+  saveCardGatewaySettingsAction,
   saveGeneralSettingsAction,
   savePrivateAlertSettingsAction,
   testAdminAlertAction,
@@ -38,6 +40,13 @@ import {
 import { createAdminPublicMediaSignedUploadAction } from "@/app/admin/upload-public-media-action";
 import { AdminConfirmDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
+import { AdminReadOnlyBanner } from "@/components/admin/AdminReadOnlyBanner";
+import {
+  DEFAULT_SCRATCH_CARD_RATES,
+  DEFAULT_SCRATCH_CARD_WRONG_DENOM_PENALTY_PERCENT,
+  SCRATCH_CARD_TELCOS,
+  type ScratchCardRatesMap,
+} from "@/lib/constants/payment";
 import type { BankWebhookSecretSource } from "@/lib/payments/bank-webhook";
 import {
   SEPAY_SEVQR_BANKS,
@@ -80,12 +89,22 @@ export interface MaskedPrivateAlertView {
   notify_on_low_stock: boolean;
 }
 
+export interface MaskedCardGatewayView {
+  card_gateway_enabled: boolean;
+  card_gateway_url: string;
+  card_gateway_partner_id: string;
+  has_partner_key: boolean;
+  masked_partner_key: string;
+  callbackUrl: string;
+}
+
 type SettingsTabKey = "general" | "payment" | "footer" | "policies" | "alerts";
 
 interface SettingsAdminClientProps {
   initialSettings: SiteSettings;
   isOwnerAdmin?: boolean;
   maskedAlertView?: MaskedPrivateAlertView;
+  maskedCardGatewayView?: MaskedCardGatewayView;
   initialAlertSettings?: PrivateAlertSettings;
   bankWebhookStatus?: MaskedBankWebhookStatusView;
 }
@@ -122,6 +141,7 @@ export function SettingsAdminClient({
   initialSettings,
   isOwnerAdmin = true,
   maskedAlertView,
+  maskedCardGatewayView,
   initialAlertSettings = DEFAULT_ALERT_SETTINGS,
   bankWebhookStatus,
 }: SettingsAdminClientProps) {
@@ -175,6 +195,31 @@ export function SettingsAdminClient({
   const [vipTiersEnabled, setVipTiersEnabled] = useState<boolean>(
     initialSettings.vip_tiers_enabled !== false
   );
+  const [scratchCardRates, setScratchCardRates] = useState<ScratchCardRatesMap>(
+    () => ({
+      ...DEFAULT_SCRATCH_CARD_RATES,
+      ...(initialSettings.scratch_card_rates ?? {}),
+    })
+  );
+  const [scratchCardPenaltyPercent, setScratchCardPenaltyPercent] =
+    useState<number>(
+      initialSettings.scratch_card_wrong_denom_penalty_percent ??
+        DEFAULT_SCRATCH_CARD_WRONG_DENOM_PENALTY_PERCENT
+    );
+  const [cardGatewayEnabled, setCardGatewayEnabled] = useState<boolean>(
+    maskedCardGatewayView?.card_gateway_enabled ?? false
+  );
+  const [cardGatewayUrl, setCardGatewayUrl] = useState<string>(
+    maskedCardGatewayView?.card_gateway_url ?? ""
+  );
+  const [cardGatewayPartnerId, setCardGatewayPartnerId] = useState<string>(
+    maskedCardGatewayView?.card_gateway_partner_id ?? ""
+  );
+  const [cardGatewayPartnerKey, setCardGatewayPartnerKey] = useState<string>("");
+  const [clearCardGatewayKey, setClearCardGatewayKey] = useState<boolean>(false);
+  const [savingCardGateway, setSavingCardGateway] = useState<boolean>(false);
+  const hasExistingCardGatewayKey =
+    maskedCardGatewayView?.has_partner_key ?? false;
   const [maintenanceMode, setMaintenanceMode] = useState(
     initialSettings.maintenance_mode
   );
@@ -416,6 +461,9 @@ export function SettingsAdminClient({
           ? {
               topup_bonus_tiers: topupBonusTiers,
               vip_tiers_enabled: vipTiersEnabled,
+              scratch_card_rates: scratchCardRates,
+              scratch_card_wrong_denom_penalty_percent:
+                scratchCardPenaltyPercent,
               bank_info: {
                 ...bankInfo,
                 qr_image_url: bankInfo.qr_image_url?.trim() || null,
@@ -431,6 +479,35 @@ export function SettingsAdminClient({
         router.refresh();
       }
     });
+  };
+
+  const handleSaveCardGateway = async () => {
+    if (!isOwnerAdmin || savingCardGateway) return;
+    setSavingCardGateway(true);
+    setFeedback(null);
+    try {
+      const res = await saveCardGatewaySettingsAction({
+        card_gateway_enabled: cardGatewayEnabled,
+        card_gateway_url: cardGatewayUrl.trim(),
+        card_gateway_partner_id: cardGatewayPartnerId.trim(),
+        card_gateway_partner_key: cardGatewayPartnerKey.trim(),
+        has_existing_partner_key: hasExistingCardGatewayKey,
+        clear_card_gateway_partner_key: clearCardGatewayKey,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setCardGatewayPartnerKey("");
+        setClearCardGatewayKey(false);
+        router.refresh();
+      }
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Không thể lưu cấu hình cổng gạch thẻ tự động lúc này.",
+      });
+    } finally {
+      setSavingCardGateway(false);
+    }
   };
 
   const handleSaveAlerts = () => {
@@ -478,7 +555,7 @@ export function SettingsAdminClient({
   const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
     { key: "general", label: "1. Thương hiệu" },
     ...(isOwnerAdmin
-      ? ([{ key: "payment", label: "2. Ngân hàng VietQR" }] as const)
+      ? ([{ key: "payment", label: "2. Ngân hàng & Thẻ cào" }] as const)
       : []),
     { key: "footer", label: "3. Chân trang" },
     { key: "policies", label: "4. Chính sách" },
@@ -529,6 +606,13 @@ export function SettingsAdminClient({
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
+
+      {!isOwnerAdmin && (
+        <AdminReadOnlyBanner
+          title="Chế độ Chỉ xem — Cài đặt cứng cửa hàng"
+          description="Quản trị viên chỉ được xem thông tin cửa hàng ở chế độ chỉ đọc. Mọi cấu hình thương hiệu, ngân hàng VietQR, tỷ lệ thẻ cào, cổng gạch thẻ và Bot cảnh báo chỉ dành cho Chủ shop."
+        />
+      )}
 
       {isOwnerAdmin && (
         <section
@@ -695,44 +779,46 @@ export function SettingsAdminClient({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {(activeTab === "alerts" ? alertsDirty : generalDirty) && (
-            <span className="rounded-full border border-amber-200 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-medium text-amber-800">
-              Chưa lưu thay đổi
-            </span>
-          )}
-          <button
-            type="button"
-            disabled={isPending || clearingCache}
-            onClick={handleClearStorefrontCache}
-            title="Xóa cache máy chủ để đồng bộ ngay sau khi reset/sửa trực tiếp trên Supabase"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 font-medium text-slate-700 transition hover:border-blue-300 hover:text-[#1447E6] disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${clearingCache ? "animate-spin" : ""}`} />
-            <span>{clearingCache ? "Đang đồng bộ..." : "Đồng bộ DB"}</span>
-          </button>
-          {activeTab === "alerts" && isOwnerAdmin ? (
+        {isOwnerAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(activeTab === "alerts" ? alertsDirty : generalDirty) && (
+              <span className="rounded-full border border-amber-200 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-medium text-amber-800">
+                Chưa lưu thay đổi
+              </span>
+            )}
             <button
               type="button"
-              disabled={isPending}
-              onClick={handleSaveAlerts}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#193CB8)] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              disabled={isPending || clearingCache}
+              onClick={handleClearStorefrontCache}
+              title="Xóa cache máy chủ để đồng bộ ngay sau khi reset/sửa trực tiếp trên Supabase"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 font-medium text-slate-700 transition hover:border-blue-300 hover:text-[#1447E6] disabled:opacity-50"
             >
-              <Save className="h-3.5 w-3.5" />
-              <span>{isPending ? "Đang lưu..." : "Lưu Bot cảnh báo"}</span>
+              <RefreshCw className={`h-3.5 w-3.5 ${clearingCache ? "animate-spin" : ""}`} />
+              <span>{clearingCache ? "Đang đồng bộ..." : "Đồng bộ DB"}</span>
             </button>
-          ) : (
-            <button
-              type="submit"
-              form="general-settings-form"
-              disabled={isPending}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#193CB8)] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
-            </button>
-          )}
-        </div>
+            {activeTab === "alerts" ? (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleSaveAlerts}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#193CB8)] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang lưu..." : "Lưu Bot cảnh báo"}</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                form="general-settings-form"
+                disabled={isPending}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#193CB8)] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* General Settings & Policies Form */}
@@ -740,9 +826,12 @@ export function SettingsAdminClient({
         id="general-settings-form"
         noValidate
         onSubmit={handleSubmit}
-        onChange={() => setGeneralDirty(true)}
+        onChange={() => {
+          if (isOwnerAdmin) setGeneralDirty(true);
+        }}
         className="space-y-6 text-xs"
       >
+        <fieldset disabled={!isOwnerAdmin} className="space-y-6">
 
         {activeTab === "general" && (
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -1713,6 +1802,241 @@ export function SettingsAdminClient({
               </div>
             </details>
 
+            {/* Dynamic Scratch Card Rates & Wrong-Denomination Penalty (Owner Admin only) */}
+            <section
+              data-testid="admin-scratch-card-rates-section"
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-[#1447E6]" aria-hidden="true" />
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      Tỷ lệ quy đổi Thẻ cào theo nhà mạng &amp; Phạt sai mệnh giá
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Điều chỉnh % thực nhận của từng nhà mạng (50%–98%) và mức phạt sai mệnh giá. Bấm &ldquo;Lưu cài đặt hệ thống&rdquo; để áp dụng ngay cho trang /deposit &amp; SQL duyệt thẻ.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {SCRATCH_CARD_TELCOS.map((t) => (
+                  <div key={t.value} className="space-y-1">
+                    <label
+                      htmlFor={`card-rate-${t.value}`}
+                      className="block font-medium text-slate-800"
+                    >
+                      {t.label} (% thực nhận)
+                    </label>
+                    <input
+                      id={`card-rate-${t.value}`}
+                      type="number"
+                      min={50}
+                      max={98}
+                      step={1}
+                      value={scratchCardRates[t.value]}
+                      onChange={(e) => {
+                        const parsed = Number.parseInt(e.target.value, 10);
+                        setGeneralDirty(true);
+                        setScratchCardRates((prev) => ({
+                          ...prev,
+                          [t.value]: Number.isFinite(parsed)
+                            ? Math.max(50, Math.min(98, parsed))
+                            : 75,
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono font-semibold text-slate-900"
+                    />
+                  </div>
+                ))}
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="card-wrong-denom-penalty"
+                    className="block font-medium text-rose-800"
+                  >
+                    Phạt sai mệnh giá (%)
+                  </label>
+                  <input
+                    id="card-wrong-denom-penalty"
+                    type="number"
+                    min={0}
+                    max={90}
+                    step={1}
+                    value={scratchCardPenaltyPercent}
+                    onChange={(e) => {
+                      const parsed = Number.parseInt(e.target.value, 10);
+                      setGeneralDirty(true);
+                      setScratchCardPenaltyPercent(
+                        Number.isFinite(parsed)
+                          ? Math.max(0, Math.min(90, parsed))
+                          : 50
+                      );
+                    }}
+                    className="w-full rounded-xl border border-rose-200 bg-rose-50/40 px-3 py-2 font-mono font-semibold text-rose-900"
+                  />
+                  <p className="text-[10.5px] text-slate-500">
+                    Tính trên MIN(mệnh giá khai, thẻ thật)
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 24/7 Automated ChargingWS v2 Card Gateway (Owner Admin only) */}
+            <section
+              data-testid="admin-card-gateway-section"
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      Cổng gạch thẻ cào tự động 24/7 (ChargingWS v2)
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Tùy chọn kết nối TheSieuRe, GachThe1s, Doithe1s... Nếu tắt hoặc cổng đối tác lỗi, thẻ tự động chuyển về hàng đợi duyệt tay an toàn.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                    cardGatewayEnabled
+                      ? "border-emerald-200 bg-emerald-500/15 text-emerald-700"
+                      : "border-slate-200 bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {cardGatewayEnabled ? "Đang bật tự động 24/7" : "Đang duyệt tay"}
+                </span>
+              </div>
+
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  data-testid="card-gateway-enabled-checkbox"
+                  checked={cardGatewayEnabled}
+                  onChange={(e) => setCardGatewayEnabled(e.target.checked)}
+                />
+                <span>
+                  Bật gửi thẻ tự động qua cổng ChargingWS v2 (ký MD5 + Callback tự cộng ví)
+                </span>
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-800">
+                    URL API Cổng gạch thẻ (HTTPS)
+                  </label>
+                  <input
+                    type="url"
+                    value={cardGatewayUrl}
+                    onChange={(e) => setCardGatewayUrl(e.target.value)}
+                    placeholder="https://thesieure.com/chargingws/v2"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-800">
+                    Partner ID
+                  </label>
+                  <input
+                    type="text"
+                    value={cardGatewayPartnerId}
+                    onChange={(e) => setCardGatewayPartnerId(e.target.value)}
+                    placeholder="Nhập Partner ID đối tác"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-800">
+                    Partner Key (Bảo mật · chỉ ghi)
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={cardGatewayPartnerKey}
+                    onChange={(e) => {
+                      setCardGatewayPartnerKey(e.target.value);
+                      if (e.target.value) setClearCardGatewayKey(false);
+                    }}
+                    placeholder={
+                      hasExistingCardGatewayKey
+                        ? `${maskedCardGatewayView?.masked_partner_key || "••••••••"} (để trống giữ nguyên)`
+                        : "Nhập Partner Key bí mật"
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900"
+                  />
+                  {hasExistingCardGatewayKey && (
+                    <label className="inline-flex items-center gap-1.5 pt-1 text-[10.5px] text-rose-700">
+                      <input
+                        type="checkbox"
+                        checked={clearCardGatewayKey}
+                        onChange={(e) => setClearCardGatewayKey(e.target.checked)}
+                      />
+                      <span>Xóa Partner Key đã lưu</span>
+                    </label>
+                  )}
+                </div>
+              </div>
+
+              {maskedCardGatewayView?.callbackUrl && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-semibold text-slate-600">
+                      Callback URL (dán vào cấu hình API trên web gạch thẻ):
+                    </p>
+                    <p className="truncate font-mono text-[11px] font-bold text-[#1447E6]">
+                      {maskedCardGatewayView.callbackUrl}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyWebhookHelper(
+                        "card-callback-url",
+                        maskedCardGatewayView.callbackUrl
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] hover:bg-blue-50"
+                  >
+                    {copiedWebhookField === "card-callback-url" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {copiedWebhookField === "card-callback-url"
+                        ? "Đã chép"
+                        : "Chép Callback URL"}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-testid="save-card-gateway-btn"
+                  disabled={savingCardGateway || isPending}
+                  onClick={() => void handleSaveCardGateway()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  {savingCardGateway ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {savingCardGateway
+                      ? "Đang lưu cổng thẻ..."
+                      : "Lưu cấu hình cổng gạch thẻ"}
+                  </span>
+                </button>
+              </div>
+            </section>
+
             {/* Topup Bonus Tiers & VIP Loyalty Toggle (Owner Only — Collapsed by Default) */}
             <details className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <summary className="cursor-pointer list-item text-sm font-bold text-slate-900">
@@ -2074,18 +2398,21 @@ export function SettingsAdminClient({
             />
           </div>
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={isPending}
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid,#193CB8)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
-            >
-              <Save className="h-4 w-4" />
-              <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
-            </button>
-          </div>
+          {isOwnerAdmin && (
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid,#193CB8)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
+              </button>
+            </div>
+          )}
           </section>
         )}
+        </fieldset>
       </form>
 
       {activeTab === "alerts" && isOwnerAdmin && (

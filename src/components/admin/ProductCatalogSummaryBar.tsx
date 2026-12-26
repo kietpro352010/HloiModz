@@ -11,7 +11,6 @@ import type { ProductCatalogSummary } from "@/lib/admin/product-analytics";
 
 interface ProductCatalogSummaryBarProps {
   summary: ProductCatalogSummary;
-  isSeller: boolean;
   activeModeFilter: string;
   onSelectMode: (mode: string) => void;
   onOpenKeysTab?: () => void;
@@ -19,23 +18,12 @@ interface ProductCatalogSummaryBarProps {
 
 export function ProductCatalogSummaryBar({
   summary,
-  isSeller,
   activeModeFilter,
   onSelectMode,
   onOpenKeysTab,
 }: ProductCatalogSummaryBarProps) {
   const hasStockAlert = summary.stockAlertCount > 0;
-  const thirdCardTargetMode = isSeller
-    ? summary.sellerPendingCount > 0
-      ? "seller_pending"
-      : summary.sellerRejectedCount > 0
-        ? "seller_rejected"
-        : "inactive"
-    : summary.sellerPendingCount > 0
-      ? "seller_pending"
-      : "inactive";
-
-  const thirdCardActive = activeModeFilter === thirdCardTargetMode;
+  const thirdCardActive = activeModeFilter === "inactive";
 
   return (
     <section
@@ -120,12 +108,12 @@ export function ProductCatalogSummaryBar({
         </p>
       </button>
 
-      {/* Card 3: Seller Moderation & Visibility */}
+      {/* Card 3: Hidden / Inactive Products */}
       <button
         type="button"
         aria-pressed={thirdCardActive}
         onClick={() =>
-          onSelectMode(activeModeFilter === thirdCardTargetMode ? "" : thirdCardTargetMode)
+          onSelectMode(activeModeFilter === "inactive" ? "" : "inactive")
         }
         className={`rounded-2xl border p-3.5 text-left transition ${
           thirdCardActive
@@ -134,46 +122,23 @@ export function ProductCatalogSummaryBar({
         }`}
       >
         <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>{isSeller ? "Trạng thái duyệt lên shop" : "Kiểm duyệt Đối tác"}</span>
+          <span>Đang ẩn / Tạm ngưng</span>
           <Clock
             className={`h-4 w-4 ${
-              summary.sellerPendingCount > 0 ? "text-amber-400" : "text-zinc-400"
+              summary.inactive > 0 ? "text-amber-400" : "text-zinc-400"
             }`}
           />
         </div>
-        <p
-          className={`mt-1.5 font-mono text-xl font-bold tabular-nums ${
-            !isSeller && summary.sellerPendingCount > 0
-              ? "text-amber-800 dark:text-amber-300"
-              : "text-slate-900"
-          }`}
-        >
-          {isSeller
-            ? summary.sellerApprovedCount.toLocaleString("vi-VN")
-            : summary.sellerPendingCount.toLocaleString("vi-VN")}
+        <p className="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">
+          {summary.inactive.toLocaleString("vi-VN")}
           <span className="ml-1.5 text-xs font-normal text-slate-500">
-            {isSeller ? `/ ${summary.total} đã duyệt` : "SP chờ duyệt"}
+            / {summary.total} mục
           </span>
         </p>
         <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-          {isSeller ? (
-            <>
-              Chờ duyệt:{" "}
-              <strong className={summary.sellerPendingCount > 0 ? "text-amber-800" : "text-slate-800"}>
-                {summary.sellerPendingCount}
-              </strong>{" "}
-              · Từ chối:{" "}
-              <strong className={summary.sellerRejectedCount > 0 ? "text-rose-700" : "text-slate-800"}>
-                {summary.sellerRejectedCount}
-              </strong>
-            </>
-          ) : (
-            <>
-              SP Seller:{" "}
-              <strong className="text-slate-800">{summary.sellerProductCount}</strong> · Đã
-              duyệt: <strong className="text-emerald-700">{summary.sellerApprovedCount}</strong>
-            </>
-          )}
+          Đang mở bán:{" "}
+          <strong className="text-emerald-700">{summary.active}</strong> · Miễn phí:{" "}
+          <strong className="text-slate-800">{summary.freeCount}</strong>
         </p>
       </button>
 

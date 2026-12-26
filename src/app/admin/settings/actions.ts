@@ -2,13 +2,14 @@
 
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { requireAdmin, updateSiteSettingsSection } from "@/lib/admin/audit";
-import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { AuthorizationError } from "@/lib/auth/guards";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import {
   invalidatePrivateAlertSettings,
   sendTestAdminAlert,
 } from "@/lib/notifications/admin-alerts";
 import { isSePayApiReconcileConfigured } from "@/lib/payments/bank-webhook";
+import { isSafePublicHttpsUrl } from "@/lib/payments/card-gateway";
 import { reconcileSePayApiTransactions } from "@/lib/payments/process-bank-transfer";
 import { invalidateSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
@@ -17,18 +18,19 @@ import type { Json } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
+  cardGatewaySettingsSchema,
   generalSettingsSchema,
   privateAlertSettingsSchema,
+  type CardGatewaySettingsInput,
   type GeneralSettingsInput,
   type PrivateAlertSettingsInput,
 } from "@/lib/validation/admin";
-import type { SiteSettings } from "@/lib/validation/settings";
 
 export async function saveGeneralSettingsAction(
   input: GeneralSettingsInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requirePermission("manage_settings");
+    const ctx = await requireAdmin();
     const parsed = generalSettingsSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -38,39 +40,11 @@ export async function saveGeneralSettingsAction(
       };
     }
 
-    const isOwnerAdmin = ctx.profile.role === "admin";
-    if (
-      !isOwnerAdmin &&
-      (input.bank_info !== undefined ||
-        input.topup_bonus_tiers !== undefined ||
-        input.vip_tiers_enabled !== undefined)
-    ) {
-      return {
-        ok: false,
-        message:
-          "Chỉ Quản trị viên chính (Owner Admin) mới có quyền thay đổi tài khoản ngân hàng VietQR hoặc bậc thưởng nạp ví.",
-      };
-    }
-
-    const scopedPatch: Partial<SiteSettings> = isOwnerAdmin
-      ? parsed.data
-      : {
-          store_name: parsed.data.store_name,
-          store_tagline: parsed.data.store_tagline,
-          logo_url: parsed.data.logo_url,
-          favicon_url: parsed.data.favicon_url,
-          og_image_url: parsed.data.og_image_url,
-          maintenance_mode: parsed.data.maintenance_mode,
-          maintenance_message: parsed.data.maintenance_message,
-          footer: parsed.data.footer,
-          policies: parsed.data.policies,
-        };
-
     const res = await updateSiteSettingsSection(ctx, {
       action: "admin_update_general_settings",
-      patch: scopedPatch,
+      patch: parsed.data,
       reason:
-        "Cập nhật thông tin cửa hàng, logo, hạn mức nạp, bảo trì, ngân hàng tham khảo và chính sách",
+        "Owner Admin cập nhật thông tin cửa hàng, logo, hạn mức nạp, tỷ lệ thẻ cào, ngân hàng VietQR và chính sách",
     });
 
     if (!res.ok) {
@@ -88,6 +62,69 @@ export async function saveGeneralSettingsAction(
     return {
       ok: false,
       message: "Lỗi hệ thống khi lưu cài đặt cửa hàng.",
+    };
+  }
+}
+
+export async function saveCardGatewaySettingsAction(
+  input: CardGatewaySettingsInput
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    await requireAdmin();
+    const parsed = cardGatewaySettingsSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Cấu hình cổng gạch thẻ tự động không hợp lệ.",
+      };
+    }
+
+    if (
+      parsed.data.card_gateway_url &&
+      !isSafePublicHttpsUrl(parsed.data.card_gateway_url)
+    ) {
+      return {
+        ok: false,
+        message:
+          "URL cổng gạch thẻ phải là địa chỉ HTTPS công khai hợp lệ (chặn địa chỉ nội bộ).",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { error } = await supabase.rpc("admin_save_card_gateway_settings", {
+      p_payload: parsed.data as unknown as Json,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    try {
+      revalidatePath("/admin/settings");
+      revalidatePath("/deposit");
+    } catch {
+      // Ignore outside Next.js request context
+    }
+
+    return {
+      ok: true,
+      message: parsed.data.card_gateway_enabled
+        ? "Đã bật và lưu cấu hình cổng gạch thẻ tự động 24/7 bảo mật trên máy chủ."
+        : "Đã lưu cấu hình cổng gạch thẻ (đang ở chế độ duyệt tay).",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi lưu cấu hình cổng gạch thẻ.",
     };
   }
 }
@@ -253,7 +290,7 @@ export async function clearStorefrontCacheAction(): Promise<{
   message: string;
 }> {
   try {
-    const ctx = await requirePermission("manage_settings");
+    const ctx = await requireAdmin();
     const rl = await checkRateLimit("purchase", `admin-clear-cache:${ctx.userId}`);
     if (!rl.allowed) {
       return {
@@ -285,10 +322,9 @@ export async function clearStorefrontCacheAction(): Promise<{
       "/refund-policy",
       "/admin",
       "/admin/products",
-      "/admin/sellers",
+      "/admin/approvals",
       "/admin/settings",
       "/admin/appearance",
-      "/seller",
     ]) {
       try {
         revalidatePath(targetPath);

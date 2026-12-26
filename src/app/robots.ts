@@ -21,7 +21,6 @@ function buildRobotsConfig(baseUrl: string): MetadataRoute.Robots {
       ],
       disallow: [
         "/admin",
-        "/seller",
         "/account",
         "/library",
         "/deposit",

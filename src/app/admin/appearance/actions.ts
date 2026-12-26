@@ -10,9 +10,7 @@ import {
 import { removeMusicBucketUrls } from "@/lib/admin/private-vault";
 import {
   AuthorizationError,
-  evaluateStaffAccess,
-  requirePermission,
-  requireStaff,
+  requireOwnerAdmin,
 } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
@@ -43,7 +41,7 @@ export async function saveAppearanceSettingsAction(
   input: AppearanceSettingsInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requirePermission("manage_theme");
+    const ctx = await requireOwnerAdmin();
     const parsed = appearanceSettingsSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -86,17 +84,7 @@ export async function saveDailyAnnouncementAction(
   input: z.input<typeof GlobalAnnouncementSchema>
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requireStaff();
-    if (
-      !evaluateStaffAccess(ctx.profile, "manage_theme").ok &&
-      !evaluateStaffAccess(ctx.profile, "manage_settings").ok
-    ) {
-      throw new AuthorizationError(
-        "Bạn không có quyền thực hiện thao tác này (manage_theme | manage_settings).",
-        403,
-        "FORBIDDEN"
-      );
-    }
+    const ctx = await requireOwnerAdmin();
     const parsed = GlobalAnnouncementSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -138,7 +126,7 @@ export async function saveMusicWidgetEnabledAction(
   enabled: boolean
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requirePermission("manage_theme");
+    const ctx = await requireOwnerAdmin();
     const parsed = z.boolean().safeParse(enabled);
     if (!parsed.success) {
       return {
@@ -182,7 +170,7 @@ export async function upsertMusicTrackAction(
   input: MusicTrackUpsertInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requirePermission("manage_music");
+    const ctx = await requireOwnerAdmin();
     const parsed = musicTrackUpsertSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -278,7 +266,7 @@ export async function deleteMusicTrackAction(
   trackId: string
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requirePermission("manage_music");
+    const ctx = await requireOwnerAdmin();
     const validId = z.string().uuid("Mã bài hát không hợp lệ.").safeParse(trackId);
     if (!validId.success) {
       return { ok: false, message: "Mã bài hát không hợp lệ." };

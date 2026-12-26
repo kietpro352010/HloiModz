@@ -347,7 +347,9 @@ export function ProductGallery({
           <div
             role="group"
             aria-label="Chọn ảnh hoặc video xem trước sản phẩm"
-            className="grid grid-cols-5 gap-1.5 sm:gap-2.5"
+            className={`grid gap-1.5 sm:gap-2.5 ${
+              totalItems <= 4 ? "grid-cols-4" : "grid-cols-5"
+            }`}
           >
             {mediaItems.map((item, index) => {
               const isActive = index === safeIndex;

@@ -49,6 +49,7 @@ import {
   DEPOSIT_STATUS_LABELS,
   DEPOSIT_STEP_VND,
   MAX_PENDING_DEPOSITS_PER_USER,
+  type ScratchCardRatesMap,
 } from "@/lib/constants/payment";
 import {
   WALLET_BALANCE_SYNC_EVENT,
@@ -75,6 +76,9 @@ export interface DepositClientProps {
   shortfallAmount?: number;
   returnToHref?: string;
   hasRecoveryPin?: boolean;
+  scratchCardRates?: ScratchCardRatesMap;
+  scratchCardPenaltyPercent?: number;
+  cardGatewayAutoEnabled?: boolean;
 }
 
 const PRESET_AMOUNTS = [
@@ -296,6 +300,9 @@ export function DepositClient({
   requestedAmountRoundedFrom,
   shortfallAmount,
   returnToHref,
+  scratchCardRates,
+  scratchCardPenaltyPercent,
+  cardGatewayAutoEnabled = false,
 }: DepositClientProps) {
   const router = useRouter();
   const resolvedBankInfo = useMemo<BankInfoSettings>(
@@ -559,13 +566,13 @@ export function DepositClient({
     async (depositId: string, manual = false) => {
       if (manual) setCheckingStatus(true);
       try {
-        const response = await fetch(
-          `/api/payments/deposit-status?depositId=${encodeURIComponent(depositId)}`,
-          {
-            method: "GET",
-            cache: "no-store",
-          }
-        );
+        const query = manual
+          ? `/api/payments/deposit-status?depositId=${encodeURIComponent(depositId)}&reconcile=1`
+          : `/api/payments/deposit-status?depositId=${encodeURIComponent(depositId)}`;
+        const response = await fetch(query, {
+          method: "GET",
+          cache: "no-store",
+        });
 
         if (!response.ok) {
           if (manual) {
@@ -585,6 +592,8 @@ export function DepositClient({
           deposit?: Deposit;
           balance?: number;
           bonusBalance?: number;
+          reconciled?: boolean;
+          reconcileMessage?: string | null;
         };
 
         if (typeof payload.balance === "number") {
@@ -635,7 +644,9 @@ export function DepositClient({
           } else if (manual) {
             setStatusNotice({
               type: "info",
-              text: "Chưa ghi nhận biến động khớp mã đối soát lúc này. Nếu bạn vừa chuyển khoản, hãy bấm nút Báo Admin duyệt hoặc chờ ít giây.",
+              text:
+                payload.reconcileMessage ||
+                "Chưa ghi nhận biến động khớp mã đối soát lúc này. Nếu bạn vừa chuyển khoản, hãy chờ 15 giây rồi kiểm tra lại hoặc bấm Báo Admin duyệt.",
             });
           }
         }
@@ -1167,6 +1178,9 @@ export function DepositClient({
           initialSuggestedAmount={
             effectiveShortfallAmount ?? initialRequestedAmount
           }
+          scratchCardRates={scratchCardRates}
+          wrongDenomPenaltyPercent={scratchCardPenaltyPercent}
+          cardGatewayAutoEnabled={cardGatewayAutoEnabled}
           onSubmitted={(createdDeposit) => {
             upsertDeposit(createdDeposit);
           }}

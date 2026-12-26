@@ -1,4 +1,3 @@
-import { getProductSellerApproval } from "@/lib/auth/roles";
 import type { ProductMode } from "@/lib/supabase/types";
 import {
   getRemainingStockLimit,
@@ -46,10 +45,6 @@ export interface ProductCatalogSummary {
   stockAlertCount: number;
   totalAvailableKeys: number;
   totalUnitsSold: number;
-  sellerProductCount: number;
-  sellerApprovedCount: number;
-  sellerPendingCount: number;
-  sellerRejectedCount: number;
 }
 
 export interface ProductMarginResult {
@@ -136,10 +131,6 @@ export function computeProductCatalogSummary(
   let lowStockCount = 0;
   let totalAvailableKeys = 0;
   let totalUnitsSold = 0;
-  let sellerProductCount = 0;
-  let sellerApprovedCount = 0;
-  let sellerPendingCount = 0;
-  let sellerRejectedCount = 0;
   const countedPoolIds = new Set<string>();
 
   for (const prod of products) {
@@ -182,19 +173,6 @@ export function computeProductCatalogSummary(
       }
     }
 
-    const approval = getProductSellerApproval(prod);
-    if (approval.isSellerProduct) {
-      sellerProductCount += 1;
-      if (approval.status === "approved") sellerApprovedCount += 1;
-      else if (approval.status === "rejected") sellerRejectedCount += 1;
-      else sellerPendingCount += 1;
-    }
-
-    // Bỏ qua SP Seller bị từ chối khi đếm cảnh báo nhập kho
-    if (approval.isSellerProduct && approval.status === "rejected") {
-      continue;
-    }
-
     if (stock.health === "out_of_stock") {
       outOfStockCount += 1;
     } else if (stock.health === "low_stock") {
@@ -214,10 +192,6 @@ export function computeProductCatalogSummary(
     stockAlertCount: outOfStockCount + lowStockCount,
     totalAvailableKeys,
     totalUnitsSold,
-    sellerProductCount,
-    sellerApprovedCount,
-    sellerPendingCount,
-    sellerRejectedCount,
   };
 }
 

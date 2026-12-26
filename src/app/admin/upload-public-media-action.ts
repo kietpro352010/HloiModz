@@ -1,11 +1,7 @@
 "use server";
 
-import {
-  AuthorizationError,
-  evaluateStaffAccess,
-  requireStaff,
-} from "@/lib/auth/guards";
-import { isSellerProfile } from "@/lib/auth/roles";
+import { AuthorizationError, requireStaff } from "@/lib/auth/guards";
+import { isOwnerAdmin } from "@/lib/auth/roles";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { buildSafeStoragePath } from "@/lib/validation/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
@@ -120,7 +116,11 @@ export async function createAdminPublicMediaSignedUploadAction(
       };
     }
 
-    // Enforce granular RBAC per storage namespace
+    const owner = isOwnerAdmin(ctx.profile);
+
+    // Enforce granular RBAC per storage namespace:
+    // - Only Owner Admin may touch hard store media (music, bank-qr, hero, appearance, brand).
+    // - Both Owner Admin and Quản trị viên (staff) may upload product images (`products/`).
     if (bucket === "music") {
       if (prefix !== "tracks" && !prefix.startsWith("tracks/")) {
         return {
@@ -128,76 +128,37 @@ export async function createAdminPublicMediaSignedUploadAction(
           error: "Đường dẫn tải nhạc nền không hợp lệ.",
         };
       }
-      const canUploadMusic =
-        evaluateStaffAccess(ctx.profile, "manage_music").ok ||
-        evaluateStaffAccess(ctx.profile, "manage_settings").ok;
-      if (!canUploadMusic) {
+      if (!owner) {
         return {
           ok: false,
-          error: "Bạn không có quyền quản lý nhạc nền cửa hàng.",
+          error: "Chỉ Chủ cửa hàng (Admin) mới có quyền tải nhạc nền cửa hàng.",
         };
       }
     } else if (prefix === "products" || prefix.startsWith("products/")) {
-      if (!evaluateStaffAccess(ctx.profile, "manage_products").ok) {
-        return {
-          ok: false,
-          error: "Bạn không có quyền tải ảnh sản phẩm (manage_products).",
-        };
-      }
+      // Allowed for both Owner Admin and Quản trị viên
     } else if (
       prefix === "bank-qr" ||
       prefix.startsWith("bank-qr/") ||
       prefix === "qr" ||
-      prefix.startsWith("qr/")
-    ) {
-      if (ctx.profile.role !== "admin") {
-        return {
-          ok: false,
-          error:
-            "Chỉ Chủ cửa hàng (Owner Admin) mới được phép tải ảnh QR ngân hàng.",
-        };
-      }
-    } else if (
+      prefix.startsWith("qr/") ||
       prefix === "hero" ||
       prefix.startsWith("hero/") ||
       prefix === "slots" ||
-      prefix.startsWith("slots/")
-    ) {
-      const canThemeOrSettings =
-        evaluateStaffAccess(ctx.profile, "manage_theme").ok ||
-        evaluateStaffAccess(ctx.profile, "manage_settings").ok;
-      if (!canThemeOrSettings) {
-        return {
-          ok: false,
-          error: "Bạn không có quyền cập nhật giao diện cửa hàng.",
-        };
-      }
-    } else if (
+      prefix.startsWith("slots/") ||
       prefix === "music" ||
       prefix.startsWith("music/") ||
       prefix === "appearance" ||
-      prefix.startsWith("appearance/")
-    ) {
-      const canMedia =
-        evaluateStaffAccess(ctx.profile, "manage_music").ok ||
-        evaluateStaffAccess(ctx.profile, "manage_theme").ok ||
-        evaluateStaffAccess(ctx.profile, "manage_settings").ok;
-      if (!canMedia) {
-        return {
-          ok: false,
-          error: "Bạn không có quyền tải tài nguyên giao diện / nhạc nền.",
-        };
-      }
-    } else if (
+      prefix.startsWith("appearance/") ||
       prefix === "brand" ||
       prefix.startsWith("brand/") ||
       prefix === "branding" ||
       prefix.startsWith("branding/")
     ) {
-      if (!evaluateStaffAccess(ctx.profile, "manage_settings").ok) {
+      if (!owner) {
         return {
           ok: false,
-          error: "Bạn không có quyền cập nhật cài đặt thương hiệu (manage_settings).",
+          error:
+            "Chỉ Chủ cửa hàng (Admin) mới được phép thay đổi giao diện, thương hiệu hoặc QR ngân hàng.",
         };
       }
     } else {
@@ -305,8 +266,8 @@ export async function createAdminPublicMediaSignedUploadAction(
     const effectivePrefix =
       bucket === "public-media" &&
       (prefix === "products" || prefix.startsWith("products/")) &&
-      isSellerProfile(ctx.profile)
-        ? `products/seller-${ctx.userId}`
+      !owner
+        ? `products/staff-${ctx.userId}`
         : prefix;
     const storagePath = buildSafeStoragePath(
       effectivePrefix,

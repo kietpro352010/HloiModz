@@ -14,11 +14,13 @@ import { useMemo, useState } from "react";
 import { createScratchCardDepositAction } from "@/app/(member)/deposit/actions";
 import type { Deposit } from "@/lib/supabase/types";
 import {
+  DEFAULT_SCRATCH_CARD_WRONG_DENOM_PENALTY_PERCENT,
   MAX_PENDING_DEPOSITS_PER_USER,
-  SCRATCH_CARD_CREDIT_PERCENT,
   SCRATCH_CARD_TELCOS,
   SCRATCH_CARD_VALUES,
   calculateScratchCardCreditVnd,
+  resolveScratchCardRatePercent,
+  type ScratchCardRatesMap,
   type ScratchCardTelco,
 } from "@/lib/constants/payment";
 
@@ -28,14 +30,19 @@ export interface ScratchCardDepositSectionProps {
   pendingCount: number;
   shortfallAmount?: number;
   initialSuggestedAmount?: number;
+  scratchCardRates?: Partial<ScratchCardRatesMap>;
+  wrongDenomPenaltyPercent?: number;
+  cardGatewayAutoEnabled?: boolean;
   onSubmitted: (deposit: Deposit) => void;
 }
 
-function pickInitialCardValue(suggestedAmount?: number): number {
+function pickInitialCardValue(
+  suggestedAmount: number | undefined,
+  ratePercent: number
+): number {
   if (!suggestedAmount || suggestedAmount <= 0) return 50_000;
-  // Find smallest card value whose 75% net credit covers suggestedAmount (or max card value)
   for (const val of SCRATCH_CARD_VALUES) {
-    if (calculateScratchCardCreditVnd(val) >= suggestedAmount) {
+    if (calculateScratchCardCreditVnd(val, ratePercent) >= suggestedAmount) {
       return val;
     }
   }
@@ -48,12 +55,16 @@ export function ScratchCardDepositSection({
   pendingCount,
   shortfallAmount,
   initialSuggestedAmount,
+  scratchCardRates,
+  wrongDenomPenaltyPercent = DEFAULT_SCRATCH_CARD_WRONG_DENOM_PENALTY_PERCENT,
+  cardGatewayAutoEnabled = false,
   onSubmitted,
 }: ScratchCardDepositSectionProps) {
   const router = useRouter();
   const [telco, setTelco] = useState<ScratchCardTelco>("VIETTEL");
+  const initialRate = resolveScratchCardRatePercent("VIETTEL", scratchCardRates);
   const [cardValue, setCardValue] = useState<number>(() =>
-    pickInitialCardValue(shortfallAmount ?? initialSuggestedAmount)
+    pickInitialCardValue(shortfallAmount ?? initialSuggestedAmount, initialRate)
   );
   const [serialNumber, setSerialNumber] = useState("");
   const [cardPin, setCardPin] = useState("");
@@ -62,9 +73,13 @@ export function ScratchCardDepositSection({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const activeRatePercent = useMemo(
+    () => resolveScratchCardRatePercent(telco, scratchCardRates),
+    [telco, scratchCardRates]
+  );
   const netCredit = useMemo(
-    () => calculateScratchCardCreditVnd(cardValue),
-    [cardValue]
+    () => calculateScratchCardCreditVnd(cardValue, activeRatePercent),
+    [cardValue, activeRatePercent]
   );
   const feeAmount = Math.max(0, cardValue - netCredit);
   const withdrawableCash = Math.max(0, balance - bonusBalance);
@@ -160,6 +175,10 @@ export function ScratchCardDepositSection({
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
               {SCRATCH_CARD_TELCOS.map((item) => {
                 const active = telco === item.value;
+                const itemRate = resolveScratchCardRatePercent(
+                  item.value,
+                  scratchCardRates
+                );
                 return (
                   <button
                     key={item.value}
@@ -169,13 +188,16 @@ export function ScratchCardDepositSection({
                       if (errorMsg) setErrorMsg(null);
                     }}
                     aria-pressed={active}
-                    className={`min-h-9 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition sm:min-h-10 sm:px-3 sm:py-2 ${
+                    className={`flex min-h-9 flex-col items-center justify-center rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition sm:min-h-11 sm:px-3 sm:py-2 ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]"
                         : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300"
                     }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    <span className="font-mono text-[10px] font-medium opacity-80 tabular-nums">
+                      Nhận {itemRate}%
+                    </span>
                   </button>
                 );
               })}
@@ -197,12 +219,15 @@ export function ScratchCardDepositSection({
 
           <div className="space-y-1.5 sm:space-y-2">
             <label className="block text-xs font-medium text-slate-800 sm:text-sm">
-              Mệnh giá thẻ cào (Thực nhận {SCRATCH_CARD_CREDIT_PERCENT}%)
+              Mệnh giá thẻ cào (Thực nhận {activeRatePercent}%)
             </label>
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {SCRATCH_CARD_VALUES.map((val) => {
                 const active = cardValue === val;
-                const credit = calculateScratchCardCreditVnd(val);
+                const credit = calculateScratchCardCreditVnd(
+                  val,
+                  activeRatePercent
+                );
                 return (
                   <button
                     key={val}
@@ -375,7 +400,7 @@ export function ScratchCardDepositSection({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-slate-500">
-              Khấu hao đổi thẻ ({100 - SCRATCH_CARD_CREDIT_PERCENT}%)
+              Khấu hao đổi thẻ ({100 - activeRatePercent}%)
             </span>
             <span className="font-mono font-semibold text-rose-700 tabular-nums">
               -{feeAmount.toLocaleString("vi-VN")} ₫
@@ -383,7 +408,7 @@ export function ScratchCardDepositSection({
           </div>
           <div className="flex items-center justify-between border-t border-slate-200 pt-2.5">
             <span className="font-semibold text-[var(--text-primary)]">
-              Thực nhận vào Ví ({SCRATCH_CARD_CREDIT_PERCENT}%)
+              Thực nhận vào Ví ({activeRatePercent}%)
             </span>
             <span
               data-testid="scratch-card-net-credit"
@@ -438,21 +463,33 @@ export function ScratchCardDepositSection({
         <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs text-amber-800">
           <p className="inline-flex items-center gap-1.5 font-semibold">
             <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Quy trình duyệt tay minh bạch</span>
+            <span>
+              {cardGatewayAutoEnabled
+                ? "Gạch thẻ tự động 24/7 (15 – 60 giây)"
+                : "Quy trình duyệt tay minh bạch"}
+            </span>
           </p>
           <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed">
             <li>
-              Thẻ cào sau khi gửi sẽ ở trạng thái <strong>Chờ Admin duyệt</strong>.
+              {cardGatewayAutoEnabled ? (
+                <>
+                  Hệ thống tự động kiểm tra thẻ cào qua cổng đối tác và cộng{" "}
+                  <strong>{activeRatePercent}% mệnh giá</strong> vào Ví trong 15–60 giây.
+                </>
+              ) : (
+                <>
+                  Thẻ cào sau khi gửi sẽ ở trạng thái <strong>Chờ Admin duyệt</strong> và cộng{" "}
+                  <strong>{activeRatePercent}% mệnh giá</strong> ngay khi hợp lệ.
+                </>
+              )}
             </li>
             <li>
-              Khi Admin xác nhận thẻ hợp lệ, hệ thống tự động cộng đúng{" "}
-              <strong>75% mệnh giá</strong> vào Ví của bạn.
+              <strong>Lưu ý sai mệnh giá:</strong> Chọn sai mệnh giá so với thẻ thực sẽ bị phạt{" "}
+              <strong>{wrongDenomPenaltyPercent}%</strong> tính trên{" "}
+              <strong>mệnh giá nhỏ hơn</strong> (theo quy định nhà mạng). Hãy kiểm tra kỹ trước khi gửi!
             </li>
             <li>
-              Chọn sai mệnh giá hoặc nhập sai Số Seri / Mã thẻ sẽ bị từ chối.
-            </li>
-            <li>
-              Muốn nhận <strong>100% không mất phí</strong> và cộng tiền tự động trong vài giây, hãy chọn tab{" "}
+              Muốn nhận <strong>100% không mất phí</strong> và cộng tiền tức thì, hãy chọn tab{" "}
               <strong>Nạp VietQR</strong>.
             </li>
           </ul>

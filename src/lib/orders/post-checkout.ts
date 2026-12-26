@@ -1,14 +1,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { getProductSellerInfo } from "@/lib/auth/roles";
 import {
   dispatchAdminAlert,
   type AdminAlertPayload,
 } from "@/lib/notifications/admin-alerts";
-import {
-  notifySellerLowStock,
-  processPostCheckoutSellerOrders,
-} from "@/lib/orders/seller-settlement";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { runAfterResponse } from "@/lib/utils/after-response";
@@ -82,13 +77,6 @@ export async function finalizeCheckoutSideEffects(
 
       if (!Array.isArray(products)) return;
 
-      const hasSellerProduct = products.some((prod) =>
-        Boolean(getProductSellerInfo(prod.product_specs).sellerId)
-      );
-      if (hasSellerProduct && input.orderIds && input.orderIds.length > 0) {
-        await processPostCheckoutSellerOrders(input.orderIds);
-      }
-
       const resolvedSlugs: string[] = [];
       for (const prod of products) {
         const rawSlug =
@@ -113,7 +101,6 @@ export async function finalizeCheckoutSideEffects(
         const isKeyPoolAuto =
           prod.product_mode === "paid_auto" && !isFixedAutoProduct(prod);
 
-        const sellerOwnerId = getProductSellerInfo(prod.product_specs).sellerId;
         if (isKeyPoolAuto && prod.available_keys <= prod.low_stock_threshold) {
           await dispatchAdminAlert({
             kind: "low_stock",
@@ -122,19 +109,6 @@ export async function finalizeCheckoutSideEffects(
               `Tồn kho key còn: ${prod.available_keys} key (ngưỡng <= ${prod.low_stock_threshold}).`,
             ],
           });
-          if (sellerOwnerId) {
-            const adminDb = tryCreateAdminClient();
-            if (adminDb) {
-              await notifySellerLowStock(adminDb, {
-                sellerId: sellerOwnerId,
-                productId: prod.id,
-                productName: prod.name,
-                remaining: prod.available_keys,
-                threshold: prod.low_stock_threshold,
-                isKeyPool: true,
-              });
-            }
-          }
         } else if (
           usesFiniteLimit &&
           typeof prod.stock_limit === "number" &&
@@ -147,19 +121,6 @@ export async function finalizeCheckoutSideEffects(
               `Số suất còn lại: ${prod.stock_limit} suất (ngưỡng <= ${prod.low_stock_threshold}).`,
             ],
           });
-          if (sellerOwnerId) {
-            const adminDb = tryCreateAdminClient();
-            if (adminDb) {
-              await notifySellerLowStock(adminDb, {
-                sellerId: sellerOwnerId,
-                productId: prod.id,
-                productName: prod.name,
-                remaining: prod.stock_limit,
-                threshold: prod.low_stock_threshold,
-                isKeyPool: false,
-              });
-            }
-          }
         }
       }
     });
@@ -179,9 +140,7 @@ export async function finalizeCheckoutSideEffects(
   safeRevalidatePath("/account");
   safeRevalidatePath("/admin");
   safeRevalidatePath("/admin/orders");
-  safeRevalidatePath("/admin/sellers");
-  safeRevalidatePath("/seller");
-  safeRevalidatePath("/seller/orders");
+  safeRevalidatePath("/admin/approvals");
 
   for (const slug of cleanedInputSlugs) {
     safeRevalidatePath(`/store/${slug}`);

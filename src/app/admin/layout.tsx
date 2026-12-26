@@ -4,13 +4,13 @@ import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
+import { AdminLiveAlertBell } from "@/components/admin/AdminLiveAlertBell";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminQuickCommandBar } from "@/components/admin/AdminQuickCommandBar";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
-import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
-import { isSellerProfile } from "@/lib/auth/roles";
-import type { StaffPermissionKey } from "@/lib/supabase/types";
+import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isOwnerAdmin } from "@/lib/auth/roles";
 
 export const metadata: Metadata = {
   robots: {
@@ -26,27 +26,8 @@ async function AdminGate({ children }: { children: ReactNode }) {
     forbidden();
   }
 
-  const isSeller = isSellerProfile(access.ctx.profile);
-  const canOrders = evaluateStaffAccess(access.ctx.profile, "manage_orders").ok;
-  const canDeposits = evaluateStaffAccess(
-    access.ctx.profile,
-    "manage_deposits"
-  ).ok;
-  const canProducts = evaluateStaffAccess(
-    access.ctx.profile,
-    "manage_products"
-  ).ok;
-  const pendingCounts = await getCachedAdminPendingCounts(
-    canOrders,
-    canDeposits,
-    isSeller ? access.ctx.userId : null,
-    canProducts
-  );
-  const rawPerms = access.ctx.profile.staff_permissions;
-  const staffPermissions: Partial<Record<StaffPermissionKey, boolean>> =
-    rawPerms && typeof rawPerms === "object" && !Array.isArray(rawPerms)
-      ? (rawPerms as Partial<Record<StaffPermissionKey, boolean>>)
-      : {};
+  const owner = isOwnerAdmin(access.ctx.profile);
+  const pendingCounts = await getCachedAdminPendingCounts();
 
   return (
     <div className="min-h-dvh bg-transparent text-[var(--text-primary)]">
@@ -61,8 +42,6 @@ async function AdminGate({ children }: { children: ReactNode }) {
         role={access.ctx.profile.role}
         email={`@${access.ctx.username}`}
         pendingCounts={pendingCounts}
-        staffPermissions={staffPermissions}
-        isSeller={isSeller}
       />
 
       <div className="min-w-0 lg:pl-64">
@@ -71,20 +50,19 @@ async function AdminGate({ children }: { children: ReactNode }) {
             <span className="inline-flex items-center gap-2 truncate">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
               <span className="truncate font-medium text-slate-700 dark:text-slate-200">
-                {isSeller
-                  ? "Khu vực Đối tác bán hàng (Seller)"
-                  : "Bảng điều khiển quản trị"}
+                {owner
+                  ? "Bảng điều khiển Chủ cửa hàng (Admin)"
+                  : "Khu vực Quản trị viên (Giám sát & Vận hành)"}
               </span>
             </span>
             <AdminQuickCommandBar
               role={access.ctx.profile.role}
-              staffPermissions={staffPermissions}
-              isSeller={isSeller}
               pendingCounts={pendingCounts}
             />
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5 text-xs">
+            <AdminLiveAlertBell initialCounts={pendingCounts} />
             <span className="font-mono text-slate-500">
               @{access.ctx.username}
             </span>

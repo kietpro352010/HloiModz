@@ -1044,6 +1044,11 @@ async function queryFilteredStoreCatalog(
       DEFAULT_PAGE_SIZE
     );
 
+    const includeVariantChildren =
+      filters.q.trim().length > 0 ||
+      effectiveMinPrice !== null ||
+      effectiveMaxPrice !== null;
+
     const buildFilteredQuery = (
       includeCount: boolean,
       matchedCategory?: Category,
@@ -1064,8 +1069,10 @@ async function queryFilteredStoreCatalog(
               PRODUCT_CARD_SELECT,
               includeCount ? { count: "exact" } : undefined
             )
-            .eq("is_visible", true)
-            .eq("hide_from_store_grid", false);
+            .eq("is_visible", true);
+      if (!useLegacySchema && !includeVariantChildren) {
+        query = query.eq("hide_from_store_grid", false);
+      }
       if (excludeDemo && !useLegacySchema) {
         query = query.eq("is_demo", false);
       }
@@ -1122,6 +1129,7 @@ async function queryFilteredStoreCatalog(
 
       const searchOrFilter = buildStoreSearchOrFilter(filters.q, {
         includeAccountCode: !useLegacySchema,
+        includeVariantLabel: !useLegacySchema,
       });
       if (searchOrFilter) {
         query = query.or(searchOrFilter);

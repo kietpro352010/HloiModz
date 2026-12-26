@@ -118,13 +118,6 @@ export interface ProductSpecsConfig {
   group_min_price?: number | null;
   group_package_count?: number | null;
   custom_specs?: ProductCustomSpecItem[];
-  seller_id?: string | null;
-  seller_handle?: string | null;
-  seller_approval_status?: "pending" | "approved" | "rejected";
-  seller_submitted_at?: string | null;
-  seller_reviewed_at?: string | null;
-  seller_reviewed_by?: string | null;
-  seller_rejection_reason?: string | null;
   admin_hidden?: boolean;
   key_type?: string;
   duration_label?: string;
@@ -1391,6 +1384,10 @@ export type Database = {
           notify_on_withdrawal: boolean;
           notify_on_ticket: boolean;
           notify_on_low_stock: boolean;
+          card_gateway_enabled: boolean;
+          card_gateway_url: string;
+          card_gateway_partner_id: string;
+          card_gateway_partner_key: string;
           updated_by: string | null;
           updated_at: string;
         };
@@ -1406,6 +1403,10 @@ export type Database = {
           notify_on_withdrawal?: boolean;
           notify_on_ticket?: boolean;
           notify_on_low_stock?: boolean;
+          card_gateway_enabled?: boolean;
+          card_gateway_url?: string;
+          card_gateway_partner_id?: string;
+          card_gateway_partner_key?: string;
           updated_by?: string | null;
           updated_at?: string;
         };
@@ -1421,6 +1422,10 @@ export type Database = {
           notify_on_withdrawal?: boolean;
           notify_on_ticket?: boolean;
           notify_on_low_stock?: boolean;
+          card_gateway_enabled?: boolean;
+          card_gateway_url?: string;
+          card_gateway_partner_id?: string;
+          card_gateway_partner_key?: string;
           updated_by?: string | null;
           updated_at?: string;
         };
@@ -1591,6 +1596,10 @@ export type Database = {
           telco: string;
           card_value: number;
           credit_amount: number;
+          rate_percent: number;
+          actual_card_value: number | null;
+          partner_trans_id: string | null;
+          partner_status: string | null;
           serial_number: string;
           card_pin: string | null;
           pin_hash: string | null;
@@ -1602,6 +1611,10 @@ export type Database = {
           telco: string;
           card_value: number;
           credit_amount: number;
+          rate_percent?: number;
+          actual_card_value?: number | null;
+          partner_trans_id?: string | null;
+          partner_status?: string | null;
           serial_number: string;
           card_pin?: string | null;
           pin_hash?: string | null;
@@ -1613,6 +1626,10 @@ export type Database = {
           telco?: string;
           card_value?: number;
           credit_amount?: number;
+          rate_percent?: number;
+          actual_card_value?: number | null;
+          partner_trans_id?: string | null;
+          partner_status?: string | null;
           serial_number?: string;
           card_pin?: string | null;
           pin_hash?: string | null;
@@ -1629,6 +1646,75 @@ export type Database = {
           {
             foreignKeyName: "scratch_card_secrets_user_id_fkey";
             columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      staff_change_requests: {
+        Row: {
+          id: string;
+          requester_id: string;
+          category: "key_pool" | "product" | "order_delivery" | "money_request";
+          action_type: string;
+          target_type: "product" | "key_pool" | "order" | "deposit" | "user";
+          target_id: string | null;
+          title: string;
+          payload: Json;
+          requester_note: string;
+          status: "pending" | "processing" | "approved" | "rejected" | "cancelled";
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          review_note: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          requester_id: string;
+          category: "key_pool" | "product" | "order_delivery" | "money_request";
+          action_type: string;
+          target_type: "product" | "key_pool" | "order" | "deposit" | "user";
+          target_id?: string | null;
+          title: string;
+          payload?: Json;
+          requester_note?: string;
+          status?: "pending" | "processing" | "approved" | "rejected" | "cancelled";
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          review_note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          requester_id?: string;
+          category?: "key_pool" | "product" | "order_delivery" | "money_request";
+          action_type?: string;
+          target_type?: "product" | "key_pool" | "order" | "deposit" | "user";
+          target_id?: string | null;
+          title?: string;
+          payload?: Json;
+          requester_note?: string;
+          status?: "pending" | "processing" | "approved" | "rejected" | "cancelled";
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          review_note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_change_requests_requester_id_fkey";
+            columns: ["requester_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "staff_change_requests_reviewed_by_fkey";
+            columns: ["reviewed_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -2120,15 +2206,6 @@ export type Database = {
         };
         Returns: Json;
       };
-      admin_confirm_seller_order_payout: {
-        Args: {
-          p_order_id: string;
-          p_payout_amount: number;
-          p_is_bonus?: boolean;
-          p_note?: string;
-        };
-        Returns: Json;
-      };
       create_manual_deposit_request: {
         Args: {
           p_amount: number;
@@ -2154,8 +2231,32 @@ export type Database = {
         Args: {
           p_deposit_id: string;
           p_note?: string;
+          p_actual_card_value?: number | null;
         };
         Returns: Json;
+      };
+      admin_save_card_gateway_settings: {
+        Args: {
+          p_payload: Json;
+        };
+        Returns: Json;
+      };
+      settle_scratch_card_from_gateway: {
+        Args: {
+          p_app_trans_id: string;
+          p_gateway_status: number;
+          p_actual_card_value?: number | null;
+          p_partner_trans_id?: string | null;
+          p_message?: string;
+          p_raw_callback?: Json | null;
+        };
+        Returns: Json;
+      };
+      is_staff_policy_auto: {
+        Args: {
+          p_domain: string;
+        };
+        Returns: boolean;
       };
       admin_reject_manual_deposit: {
         Args: {
@@ -2343,6 +2444,10 @@ export type Review = Database["public"]["Tables"]["reviews"]["Row"];
 export type SiteSettingsRow =
   Database["public"]["Tables"]["site_settings"]["Row"];
 export type MusicTrack = Database["public"]["Tables"]["music_tracks"]["Row"];
+export type StaffChangeRequest =
+  Database["public"]["Tables"]["staff_change_requests"]["Row"];
+export type StaffChangeRequestCategory = StaffChangeRequest["category"];
+export type StaffChangeRequestStatus = StaffChangeRequest["status"];
 export type AdminAuditLog =
   Database["public"]["Tables"]["admin_audit_logs"]["Row"];
 export type WalletIntegrityRow =

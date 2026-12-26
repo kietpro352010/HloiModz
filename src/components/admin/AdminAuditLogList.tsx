@@ -41,11 +41,11 @@ const TONE_CLASSES: Record<AuditTone, string> = {
   zinc: "border-slate-200 bg-slate-100/80 text-slate-800",
 };
 
-type FilterBucket = "all" | "product" | "seller" | "order" | "finance" | "user" | "system";
+type FilterBucket = "all" | "approval" | "product" | "order" | "finance" | "user" | "system";
 
 const FILTER_BUCKETS: ReadonlyArray<{ id: FilterBucket; label: string }> = [
   { id: "all", label: "Tất cả" },
-  { id: "seller", label: "Đối tác Seller" },
+  { id: "approval", label: "Kiểm duyệt QTV" },
   { id: "product", label: "Sản phẩm & Kho" },
   { id: "order", label: "Đơn hàng" },
   { id: "finance", label: "Ví & Nạp tiền" },
@@ -54,7 +54,7 @@ const FILTER_BUCKETS: ReadonlyArray<{ id: FilterBucket; label: string }> = [
 ];
 
 function mapCategoryToBucket(cat: AuditCategory): FilterBucket {
-  if (cat === "seller") return "seller";
+  if (cat === "approval") return "approval";
   if (cat === "product" || cat === "coupon") return "product";
   if (cat === "order") return "order";
   if (cat === "finance") return "finance";
@@ -120,7 +120,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
   const bucketCounts = useMemo(() => {
     const counts: Record<FilterBucket, number> = {
       all: enrichedLogs.length,
-      seller: 0,
+      approval: 0,
       product: 0,
       order: 0,
       finance: 0,

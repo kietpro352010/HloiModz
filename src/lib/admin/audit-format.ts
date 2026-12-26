@@ -2,7 +2,7 @@ import type { Json } from "@/lib/supabase/types";
 
 export type AuditCategory =
   | "product"
-  | "seller"
+  | "approval"
   | "order"
   | "finance"
   | "user"
@@ -66,23 +66,47 @@ const ACTION_META_MAP: Record<string, AuditActionMeta> = {
     categoryLabel: "Sản phẩm",
     tone: "amber",
   },
-  seller_submit_product: {
-    title: "Seller gửi sản phẩm chờ duyệt",
-    category: "seller",
-    categoryLabel: "Đối tác Seller",
+  staff_submit_change_request: {
+    title: "Quản trị viên gửi đề xuất chờ Admin duyệt",
+    category: "approval",
+    categoryLabel: "Kiểm duyệt QTV",
     tone: "amber",
   },
-  admin_approve_seller_product: {
-    title: "Admin duyệt sản phẩm Seller lên shop",
-    category: "seller",
-    categoryLabel: "Đối tác Seller",
+  staff_cancel_change_request: {
+    title: "Quản trị viên hủy đề xuất chờ duyệt",
+    category: "approval",
+    categoryLabel: "Kiểm duyệt QTV",
+    tone: "zinc",
+  },
+  admin_approve_staff_request: {
+    title: "Admin duyệt đề xuất của Quản trị viên",
+    category: "approval",
+    categoryLabel: "Kiểm duyệt QTV",
     tone: "emerald",
   },
-  admin_reject_seller_product: {
-    title: "Admin từ chối sản phẩm Seller",
-    category: "seller",
-    categoryLabel: "Đối tác Seller",
+  admin_reject_staff_request: {
+    title: "Admin từ chối đề xuất của Quản trị viên",
+    category: "approval",
+    categoryLabel: "Kiểm duyệt QTV",
     tone: "rose",
+  },
+  admin_update_staff_approval_policy: {
+    title: "Cập nhật chế độ duyệt Quản trị viên (Thủ công / Tự động)",
+    category: "approval",
+    categoryLabel: "Kiểm duyệt QTV",
+    tone: "violet",
+  },
+  admin_update_card_gateway_settings: {
+    title: "Cập nhật cổng gạch thẻ cào tự động",
+    category: "system",
+    categoryLabel: "Hệ thống",
+    tone: "amber",
+  },
+  card_gateway_callback_settled: {
+    title: "Cổng gạch thẻ tự động chốt thẻ cào",
+    category: "finance",
+    categoryLabel: "Ví & Nạp tiền",
+    tone: "emerald",
   },
   admin_create_category: {
     title: "Tạo danh mục sản phẩm",
@@ -199,12 +223,6 @@ const ACTION_META_MAP: Record<string, AuditActionMeta> = {
     category: "order",
     categoryLabel: "Đơn hàng",
     tone: "rose",
-  },
-  admin_confirm_seller_payout: {
-    title: "Xác nhận cộng tiền doanh thu cho Seller",
-    category: "seller",
-    categoryLabel: "Đối tác Seller",
-    tone: "emerald",
   },
 
   // Finance (Deposits / Withdrawals / Balance)
@@ -376,6 +394,7 @@ const TARGET_TYPE_LABELS: Record<string, string> = {
   music_track: "Nhạc nền",
   support_ticket: "Ticket hỗ trợ",
   license_key: "Key bản quyền",
+  staff_change_request: "Đề xuất kiểm duyệt",
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -392,16 +411,13 @@ const FIELD_LABELS: Record<string, string> = {
   role: "Vai trò",
   db_role: "Vai trò DB",
   staff_permissions: "Quyền chi tiết",
-  is_seller: "Là đối tác Seller",
-  seller_id: "Mã Seller",
-  seller_handle: "Tài khoản Seller",
-  seller_approval_status: "Trạng thái duyệt Seller",
-  seller_submitted_at: "Thời điểm gửi duyệt",
-  seller_reviewed_at: "Thời điểm Admin duyệt",
-  seller_reviewed_by: "Người duyệt",
-  seller_rejection_reason: "Lý do từ chối Seller",
-  settled_amount: "Số tiền cộng cho Seller",
-  settlement_note: "Ghi chú đối soát Seller",
+  category: "Nhóm kiểm duyệt",
+  action_type: "Loại đề xuất",
+  review_note: "Ghi chú xét duyệt",
+  key_pool_mode: "Chế độ Kho Key & Acc",
+  order_delivery_mode: "Chế độ Bàn giao đơn",
+  actual_card_value: "Mệnh giá thực tế thẻ",
+  rate_percent: "Tỷ lệ nhận thẻ (%)",
   payout_amount: "Số tiền thanh toán",
   price: "Giá bán",
   original_price: "Giá gốc gạch ngang",
@@ -456,7 +472,6 @@ const FIELD_LABELS: Record<string, string> = {
   key_count: "Số lượng key",
   inserted_count: "Số key nạp mới",
   duplicate_count: "Số key trùng bỏ qua",
-  paused_seller_products: "SP Seller đã tạm ẩn",
   deleted: "Đã xóa dữ liệu",
   mode: "Phương thức xử lý",
   tombstone_username: "Tên lưu trữ sau xóa",
@@ -555,10 +570,11 @@ const ENUM_LABELS: Record<string, string> = {
   maintenance: "Tạm bảo trì",
   percent: "Theo phần trăm (%)",
   fixed_amount: "Số tiền cố định",
-  admin: "Quản trị viên (Admin)",
-  staff: "Nhân viên / Seller",
-  seller: "Đối tác (Seller)",
+  admin: "Admin (Chủ cửa hàng)",
+  staff: "Quản trị viên",
   member: "Khách hàng",
+  manual: "Chờ Admin duyệt",
+  auto: "Tự động áp dụng",
   hard_delete: "Xóa hoàn toàn",
   ledger_tombstone: "Ẩn danh giữ sổ cái ví",
   buyers_only: "Chỉ người đã mua",
@@ -737,7 +753,7 @@ export function getAuditActionMeta(action: string): AuditActionMeta {
   }
 
   const normalized = action
-    .replace(/^(admin|seller|member)_/, "")
+    .replace(/^(admin|staff|member)_/, "")
     .replaceAll("_", " ")
     .trim();
   const title = normalized
@@ -832,14 +848,12 @@ export function formatAuditChanges(
     "name",
     "order_code",
     "code",
-    "seller_approval_status",
-    "product_specs.seller_approval_status",
-    "seller_rejection_reason",
-    "product_specs.seller_rejection_reason",
+    "action_type",
     "status",
+    "review_note",
     "price",
     "amount",
-    "settled_amount",
+    "actual_card_value",
     "is_visible",
     "is_on_sale",
     "role",

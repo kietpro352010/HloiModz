@@ -3,13 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { computeAuditJsonDiff, writeAdminAuditLog } from "@/lib/admin/audit";
-import {
-  AuthorizationError,
-  requirePermission,
-} from "@/lib/auth/guards";
-import { isProductOwnedBySeller, isSellerProfile } from "@/lib/auth/roles";
+import { AuthorizationError, requireOwnerAdmin } from "@/lib/auth/guards";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
-import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import {
@@ -22,15 +17,11 @@ export interface AdminCouponActionResult {
   message: string;
 }
 
-async function requireCouponStaff() {
-  return requirePermission("manage_products");
-}
-
 export async function upsertCouponAction(
   input: CouponUpsertInput
 ): Promise<AdminCouponActionResult> {
   try {
-    const ctx = await requireCouponStaff();
+    const ctx = await requireOwnerAdmin();
     const parsed = couponUpsertSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -45,39 +36,7 @@ export async function upsertCouponAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const isSeller = isSellerProfile(ctx.profile);
-    const db = isSeller ? tryCreateAdminClient() : supabase;
-    if (!db) {
-      return {
-        ok: false,
-        message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
-      };
-    }
-
     const { id, ...fields } = parsed.data;
-
-    if (isSeller) {
-      if (!fields.product_id) {
-        return {
-          ok: false,
-          message:
-            "Đối tác (Seller) chỉ được tạo mã giảm giá áp dụng riêng cho sản phẩm của mình.",
-        };
-      }
-      const { data: targetProduct } = await db
-        .from("products")
-        .select("id, product_specs")
-        .eq("id", fields.product_id)
-        .maybeSingle();
-
-      if (!targetProduct || !isProductOwnedBySeller(targetProduct, ctx.userId)) {
-        return {
-          ok: false,
-          message:
-            "Bạn chỉ có quyền tạo mã giảm giá cho sản phẩm do chính bạn đăng bán.",
-        };
-      }
-    }
 
     const payload = {
       ...fields,
@@ -90,7 +49,7 @@ export async function upsertCouponAction(
     };
 
     if (id) {
-      const { data: oldRow } = await db
+      const { data: oldRow } = await supabase
         .from("coupons")
         .select("*")
         .eq("id", id)
@@ -100,14 +59,7 @@ export async function upsertCouponAction(
         return { ok: false, message: "Không tìm thấy mã giảm giá cần sửa." };
       }
 
-      if (isSeller && oldRow.created_by !== ctx.userId) {
-        return {
-          ok: false,
-          message: "Bạn chỉ có quyền chỉnh sửa mã giảm giá do mình tạo.",
-        };
-      }
-
-      const { data: updated, error } = await db
+      const { data: updated, error } = await supabase
         .from("coupons")
         .update(payload)
         .eq("id", id)
@@ -125,7 +77,7 @@ export async function upsertCouponAction(
         oldRow as unknown as Record<string, unknown>,
         updated as unknown as Record<string, unknown>
       );
-      await writeAdminAuditLog(db, {
+      await writeAdminAuditLog(supabase, {
         actorId: ctx.userId,
         action: "admin_update_coupon",
         targetType: "coupon",
@@ -136,13 +88,11 @@ export async function upsertCouponAction(
 
       invalidateCatalogCache();
       revalidatePath("/admin/coupons");
-      revalidatePath("/seller");
-      revalidatePath("/seller/coupons");
       revalidatePath("/store");
       return { ok: true, message: `Đã cập nhật mã ${updated.code}.` };
     }
 
-    const { data: inserted, error } = await db
+    const { data: inserted, error } = await supabase
       .from("coupons")
       .insert({
         ...payload,
@@ -158,7 +108,7 @@ export async function upsertCouponAction(
       return { ok: false, message: "Không thể tạo mã giảm giá mới." };
     }
 
-    await writeAdminAuditLog(db, {
+    await writeAdminAuditLog(supabase, {
       actorId: ctx.userId,
       action: "admin_create_coupon",
       targetType: "coupon",
@@ -169,9 +119,6 @@ export async function upsertCouponAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
-    revalidatePath("/admin/sellers");
-    revalidatePath("/seller");
-    revalidatePath("/seller/coupons");
     revalidatePath("/store");
     return { ok: true, message: `Đã tạo mã giảm giá ${inserted.code}.` };
   } catch (err) {
@@ -187,7 +134,7 @@ export async function toggleCouponActiveAction(
   nextActive: boolean
 ): Promise<AdminCouponActionResult> {
   try {
-    const ctx = await requireCouponStaff();
+    const ctx = await requireOwnerAdmin();
     const parsedId = z.string().uuid("Mã coupon không hợp lệ.").safeParse(id);
     if (!parsedId.success) {
       return { ok: false, message: "Mã coupon không hợp lệ." };
@@ -198,13 +145,7 @@ export async function toggleCouponActiveAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const isSeller = isSellerProfile(ctx.profile);
-    const db = isSeller ? tryCreateAdminClient() : supabase;
-    if (!db) {
-      return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
-    }
-
-    const { data: oldRow } = await db
+    const { data: oldRow } = await supabase
       .from("coupons")
       .select("*")
       .eq("id", parsedId.data)
@@ -214,11 +155,7 @@ export async function toggleCouponActiveAction(
       return { ok: false, message: "Không tìm thấy mã giảm giá." };
     }
 
-    if (isSeller && oldRow.created_by !== ctx.userId) {
-      return { ok: false, message: "Bạn chỉ có quyền thay đổi mã giảm giá do mình tạo." };
-    }
-
-    const { data: updated, error } = await db
+    const { data: updated, error } = await supabase
       .from("coupons")
       .update({ is_active: nextActive })
       .eq("id", parsedId.data)
@@ -229,7 +166,7 @@ export async function toggleCouponActiveAction(
       return { ok: false, message: "Không thể đổi trạng thái mã giảm giá." };
     }
 
-    await writeAdminAuditLog(db, {
+    await writeAdminAuditLog(supabase, {
       actorId: ctx.userId,
       action: "admin_toggle_coupon",
       targetType: "coupon",
@@ -240,9 +177,6 @@ export async function toggleCouponActiveAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
-    revalidatePath("/admin/sellers");
-    revalidatePath("/seller");
-    revalidatePath("/seller/coupons");
     revalidatePath("/store");
     return {
       ok: true,
@@ -262,7 +196,7 @@ export async function deleteCouponAction(
   id: string
 ): Promise<AdminCouponActionResult> {
   try {
-    const ctx = await requireCouponStaff();
+    const ctx = await requireOwnerAdmin();
     const parsedId = z.string().uuid("Mã coupon không hợp lệ.").safeParse(id);
     if (!parsedId.success) {
       return { ok: false, message: "Mã coupon không hợp lệ." };
@@ -273,13 +207,7 @@ export async function deleteCouponAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const isSeller = isSellerProfile(ctx.profile);
-    const db = isSeller ? tryCreateAdminClient() : supabase;
-    if (!db) {
-      return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
-    }
-
-    const { data: oldRow } = await db
+    const { data: oldRow } = await supabase
       .from("coupons")
       .select("*")
       .eq("id", parsedId.data)
@@ -289,11 +217,7 @@ export async function deleteCouponAction(
       return { ok: false, message: "Không tìm thấy mã giảm giá." };
     }
 
-    if (isSeller && oldRow.created_by !== ctx.userId) {
-      return { ok: false, message: "Bạn chỉ có quyền xóa mã giảm giá do mình tạo." };
-    }
-
-    const { error } = await db
+    const { error } = await supabase
       .from("coupons")
       .delete()
       .eq("id", parsedId.data);
@@ -302,7 +226,7 @@ export async function deleteCouponAction(
       return { ok: false, message: "Không thể xóa mã giảm giá này." };
     }
 
-    await writeAdminAuditLog(db, {
+    await writeAdminAuditLog(supabase, {
       actorId: ctx.userId,
       action: "admin_delete_coupon",
       targetType: "coupon",
@@ -313,9 +237,6 @@ export async function deleteCouponAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
-    revalidatePath("/admin/sellers");
-    revalidatePath("/seller");
-    revalidatePath("/seller/coupons");
     revalidatePath("/store");
     return { ok: true, message: `Đã xóa mã ${oldRow.code}.` };
   } catch (err) {

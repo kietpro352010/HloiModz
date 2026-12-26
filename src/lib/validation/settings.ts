@@ -9,10 +9,15 @@ import {
   DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   DEFAULT_HERO_HIGHLIGHTS,
   DEFAULT_HOW_IT_WORKS_STEPS,
+  DEFAULT_SCRATCH_CARD_PENALTY_PERCENT,
+  DEFAULT_SCRATCH_CARD_RATES_SETTINGS,
+  DEFAULT_STAFF_APPROVAL_POLICY,
   DEFAULT_STOREFRONT_CONTENT,
   DEFAULT_TRUST_ITEMS,
   HEX_COLOR_REGEX,
   isCharacterSlotActive,
+  type StaffApprovalMode,
+  type StaffApprovalPolicy,
 } from "@/lib/settings/defaults";
 
 export {
@@ -24,10 +29,15 @@ export {
   DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   DEFAULT_HERO_HIGHLIGHTS,
   DEFAULT_HOW_IT_WORKS_STEPS,
+  DEFAULT_SCRATCH_CARD_PENALTY_PERCENT,
+  DEFAULT_SCRATCH_CARD_RATES_SETTINGS,
+  DEFAULT_STAFF_APPROVAL_POLICY,
   DEFAULT_STOREFRONT_CONTENT,
   DEFAULT_TRUST_ITEMS,
   HEX_COLOR_REGEX,
   isCharacterSlotActive,
+  type StaffApprovalMode,
+  type StaffApprovalPolicy,
 };
 
 export const HexColorSchema = z
@@ -527,6 +537,25 @@ export const TopupBonusTierSchema = z.object({
     .max(100, "Phần trăm thưởng nạp tối đa 100%."),
 });
 
+export const StaffApprovalPolicySchema = z.object({
+  key_pool_mode: z.enum(["manual", "auto"]).default("manual"),
+  product_mode: z.enum(["manual", "auto"]).default("manual"),
+  order_delivery_mode: z.enum(["manual", "auto"]).default("manual"),
+});
+
+const ScratchCardRatePercentSchema = z
+  .number({ error: "Tỷ lệ thực nhận phải là số nguyên (%)." })
+  .int("Tỷ lệ thực nhận phải là số nguyên (%).")
+  .min(50, "Tỷ lệ thực nhận tối thiểu 50%.")
+  .max(98, "Tỷ lệ thực nhận tối đa 98%.");
+
+export const ScratchCardRatesSchema = z.object({
+  VIETTEL: ScratchCardRatePercentSchema.default(75),
+  MOBIFONE: ScratchCardRatePercentSchema.default(75),
+  VINAPHONE: ScratchCardRatePercentSchema.default(75),
+  GARENA: ScratchCardRatePercentSchema.default(75),
+});
+
 export const SiteSettingsSchema = z
   .object({
     store_name: z.string().trim().min(1, "Tên cửa hàng không được trống.").max(80),
@@ -540,6 +569,19 @@ export const SiteSettingsSchema = z
     deposit_max_vnd: z.number().int().min(1000).max(100_000_000),
     topup_bonus_tiers: z.array(TopupBonusTierSchema).max(6).optional().default([]),
     vip_tiers_enabled: z.boolean().optional().default(false),
+    scratch_card_rates: ScratchCardRatesSchema.optional().default(
+      DEFAULT_SCRATCH_CARD_RATES_SETTINGS
+    ),
+    scratch_card_wrong_denom_penalty_percent: z
+      .number()
+      .int()
+      .min(0)
+      .max(90)
+      .optional()
+      .default(DEFAULT_SCRATCH_CARD_PENALTY_PERCENT),
+    staff_approval_policy: StaffApprovalPolicySchema.optional().default(
+      DEFAULT_STAFF_APPROVAL_POLICY
+    ),
     theme: ThemeSettingsSchema,
     announcement: AnnouncementSettingsSchema.default(DEFAULT_ANNOUNCEMENT_SETTINGS),
     global_announcement: GlobalAnnouncementSchema.default(
@@ -673,6 +715,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   deposit_max_vnd: 10000000,
   topup_bonus_tiers: [],
   vip_tiers_enabled: false,
+  scratch_card_rates: DEFAULT_SCRATCH_CARD_RATES_SETTINGS,
+  scratch_card_wrong_denom_penalty_percent: DEFAULT_SCRATCH_CARD_PENALTY_PERCENT,
+  staff_approval_policy: DEFAULT_STAFF_APPROVAL_POLICY,
   theme: {
     bg_primary: "#EAEFF5",
     bg_secondary: "#FFFFFF",

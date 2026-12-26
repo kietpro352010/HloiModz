@@ -22,13 +22,7 @@ export interface KeyPoolsLoadResult {
 }
 
 export async function loadAdminKeyPoolsContext(
-  db: SupabaseClient<Database>,
-  options: {
-    isOwnerAdmin: boolean;
-    isSeller: boolean;
-    sellerScopeId: string | null;
-    onlySellerOwned?: boolean;
-  }
+  db: SupabaseClient<Database>
 ): Promise<KeyPoolsLoadResult> {
   const empty: KeyPoolsLoadResult = {
     keyPools: [],
@@ -38,22 +32,12 @@ export async function loadAdminKeyPoolsContext(
   };
 
   try {
-    let poolsQuery = db
-      .from("key_pools")
-      .select("id, name, description, owner_id, is_active, created_at")
-      .order("created_at", { ascending: false })
-      .limit(200);
-
-    if (options.sellerScopeId) {
-      poolsQuery = poolsQuery.eq("owner_id", options.sellerScopeId);
-    } else if (options.onlySellerOwned) {
-      poolsQuery = poolsQuery.not("owner_id", "is", null);
-    } else if (!options.isOwnerAdmin && !options.isSeller) {
-      poolsQuery = poolsQuery.is("owner_id", null);
-    }
-
     const [poolsRes, linkedProductsRes] = await Promise.all([
-      poolsQuery,
+      db
+        .from("key_pools")
+        .select("id, name, description, owner_id, is_active, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
       db
         .from("products")
         .select("id, name, key_pool_id")

@@ -5,12 +5,8 @@ import {
   buildCanonicalPrivateVaultUrl,
   extractPrivateVaultObjectPath,
 } from "@/lib/admin/private-vault";
-import {
-  AuthorizationError,
-  evaluateStaffAccess,
-  requireUser,
-} from "@/lib/auth/guards";
-import { isSellerProfile } from "@/lib/auth/roles";
+import { AuthorizationError, requireUser } from "@/lib/auth/guards";
+import { isOwnerAdmin, isStaffOrAdminProfile } from "@/lib/auth/roles";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
@@ -38,7 +34,7 @@ const BLOCKED_EXTENSIONS = new Set([
   "ps1",
 ]);
 
-const SELLER_BLOCKED_BINARY_EXTENSIONS = new Set([
+const STAFF_BLOCKED_BINARY_EXTENSIONS = new Set([
   "exe",
   "dll",
   "apk",
@@ -142,16 +138,12 @@ function hasValidPdfMagic(bytes: Uint8Array): boolean {
 }
 
 async function requireDeliveryUploadStaff(): Promise<
-  | { ok: true; userId: string; isSeller: boolean; isOwnerAdmin: boolean }
+  | { ok: true; userId: string; isOwnerAdmin: boolean }
   | { ok: false; error: string }
 > {
   try {
     const ctx = await requireUser();
-    const allowed =
-      evaluateStaffAccess(ctx.profile, "manage_orders").ok ||
-      evaluateStaffAccess(ctx.profile, "manage_products").ok ||
-      evaluateStaffAccess(ctx.profile, "manage_keys").ok;
-    if (!allowed) {
+    if (!isStaffOrAdminProfile(ctx.profile)) {
       return {
         ok: false,
         error: "Bạn không có quyền tải tệp bàn giao.",
@@ -160,8 +152,7 @@ async function requireDeliveryUploadStaff(): Promise<
     return {
       ok: true,
       userId: ctx.userId,
-      isSeller: isSellerProfile(ctx.profile),
-      isOwnerAdmin: ctx.profile.role === "admin",
+      isOwnerAdmin: isOwnerAdmin(ctx.profile),
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -209,12 +200,12 @@ export async function uploadAdminDeliveryAssetAction(
   const ext = getFileExtension(file.name);
   if (
     BLOCKED_EXTENSIONS.has(ext) ||
-    (auth.isSeller && SELLER_BLOCKED_BINARY_EXTENSIONS.has(ext))
+    (!auth.isOwnerAdmin && STAFF_BLOCKED_BINARY_EXTENSIONS.has(ext))
   ) {
     return {
       ok: false,
-      error: auth.isSeller && SELLER_BLOCKED_BINARY_EXTENSIONS.has(ext)
-        ? "Đối tác (Seller) không được phép tải tệp thực thi (.exe, .dll, .apk, .ipa, .bin). Vui lòng dùng ảnh minh họa, file văn bản hoặc nén lưu trữ hợp lệ."
+      error: !auth.isOwnerAdmin && STAFF_BLOCKED_BINARY_EXTENSIONS.has(ext)
+        ? "Chỉ Chủ cửa hàng (Admin) mới được phép tải tệp thực thi (.exe, .dll, .apk, .ipa, .bin). Quản trị viên vui lòng tải ảnh minh họa hoặc file nén/văn bản hợp lệ."
         : "Định dạng tệp này bị chặn vì lý do bảo mật.",
     };
   }
@@ -264,9 +255,9 @@ export async function uploadAdminDeliveryAssetAction(
   }
 
   const safeDisplayName = sanitizeFileName(file.name);
-  const storagePath = auth.isSeller
-    ? `deliveries/seller-${auth.userId}/${Date.now()}-${randomUUID()}.${finalExt}`
-    : `deliveries/${Date.now()}-${randomUUID()}.${finalExt}`;
+  const storagePath = auth.isOwnerAdmin
+    ? `deliveries/${Date.now()}-${randomUUID()}.${finalExt}`
+    : `deliveries/staff-${auth.userId}/${Date.now()}-${randomUUID()}.${finalExt}`;
   const canonicalUrl = buildCanonicalPrivateVaultUrl(storagePath);
 
   if (!canonicalUrl) {
@@ -328,9 +319,9 @@ export async function deleteAdminDraftDeliveryAssetsAction(
   const admin = tryCreateAdminClient();
   if (!admin) return { ok: false };
 
-  const requiredPrefix = auth.isSeller
-    ? `deliveries/seller-${auth.userId}/`
-    : "deliveries/";
+  const requiredPrefix = auth.isOwnerAdmin
+    ? "deliveries/"
+    : `deliveries/staff-${auth.userId}/`;
   const candidatePaths = Array.from(
     new Set(
       rawUrls

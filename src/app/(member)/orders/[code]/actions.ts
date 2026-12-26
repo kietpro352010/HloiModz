@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
-import { getProductSellerInfo } from "@/lib/auth/roles";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -105,35 +104,6 @@ export async function cancelOverdueServiceOrderAction(
           `Hệ thống đã hoàn 100% (${refundedAmount.toLocaleString("vi-VN")} ₫) về Ví khách hàng.`,
         ],
       });
-      const adminDb = tryCreateAdminClient();
-      if (adminDb) {
-        try {
-          const { data: ordRow } = await adminDb
-            .from("orders")
-            .select("product_id")
-            .eq("id", parsedId.data)
-            .maybeSingle();
-          if (ordRow?.product_id) {
-            const { data: prodRow } = await adminDb
-              .from("products")
-              .select("name, product_specs")
-              .eq("id", ordRow.product_id)
-              .maybeSingle();
-            const sellerId = getProductSellerInfo(prodRow).sellerId;
-            if (sellerId) {
-              await adminDb.from("user_notifications").insert({
-                user_id: sellerId,
-                kind: "order",
-                title: `Đơn quá hạn SLA đã tự hủy: ${orderCode}`,
-                body: `Khách tự hủy đơn ${prodRow?.name ?? orderCode} do quá cam kết SLA và hệ thống đã hoàn ${refundedAmount.toLocaleString("vi-VN")} ₫ về ví khách.`,
-                href: `/seller/orders?q=${encodeURIComponent(orderCode)}`,
-              });
-            }
-          }
-        } catch {
-          // Non-fatal Seller cancellation notification
-        }
-      }
     });
 
     await safeInvalidateCatalogCache();
@@ -149,8 +119,6 @@ export async function cancelOverdueServiceOrderAction(
       revalidatePath("/admin");
       revalidatePath("/admin/users");
       revalidatePath("/admin/transactions");
-      revalidatePath("/seller");
-      revalidatePath("/seller/orders");
       revalidatePath("/store");
       revalidatePath("/");
     } catch {
@@ -519,11 +487,6 @@ export async function updatePendingOrderServiceInputsAction(input: {
     const maskedLines = maskedEntries
       .slice(0, 8)
       .map(({ k, v }) => `- ${k}: ${v}`);
-    const sellerOwnerId = getProductSellerInfo(prodMeta).sellerId;
-    const sellerNotifPreview = maskedEntries
-      .map(({ k, v }) => `${k}: ${v}`)
-      .join(" · ")
-      .slice(0, 420);
 
     runAfterResponse(async () => {
       await dispatchAdminAlert({
@@ -531,19 +494,6 @@ export async function updatePendingOrderServiceInputsAction(input: {
         title: `Khách cập nhật thông tin đơn ${order.order_code}`,
         lines: [`Tài khoản: @${ctx.username || "member"}`, ...maskedLines],
       });
-      if (sellerOwnerId) {
-        try {
-          await adminClient.from("user_notifications").insert({
-            user_id: sellerOwnerId,
-            kind: "order",
-            title: `Khách cập nhật thông tin đơn ${order.order_code}`,
-            body: `@${ctx.username || "member"} vừa sửa thông tin nhận dịch vụ: ${sellerNotifPreview}`,
-            href: `/seller/orders?q=${encodeURIComponent(order.order_code)}`,
-          });
-        } catch {
-          // Non-fatal Seller notification
-        }
-      }
     });
 
     try {
@@ -551,8 +501,6 @@ export async function updatePendingOrderServiceInputsAction(input: {
       revalidatePath(`/orders/${order.order_code}`);
       revalidatePath("/admin/orders");
       revalidatePath("/admin/transactions");
-      revalidatePath("/seller");
-      revalidatePath("/seller/orders");
     } catch {
       // Ignore outside Next.js request context
     }

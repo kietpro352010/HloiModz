@@ -20,8 +20,8 @@ import { formatUptimeVi } from "@/lib/admin/product-analytics";
 export interface AdminSystemStatsData {
   // Tài chính & Hiệu suất đơn hàng
   totalRevenue: number;
-  totalCost: number;
-  netProfit: number;
+  totalCost: number | null;
+  netProfit: number | null;
   grossMarginPercent: number | null;
   averageOrderValue: number;
   orderCompletionRate: number | null;
@@ -34,14 +34,12 @@ export interface AdminSystemStatsData {
   totalWithdrawnCompleted: number;
   pendingWithdrawalAmount: number;
   netCashFlow: number;
-  // Phân bổ kênh bán (30 ngày gần nhất)
+  // Hoạt động 30 ngày gần nhất & Kiểm duyệt
   shopRevenue: number;
   shopOrdersCount: number;
-  sellerRevenue: number;
-  sellerOrdersCount: number;
+  pendingStaffRequestsCount: number;
   // Quy mô tài khoản & hỗ trợ
   totalUsers: number;
-  activeSellersCount: number;
   staffCount: number;
   bannedUsersCount: number;
   openTicketsCount: number;
@@ -57,6 +55,7 @@ export interface AdminSystemStatsData {
   telegramAlertEnabled: boolean;
   discordAlertEnabled: boolean;
   redisConfigured: boolean;
+  canViewCostMetrics?: boolean;
 }
 
 export function AdminSystemStatsPanel({
@@ -64,15 +63,10 @@ export function AdminSystemStatsPanel({
 }: {
   data: AdminSystemStatsData;
 }) {
-  const totalChannelRevenue = data.shopRevenue + data.sellerRevenue;
-  const shopPercent =
-    totalChannelRevenue > 0
-      ? Math.round((data.shopRevenue / totalChannelRevenue) * 1000) / 10
-      : 0;
-  const sellerPercent =
-    totalChannelRevenue > 0
-      ? Math.max(0, Math.round((100 - shopPercent) * 10) / 10)
-      : 0;
+  const showCostMetrics =
+    data.canViewCostMetrics !== false &&
+    data.totalCost !== null &&
+    data.netProfit !== null;
 
   const totalCustodiedWallet =
     data.totalMemberRealBalance + data.totalMemberBonusBalance;
@@ -134,19 +128,32 @@ export function AdminSystemStatsPanel({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Biên lợi nhuận &amp; Giá vốn</span>
+            <span>{showCostMetrics ? "Biên lợi nhuận & Giá vốn" : "Tổng doanh thu hoàn tất"}</span>
             <TrendingUp className="h-4 w-4 text-emerald-400" />
           </div>
-          <p className="mt-2 font-mono text-lg font-bold text-emerald-700 tabular-nums">
-            {data.grossMarginPercent !== null ? `${data.grossMarginPercent}%` : "—"}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            Lãi ròng:{" "}
-            <span className="text-slate-800">
-              {data.netProfit.toLocaleString("vi-VN")} ₫
-            </span>{" "}
-            · Vốn: {data.totalCost.toLocaleString("vi-VN")} ₫
-          </p>
+          {showCostMetrics ? (
+            <>
+              <p className="mt-2 font-mono text-lg font-bold text-emerald-700 tabular-nums">
+                {data.grossMarginPercent !== null ? `${data.grossMarginPercent}%` : "—"}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                Lãi ròng:{" "}
+                <span className="text-slate-800">
+                  {(data.netProfit ?? 0).toLocaleString("vi-VN")} ₫
+                </span>{" "}
+                · Vốn: {(data.totalCost ?? 0).toLocaleString("vi-VN")} ₫
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 font-mono text-lg font-bold text-emerald-700 tabular-nums">
+                {data.totalRevenue.toLocaleString("vi-VN")} ₫
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Giá vốn &amp; lãi ròng chỉ hiển thị với Admin
+              </p>
+            </>
+          )}
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -201,64 +208,47 @@ export function AdminSystemStatsPanel({
         </div>
       </div>
 
-      {/* 2. Channel Revenue Share + Account Ecosystem */}
+      {/* 2. 30-Day Performance & Approvals + Account Ecosystem */}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
               <Store className="h-4 w-4 text-[#1447E6]" />
-              <span>Doanh thu Shop vs Đối tác (30 ngày)</span>
+              <span>Hiệu suất 30 ngày &amp; Hàng đợi Kiểm duyệt</span>
             </div>
             <Link
-              href="/admin/sellers"
+              href="/admin/approvals"
               className="text-[11px] font-medium text-[#1447E6] hover:underline"
             >
-              Mở Trung tâm Seller →
+              Mở Kiểm duyệt QTV →
             </Link>
           </div>
 
-          <div
-            role="img"
-            aria-label={
-              totalChannelRevenue > 0
-                ? `Tỷ trọng doanh thu: Shop ${shopPercent}%, Đối tác Seller ${sellerPercent}%`
-                : "Chưa có doanh thu 30 ngày"
-            }
-            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#272D3D]"
-          >
-            <div className="flex h-full w-full">
-              {shopPercent > 0 && (
-                <div
-                  style={{ width: `${shopPercent}%` }}
-                  className="h-full bg-[#1447E6] transition-all"
-                />
-              )}
-              {sellerPercent > 0 && (
-                <div
-                  style={{ width: `${sellerPercent}%` }}
-                  className="h-full bg-cyan-400 transition-all"
-                />
-              )}
-            </div>
-          </div>
-
           <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
               <span className="flex items-center gap-2 text-slate-600">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#1447E6]" />
-                <span>Shop chính chủ ({shopPercent}%)</span>
+                <span>Doanh thu 30 ngày</span>
               </span>
               <span className="font-mono font-semibold text-slate-900 tabular-nums">
                 {data.shopRevenue.toLocaleString("vi-VN")} ₫ ({data.shopOrdersCount} đơn)
               </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
               <span className="flex items-center gap-2 text-slate-600">
-                <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
-                <span>Đối tác Seller ({sellerPercent}%)</span>
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    data.pendingStaffRequestsCount > 0 ? "bg-amber-400" : "bg-emerald-400"
+                  }`}
+                />
+                <span>Đề xuất QTV chờ duyệt</span>
               </span>
-              <span className="font-mono font-semibold text-sky-700 tabular-nums">
-                {data.sellerRevenue.toLocaleString("vi-VN")} ₫ ({data.sellerOrdersCount} đơn)
+              <span
+                className={`font-mono font-semibold tabular-nums ${
+                  data.pendingStaffRequestsCount > 0 ? "text-amber-700" : "text-emerald-700"
+                }`}
+              >
+                {data.pendingStaffRequestsCount} đề xuất
               </span>
             </div>
           </div>
@@ -285,12 +275,9 @@ export function AdminSystemStatsPanel({
               </p>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-              <p className="text-[11px] text-slate-500">Seller hoạt động</p>
+              <p className="text-[11px] text-slate-500">Quản trị viên</p>
               <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-                {data.activeSellersCount}
-                <span className="ml-1 text-[10px] font-normal text-slate-500">
-                  · {data.staffCount} staff
-                </span>
+                {data.staffCount}
               </p>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">

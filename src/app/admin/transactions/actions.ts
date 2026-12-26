@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
+import { createStaffChangeRequest } from "@/lib/admin/staff-approvals";
 import {
   AuthorizationError,
-  evaluateStaffAccess,
-  requirePermission,
+  requireOwnerAdmin,
   requireStaff,
 } from "@/lib/auth/guards";
-import { isProductOwnedBySeller, isSellerProfile } from "@/lib/auth/roles";
+import { isOwnerAdmin } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { handleCheckoutIntentSideEffects } from "@/lib/payments/checkout-intent-side-effects";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
@@ -42,9 +42,9 @@ import {
 
 export async function adminApproveManualDepositAction(
   input: ApproveManualDepositInput
-): Promise<{ ok: boolean; message: string }> {
+): Promise<{ ok: boolean; message: string; queuedForApproval?: boolean }> {
   try {
-    const ctx = await requirePermission("manage_deposits");
+    const ctx = await requireStaff();
     const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
     if (!rl.allowed) {
       return {
@@ -68,12 +68,67 @@ export async function adminApproveManualDepositAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    // Money lock: Quản trị viên (staff) cannot approve deposits directly — always submits proposal to Owner Admin
+    if (!isOwnerAdmin(ctx.profile)) {
+      const { data: depMeta } = await supabase
+        .from("deposits")
+        .select("id, app_trans_id, provider, amount, requested_amount, status")
+        .eq("id", parsed.data.depositId)
+        .maybeSingle();
+
+      if (!depMeta || depMeta.status !== "pending") {
+        return {
+          ok: false,
+          message: "Phiếu nạp này không còn ở trạng thái chờ duyệt.",
+        };
+      }
+
+      const queued = await createStaffChangeRequest({
+        supabase,
+        requesterId: ctx.userId,
+        requesterUsername: ctx.username,
+        category: "money_request",
+        actionType: "deposit_approve",
+        targetType: "deposit",
+        targetId: parsed.data.depositId,
+        title: `Đề xuất duyệt phiếu nạp ${depMeta.app_trans_id} (${depMeta.amount.toLocaleString("vi-VN")} ₫)`,
+        payload: {
+          depositId: parsed.data.depositId,
+          appTransId: depMeta.app_trans_id,
+          amount: depMeta.amount,
+          actualCardValue: parsed.data.actualCardValue ?? null,
+          note: parsed.data.note,
+        },
+        requesterNote: parsed.data.note,
+      });
+
+      return {
+        ok: queued.ok,
+        message: queued.ok
+          ? `Đã gửi đề xuất duyệt phiếu nạp ${depMeta.app_trans_id} lên Admin (mọi thao tác tiền phải qua Admin duyệt).`
+          : queued.message,
+        queuedForApproval: queued.ok,
+      };
+    }
+
+    const rpcArgs: {
+      p_deposit_id: string;
+      p_note: string;
+      p_actual_card_value?: number;
+    } = {
+      p_deposit_id: parsed.data.depositId,
+      p_note: parsed.data.note,
+    };
+    if (
+      typeof parsed.data.actualCardValue === "number" &&
+      parsed.data.actualCardValue > 0
+    ) {
+      rpcArgs.p_actual_card_value = parsed.data.actualCardValue;
+    }
+
     const { data, error } = await supabase.rpc(
       "admin_approve_manual_deposit",
-      {
-        p_deposit_id: parsed.data.depositId,
-        p_note: parsed.data.note,
-      }
+      rpcArgs
     );
 
     if (error) {
@@ -85,6 +140,7 @@ export async function adminApproveManualDepositAction(
       amount?: number;
       bonus_credited?: number;
       bonus_amount?: number;
+      wrong_denomination?: boolean;
       checkout_intent_outcome?: unknown;
     };
     const alreadyPaid = Boolean(payload.already_paid);
@@ -94,7 +150,7 @@ export async function adminApproveManualDepositAction(
 
     if (!alreadyPaid) {
       await handleCheckoutIntentSideEffects(payload.checkout_intent_outcome, {
-        source: "Admin duyệt nạp VietQR",
+        source: "Admin duyệt nạp thủ công",
         depositId: parsed.data.depositId,
         amount,
       });
@@ -110,6 +166,8 @@ export async function adminApproveManualDepositAction(
           newData: {
             amount,
             bonus_amount: bonusAmount,
+            actual_card_value: parsed.data.actualCardValue ?? null,
+            wrong_denomination: Boolean(payload.wrong_denomination),
             ip_address: ip,
             reviewed_at: new Date().toISOString(),
           },
@@ -120,6 +178,7 @@ export async function adminApproveManualDepositAction(
     }
 
     revalidatePath("/admin/transactions");
+    revalidatePath("/admin/approvals");
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
@@ -130,12 +189,15 @@ export async function adminApproveManualDepositAction(
       bonusAmount > 0
         ? ` (kèm +${bonusAmount.toLocaleString("vi-VN")} ₫ thưởng nạp)`
         : "";
+    const wrongDenomSuffix = payload.wrong_denomination
+      ? " [đã áp dụng phạt sai mệnh giá]"
+      : "";
 
     return {
       ok: true,
       message: alreadyPaid
         ? "Giao dịch nạp tiền này đã được xác nhận trước đó."
-        : `Đã duyệt nạp tiền và cộng ${amount.toLocaleString("vi-VN")} ₫ vào ví thành viên${bonusSuffix}.`,
+        : `Đã duyệt nạp tiền và cộng ${amount.toLocaleString("vi-VN")} ₫ vào ví thành viên${bonusSuffix}${wrongDenomSuffix}.`,
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -150,9 +212,9 @@ export async function adminApproveManualDepositAction(
 
 export async function adminRejectManualDepositAction(
   input: RejectManualDepositInput
-): Promise<{ ok: boolean; message: string }> {
+): Promise<{ ok: boolean; message: string; queuedForApproval?: boolean }> {
   try {
-    const ctx = await requirePermission("manage_deposits");
+    const ctx = await requireStaff();
     const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
     if (!rl.allowed) {
       return {
@@ -176,6 +238,46 @@ export async function adminRejectManualDepositAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    if (!isOwnerAdmin(ctx.profile)) {
+      const { data: depMeta } = await supabase
+        .from("deposits")
+        .select("id, app_trans_id, amount, status")
+        .eq("id", parsed.data.depositId)
+        .maybeSingle();
+
+      if (!depMeta || depMeta.status !== "pending") {
+        return {
+          ok: false,
+          message: "Phiếu nạp này không còn ở trạng thái chờ duyệt.",
+        };
+      }
+
+      const queued = await createStaffChangeRequest({
+        supabase,
+        requesterId: ctx.userId,
+        requesterUsername: ctx.username,
+        category: "money_request",
+        actionType: "deposit_reject",
+        targetType: "deposit",
+        targetId: parsed.data.depositId,
+        title: `Đề xuất từ chối phiếu nạp ${depMeta.app_trans_id}`,
+        payload: {
+          depositId: parsed.data.depositId,
+          appTransId: depMeta.app_trans_id,
+          reason: parsed.data.reason,
+        },
+        requesterNote: parsed.data.reason,
+      });
+
+      return {
+        ok: queued.ok,
+        message: queued.ok
+          ? `Đã gửi đề xuất từ chối phiếu nạp ${depMeta.app_trans_id} lên Admin duyệt.`
+          : queued.message,
+        queuedForApproval: queued.ok,
+      };
+    }
+
     const { error } = await supabase.rpc("admin_reject_manual_deposit", {
       p_deposit_id: parsed.data.depositId,
       p_reason: parsed.data.reason,
@@ -186,6 +288,7 @@ export async function adminRejectManualDepositAction(
     }
 
     revalidatePath("/admin/transactions");
+    revalidatePath("/admin/approvals");
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
@@ -211,7 +314,7 @@ export async function reviewWithdrawalRequestAction(
   input: AdminWithdrawalReviewInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requirePermission("manage_deposits");
+    const ctx = await requireOwnerAdmin();
     const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
     if (!rl.allowed) {
       return {
@@ -274,9 +377,9 @@ export async function resolveUnmatchedBankTransferAction(
     targetIdentifier?: string;
     ignoreMatchedDeposit?: boolean;
   }
-): Promise<{ ok: boolean; message: string }> {
+): Promise<{ ok: boolean; message: string; queuedForApproval?: boolean }> {
   try {
-    const ctx = await requirePermission("manage_deposits");
+    const ctx = await requireStaff();
     const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
     if (!rl.allowed) {
       return {
@@ -306,8 +409,6 @@ export async function resolveUnmatchedBankTransferAction(
           };
         }
 
-        // Use service-role lookup client so Scoped Staff with `manage_deposits`
-        // are not blocked by `profiles_select_self_or_admin` RLS when resolving `@username` / `email`.
         const lookupClient = tryCreateAdminClient() ?? supabase;
         const escapedHandle = escapeIlikePattern(cleanHandle);
         let matchedProfile: { id: string } | null = null;
@@ -397,6 +498,42 @@ export async function resolveUnmatchedBankTransferAction(
       };
     }
 
+    if (!isOwnerAdmin(ctx.profile)) {
+      if (parsed.data.action !== "credit" || !parsed.data.targetUserId) {
+        return {
+          ok: false,
+          message:
+            "Chỉ Chủ cửa hàng (Admin) mới được bỏ qua giao dịch treo. Quản trị viên chỉ có thể gửi đề xuất khớp tiền lên Admin duyệt.",
+        };
+      }
+      const queued = await createStaffChangeRequest({
+        supabase,
+        requesterId: ctx.userId,
+        requesterUsername: ctx.username,
+        category: "money_request",
+        actionType: "unmatched_reconcile",
+        targetType: "deposit",
+        targetId: parsed.data.transferId,
+        title: `Đề xuất đối soát chuyển khoản lệch (${rawIdentifier || parsed.data.targetUserId.slice(0, 8)})`,
+        payload: {
+          transferId: parsed.data.transferId,
+          action: parsed.data.action,
+          targetUserId: parsed.data.targetUserId,
+          depositId: parsed.data.depositId ?? null,
+          reason: parsed.data.note || "Đối soát chuyển khoản lệch theo yêu cầu khách",
+        },
+        requesterNote: parsed.data.note,
+      });
+
+      return {
+        ok: queued.ok,
+        message: queued.ok
+          ? "Đã gửi đề xuất đối soát giao dịch lệch lên hàng đợi chờ Admin duyệt."
+          : queued.message,
+        queuedForApproval: queued.ok,
+      };
+    }
+
     const { data, error } = await supabase.rpc(
       "admin_resolve_unmatched_transfer",
       {
@@ -432,6 +569,7 @@ export async function resolveUnmatchedBankTransferAction(
     }
 
     revalidatePath("/admin/transactions");
+    revalidatePath("/admin/approvals");
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
@@ -475,7 +613,6 @@ export async function exportAdminRecordsCsvAction(input: {
   status?: string;
   provider?: string;
   type?: string;
-  sellerId?: string;
 }): Promise<ExportAdminCsvResult> {
   try {
     const ctx = await requireStaff();
@@ -490,40 +627,12 @@ export async function exportAdminRecordsCsvAction(input: {
           "Thao tác xuất báo cáo CSV quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
       };
     }
-    const isSeller = isSellerProfile(ctx.profile);
-    const canOrders = evaluateStaffAccess(ctx.profile, "manage_orders").ok;
-    const canDeposits =
-      !isSeller && evaluateStaffAccess(ctx.profile, "manage_deposits").ok;
-    const canUsers =
-      !isSeller && evaluateStaffAccess(ctx.profile, "manage_users").ok;
-
-    if (input.tab === "orders" && !canOrders) {
-      return { ok: false, message: "Bạn không có quyền xuất dữ liệu đơn hàng." };
-    }
-    if (
-      (input.tab === "deposits" ||
-        input.tab === "withdrawals" ||
-        input.tab === "unmatched") &&
-      !canDeposits
-    ) {
-      return {
-        ok: false,
-        message: "Bạn không có quyền xuất dữ liệu nạp / rút ví.",
-      };
-    }
-    if (input.tab === "ledger" && !canDeposits && !canUsers) {
-      return {
-        ok: false,
-        message: "Bạn không có quyền xuất dữ liệu sổ cái ví.",
-      };
-    }
 
     const supabase = await tryCreateClient();
     if (!supabase) {
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
     const UUID_IN_CHUNK_SIZE = 100;
 
     async function fetchProfileHandlesByIds(
@@ -571,11 +680,11 @@ export async function exportAdminRecordsCsvAction(input: {
 
     let matchedUserIds: string[] = [];
     const looksLikeSystemCode = /^(HLOI-|CART-|HLM|FT|SEPAY-|CARD-)/i.test(q);
-    if (q && !isSeller && !looksLikeSystemCode) {
+    if (q && !looksLikeSystemCode) {
       const needle = q.startsWith("@") ? q.slice(1).trim() : q;
       if (needle) {
         const esc = `"%${escapePostgrestQuotedIlikePattern(needle)}%"`;
-        const { data: uRows } = await db
+        const { data: uRows } = await supabase
           .from("profiles")
           .select("id")
           .or(`username.ilike.${esc},email.ilike.${esc},full_name.ilike.${esc}`)
@@ -587,71 +696,27 @@ export async function exportAdminRecordsCsvAction(input: {
     const dateTag = new Date().toISOString().slice(0, 10);
 
     if (input.tab === "orders") {
-      const targetSellerScopeId = isSeller
-        ? ctx.userId
-        : input.sellerId &&
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-              input.sellerId.trim()
-            )
-          ? input.sellerId.trim()
-          : null;
+      const orderCsvHeaders = [
+        "Mã đơn",
+        "Mã lô giỏ hàng",
+        "Khách hàng",
+        "Sản phẩm",
+        "Chế độ",
+        "SL",
+        "Tổng tiền (VND)",
+        "Tiền mặt (VND)",
+        "Tiền thưởng (VND)",
+        "Trạng thái",
+        "Thời gian tạo",
+      ];
 
-      const orderCsvHeaders = isSeller
-        ? [
-            "Mã đơn",
-            "Mã lô giỏ hàng",
-            "Khách hàng",
-            "Sản phẩm",
-            "Chế độ",
-            "SL",
-            "Tổng tiền (VND)",
-            "Trạng thái",
-            "Thời gian tạo",
-          ]
-        : [
-            "Mã đơn",
-            "Mã lô giỏ hàng",
-            "Khách hàng",
-            "Sản phẩm",
-            "Chế độ",
-            "SL",
-            "Tổng tiền (VND)",
-            "Tiền mặt (VND)",
-            "Tiền thưởng (VND)",
-            "Trạng thái",
-            "Thời gian tạo",
-          ];
-
-      let sellerProductIds: string[] | null = null;
-      if (targetSellerScopeId) {
-        const { data: sellerProductsRaw } = await db
-          .from("products")
-          .select("id, product_specs")
-          .contains("product_specs", { seller_id: targetSellerScopeId });
-        sellerProductIds = (sellerProductsRaw ?? [])
-          .filter((p) => isProductOwnedBySeller(p, targetSellerScopeId))
-          .map((p) => p.id);
-        if (sellerProductIds.length === 0) {
-          return {
-            ok: true,
-            filename: `ketstore-orders-${dateTag}.csv`,
-            headers: orderCsvHeaders,
-            rows: [],
-          };
-        }
-      }
-
-      let query = db
+      let query = supabase
         .from("orders")
         .select(
           "id, order_code, batch_code, user_id, product_id, fulfillment_mode, quantity, total_amount, cash_paid, bonus_paid, status, created_at"
         )
         .order("created_at", { ascending: false })
         .limit(2000);
-
-      if (sellerProductIds) {
-        query = query.in("product_id", sellerProductIds);
-      }
 
       if (q) {
         const esc = `"%${escapePostgrestQuotedIlikePattern(q)}%"`;
@@ -679,41 +744,27 @@ export async function exportAdminRecordsCsvAction(input: {
       const uIds = Array.from(new Set(list.map((r) => r.user_id)));
       const pIds = Array.from(new Set(list.map((r) => r.product_id)));
       const [uMap, pMap] = await Promise.all([
-        fetchProfileHandlesByIds(db, uIds),
-        fetchProductNamesByIds(db, pIds),
+        fetchProfileHandlesByIds(supabase, uIds),
+        fetchProductNamesByIds(supabase, pIds),
       ]);
 
       return {
         ok: true,
         filename: `ketstore-orders-${dateTag}.csv`,
         headers: orderCsvHeaders,
-        rows: list.map((o) =>
-          isSeller
-            ? [
-                o.order_code,
-                o.batch_code ?? "",
-                uMap.get(o.user_id) ?? o.user_id,
-                pMap.get(o.product_id) ?? o.product_id,
-                o.fulfillment_mode === "auto" ? "Tự động" : "Thủ công",
-                o.quantity,
-                o.total_amount,
-                o.status,
-                o.created_at,
-              ]
-            : [
-                o.order_code,
-                o.batch_code ?? "",
-                uMap.get(o.user_id) ?? o.user_id,
-                pMap.get(o.product_id) ?? o.product_id,
-                o.fulfillment_mode === "auto" ? "Tự động" : "Thủ công",
-                o.quantity,
-                o.total_amount,
-                o.cash_paid ?? o.total_amount,
-                o.bonus_paid ?? 0,
-                o.status,
-                o.created_at,
-              ]
-        ),
+        rows: list.map((o) => [
+          o.order_code,
+          o.batch_code ?? "",
+          uMap.get(o.user_id) ?? o.user_id,
+          pMap.get(o.product_id) ?? o.product_id,
+          o.fulfillment_mode === "auto" ? "Tự động" : "Thủ công",
+          o.quantity,
+          o.total_amount,
+          o.cash_paid ?? o.total_amount,
+          o.bonus_paid ?? 0,
+          o.status,
+          o.created_at,
+        ]),
       };
     }
 
@@ -769,7 +820,7 @@ export async function exportAdminRecordsCsvAction(input: {
         rows: list.map((d) => [
           d.app_trans_id,
           d.provider === "scratch_card"
-            ? "Thẻ cào (75%)"
+            ? "Thẻ cào"
             : d.provider === "manual_bank"
               ? "VietQR Ngân hàng"
               : d.provider,

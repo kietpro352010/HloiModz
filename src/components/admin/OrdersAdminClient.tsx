@@ -1,11 +1,9 @@
 "use client";
 
 import {
-  BadgeCheck,
   BookmarkPlus,
   Check,
   Clock,
-  Coins,
   Copy,
   Download,
   ExternalLink,
@@ -30,7 +28,6 @@ import { useMemo, useState, useTransition } from "react";
 import {
   adminApproveManualOrderAction,
   adminBatchStartOrderProcessingAction,
-  adminConfirmSellerOrderPayoutAction,
   adminRefundOrderAction,
   adminReplaceOrderKeyAction,
   adminStartOrderProcessingAction,
@@ -48,7 +45,6 @@ import {
   type AdminFeedbackState,
 } from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import type { OrderSellerSettlement } from "@/lib/auth/roles";
 import { isSensitiveServiceField } from "@/lib/store/cart";
 import type { Order, OrderStatus } from "@/lib/supabase/types";
 import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
@@ -69,9 +65,6 @@ import { parseProductSnapshot } from "@/lib/constants/order";
 export interface AdminOrderListItem extends Order {
   buyerEmail: string;
   productName: string;
-  sellerId?: string | null;
-  sellerHandle?: string | null;
-  sellerSettlement?: OrderSellerSettlement | null;
 }
 
 interface OrdersAdminClientProps {
@@ -82,12 +75,10 @@ interface OrdersAdminClientProps {
   totalPages: number;
   totalItems: number;
   isOwnerAdmin?: boolean;
-  isSeller?: boolean;
   canUsers?: boolean;
   canTickets?: boolean;
   canManageKeys?: boolean;
   embedded?: boolean;
-  filterSellerId?: string;
   basePath?: string;
 }
 
@@ -162,12 +153,10 @@ export function OrdersAdminClient({
   totalPages,
   totalItems,
   isOwnerAdmin = false,
-  isSeller = false,
   canUsers = true,
   canTickets = true,
   canManageKeys = true,
   embedded = false,
-  filterSellerId = "",
   basePath = "/admin/transactions",
 }: OrdersAdminClientProps) {
   const router = useRouter();
@@ -237,12 +226,6 @@ export function OrdersAdminClient({
   const [refundReason, setRefundReason] = useState("");
   const [revokeKeys, setRevokeKeys] = useState(true);
 
-  // Seller Payout Settlement Modal (Admin only)
-  const [payoutOrder, setPayoutOrder] = useState<AdminOrderListItem | null>(null);
-  const [payoutAmountInput, setPayoutAmountInput] = useState("");
-  const [payoutIsBonus, setPayoutIsBonus] = useState(false);
-  const [payoutNote, setPayoutNote] = useState("");
-
   const deliveryBudget = useMemo(
     () =>
       measureStructuredDeliveryBudget({
@@ -281,9 +264,6 @@ export function OrdersAdminClient({
     const params = new URLSearchParams();
     if (basePath === "/admin/transactions") {
       params.set("tab", "orders");
-    }
-    if (filterSellerId) {
-      params.set("sellerId", filterSellerId);
     }
     const qVal = (overrides?.q ?? searchInput).trim();
     const stVal = overrides?.status ?? statusFilter;
@@ -605,41 +585,6 @@ export function OrdersAdminClient({
     });
   };
 
-  const openSellerPayoutModal = (order: AdminOrderListItem) => {
-    setFeedback(null);
-    setPayoutOrder(order);
-    const hasBonusPaid = (order.bonus_paid ?? 0) > 0;
-    const defaultPayout =
-      hasBonusPaid && typeof order.cash_paid === "number"
-        ? Math.max(0, order.cash_paid)
-        : order.total_amount;
-    setPayoutAmountInput(String(defaultPayout));
-    setPayoutIsBonus(false);
-    setPayoutNote(`Xác nhận cộng tiền đơn Seller ${order.order_code}`);
-  };
-
-  const handleConfirmSellerPayoutSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!payoutOrder) return;
-    setFeedback(null);
-    const parsedAmount = Math.trunc(Number(payoutAmountInput));
-    startTransition(async () => {
-      const res = await adminConfirmSellerOrderPayoutAction({
-        orderId: payoutOrder.id,
-        payoutAmount: parsedAmount,
-        isBonus: payoutIsBonus,
-        note: payoutNote,
-      });
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) {
-        setPayoutOrder(null);
-        setPayoutAmountInput("");
-        setPayoutNote("");
-        router.refresh();
-      }
-    });
-  };
-
   const handleExportServerOrdersCsv = () => {
     setFeedback(null);
     startTransition(async () => {
@@ -647,7 +592,6 @@ export function OrdersAdminClient({
         tab: "orders",
         q: searchQuery,
         status: statusFilter,
-        sellerId: !isSeller && filterSellerId ? filterSellerId : undefined,
       });
       if (!res.ok || !res.filename || !res.headers || !res.rows) {
         setFeedback({
@@ -664,13 +608,9 @@ export function OrdersAdminClient({
     <div className="space-y-4">
       {!embedded && (
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {isSeller ? "Đơn hàng Sản phẩm Seller" : "Lịch sử Đơn hàng"}
-          </h1>
+          <h1 className="text-2xl font-bold text-slate-900">Lịch sử Đơn hàng</h1>
           <p className="text-xs text-slate-500">
-            {isSeller
-              ? "Xử lý đơn thủ công, đổi bảo hành key cho sản phẩm của bạn và theo dõi trạng thái Admin xác nhận cộng tiền."
-              : "Đơn tự động giao ngay khi mua; Admin tiếp nhận đơn thủ công, đổi bảo hành hoặc hoàn ví."}
+            Đơn tự động giao ngay khi mua; tiếp nhận đơn thủ công, đổi bảo hành hoặc hoàn ví.
           </p>
         </div>
       )}
@@ -750,18 +690,16 @@ export function OrdersAdminClient({
           >
             Lọc
           </button>
-          {!isSeller && (
-            <button
-              type="button"
-              disabled={isPending || totalItems === 0}
-              onClick={handleExportServerOrdersCsv}
-              title="Xuất toàn bộ đơn hàng khớp bộ lọc hiện tại (tối đa 2.000 dòng)"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-300 disabled:opacity-40"
-            >
-              <Download className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={isPending || totalItems === 0}
+            onClick={handleExportServerOrdersCsv}
+            title="Xuất toàn bộ đơn hàng khớp bộ lọc hiện tại (tối đa 2.000 dòng)"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-300 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
+          </button>
         </form>
       </div>
 
@@ -784,19 +722,7 @@ export function OrdersAdminClient({
               const canStartProcessing =
                 order.fulfillment_mode === "manual" &&
                 order.status === "pending_approval";
-              const canRefund =
-                !isSeller &&
-                order.status !== "refunded" &&
-                order.sellerSettlement?.status !== "settled";
-              const sellerHandle =
-                order.sellerHandle ?? order.sellerSettlement?.seller_handle ?? null;
-              const hasSellerOwner = Boolean(order.sellerId || order.sellerSettlement);
-              const canConfirmSellerPayout =
-                isOwnerAdmin &&
-                !isSeller &&
-                order.status === "completed" &&
-                hasSellerOwner &&
-                order.sellerSettlement?.status !== "settled";
+              const canRefund = order.status !== "refunded";
               const serviceEntries = extractServiceInputEntries(order);
 
               return (
@@ -821,7 +747,7 @@ export function OrdersAdminClient({
                         )}
                       </button>
                       <p className="mt-0.5 font-mono text-[11px] text-slate-600">
-                        {canUsers && !isSeller ? (
+                        {canUsers ? (
                           <Link
                             href={`/admin/users?q=${encodeURIComponent(order.buyerEmail.replace(/^@/, ""))}`}
                             className="hover:text-[#1447E6] hover:underline"
@@ -877,7 +803,7 @@ export function OrdersAdminClient({
                     </div>
                     <div className="shrink-0 text-right font-mono font-semibold text-[#1447E6] tabular-nums">
                       <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
-                      {!isSeller && (order.bonus_paid ?? 0) > 0 && (
+                      {(order.bonus_paid ?? 0) > 0 && (
                         <div className="text-[10px] font-normal text-amber-800">
                           Thưởng:{" "}
                           {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
@@ -885,34 +811,6 @@ export function OrdersAdminClient({
                       )}
                     </div>
                   </div>
-
-                  {hasSellerOwner && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      {sellerHandle && (
-                        <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[#1447E6]">
-                          Seller: @{sellerHandle}
-                        </span>
-                      )}
-                      {order.sellerSettlement?.status === "settled" ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700">
-                          <BadgeCheck className="h-3 w-3" />
-                          <span>
-                            {isSeller ? "Admin đã cộng" : "Đã cộng Seller"} +
-                            {(order.sellerSettlement.settled_amount ?? order.total_amount).toLocaleString("vi-VN")} ₫
-                          </span>
-                        </span>
-                      ) : order.status === "completed" ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-800">
-                          <Coins className="h-3 w-3" />
-                          <span>
-                            {isSeller
-                              ? "Chờ Admin xác nhận cộng tiền"
-                              : "Chờ cộng tiền Seller"}
-                          </span>
-                        </span>
-                      ) : null}
-                    </div>
-                  )}
 
                   {serviceEntries.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
@@ -1013,17 +911,6 @@ export function OrdersAdminClient({
                       <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                       <span>Chi tiết / Key</span>
                     </button>
-                    {canConfirmSellerPayout && (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => openSellerPayoutModal(order)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/25 disabled:opacity-50"
-                      >
-                        <Coins className="h-3.5 w-3.5" />
-                        <span>Cộng tiền Seller</span>
-                      </button>
-                    )}
                     {canRefund && (
                       <button
                         type="button"
@@ -1036,7 +923,7 @@ export function OrdersAdminClient({
                         className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Hoàn tiền</span>
+                        <span>{isOwnerAdmin ? "Hoàn tiền" : "Đề xuất hoàn"}</span>
                       </button>
                     )}
                   </div>
@@ -1069,19 +956,7 @@ export function OrdersAdminClient({
                   const canStartProcessing =
                     order.fulfillment_mode === "manual" &&
                     order.status === "pending_approval";
-                  const canRefund =
-                !isSeller &&
-                order.status !== "refunded" &&
-                order.sellerSettlement?.status !== "settled";
-                  const sellerHandle =
-                    order.sellerHandle ?? order.sellerSettlement?.seller_handle ?? null;
-                  const hasSellerOwner = Boolean(order.sellerId || order.sellerSettlement);
-                  const canConfirmSellerPayout =
-                    isOwnerAdmin &&
-                    !isSeller &&
-                    order.status === "completed" &&
-                    hasSellerOwner &&
-                    order.sellerSettlement?.status !== "settled";
+                  const canRefund = order.status !== "refunded";
                   const serviceEntries = extractServiceInputEntries(order);
 
                   return (
@@ -1114,7 +989,7 @@ export function OrdersAdminClient({
                       </td>
 
                       <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-600">
-                        {canUsers && !isSeller ? (
+                        {canUsers ? (
                           <Link
                             href={`/admin/users?q=${encodeURIComponent(order.buyerEmail.replace(/^@/, ""))}`}
                             className="hover:text-[#1447E6] hover:underline"
@@ -1227,7 +1102,7 @@ export function OrdersAdminClient({
 
                       <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums whitespace-nowrap">
                         <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
-                        {!isSeller && (order.bonus_paid ?? 0) > 0 && (
+                        {(order.bonus_paid ?? 0) > 0 && (
                           <div className="mt-0.5 text-[10px] font-normal text-amber-800">
                             Thưởng: {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
                           </div>
@@ -1240,27 +1115,6 @@ export function OrdersAdminClient({
                         >
                           {statusMeta.label}
                         </span>
-                        {hasSellerOwner && (
-                          <div className="mt-1.5 space-y-1">
-                            {sellerHandle && (
-                              <span className="inline-flex items-center rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] text-[#1447E6]">
-                                @{sellerHandle}
-                              </span>
-                            )}
-                            {order.sellerSettlement?.status === "settled" ? (
-                              <p className="text-[10px] font-medium text-emerald-700">
-                                {isSeller ? "Admin đã cộng" : "Đã cộng"} +
-                                {(order.sellerSettlement.settled_amount ?? order.total_amount).toLocaleString("vi-VN")} ₫
-                              </p>
-                            ) : order.status === "completed" ? (
-                              <p className="text-[10px] font-medium text-amber-800">
-                                {isSeller
-                                  ? "Chờ Admin cộng tiền"
-                                  : "Chờ cộng tiền Seller"}
-                              </p>
-                            ) : null}
-                          </div>
-                        )}
                       </td>
 
                       <td className="py-3 text-right align-top">
@@ -1299,17 +1153,6 @@ export function OrdersAdminClient({
                             <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                             <span>Chi tiết / Key</span>
                           </button>
-                          {canConfirmSellerPayout && (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => openSellerPayoutModal(order)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/25 disabled:opacity-50"
-                            >
-                              <Coins className="h-3.5 w-3.5" />
-                              <span>Cộng tiền Seller</span>
-                            </button>
-                          )}
                           {canRefund && (
                             <button
                               type="button"
@@ -1322,7 +1165,7 @@ export function OrdersAdminClient({
                               className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
-                              <span>Hoàn tiền</span>
+                              <span>{isOwnerAdmin ? "Hoàn tiền" : "Đề xuất hoàn"}</span>
                             </button>
                           )}
                         </div>
@@ -1344,7 +1187,6 @@ export function OrdersAdminClient({
         basePath={basePath}
         queryParams={{
           tab: basePath === "/admin/transactions" ? "orders" : undefined,
-          sellerId: filterSellerId || undefined,
           q: searchQuery || undefined,
           status: statusFilter || undefined,
         }}
@@ -1378,12 +1220,10 @@ export function OrdersAdminClient({
                 <p className="font-mono text-sm font-bold text-[#1447E6] tabular-nums">
                   {inspectOrder.total_amount.toLocaleString("vi-VN")} ₫
                 </p>
-                {!isSeller && (
-                  <p className="font-mono text-[11px] text-slate-500 tabular-nums">
-                    Tiền nạp: {(orderDetail?.order.cash_paid ?? inspectOrder.total_amount).toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
-                    {(orderDetail?.order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
-                  </p>
-                )}
+                <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  Tiền nạp: {(orderDetail?.order.cash_paid ?? inspectOrder.total_amount).toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
+                  {(orderDetail?.order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
+                </p>
                 {inspectOrder.coupon_code && (
                   <p className="font-mono text-[11px] text-emerald-700">
                     Mã giảm giá: {inspectOrder.coupon_code} (-{inspectOrder.discount_amount.toLocaleString("vi-VN")} ₫)
@@ -2114,163 +1954,11 @@ export function OrdersAdminClient({
                 disabled={isPending}
                 className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
               >
-                {isPending ? "Đang hoàn..." : "Xác nhận hoàn tiền"}
-              </button>
-            </div>
-          </form>
-        )}
-      </AdminDialog>
-
-      {/* Confirm Seller Payout Dialog (Owner Admin) */}
-      <AdminDialog
-        open={Boolean(payoutOrder)}
-        onClose={() => {
-          setPayoutOrder(null);
-          setFeedback((prev) => (prev?.type === "error" ? null : prev));
-        }}
-        title={
-          payoutOrder
-            ? `Xác nhận cộng tiền Seller — ${payoutOrder.order_code}`
-            : "Xác nhận cộng tiền Seller"
-        }
-        subtitle="Hệ thống chỉ cộng 1 lần duy nhất vào ví Seller và tự động khóa chống trùng lặp."
-      >
-        {payoutOrder && (
-          <form
-            onSubmit={handleConfirmSellerPayoutSubmit}
-            className="space-y-3 text-xs"
-          >
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600">
-              <p>
-                Sản phẩm:{" "}
-                <strong className="text-slate-900">{payoutOrder.productName}</strong>{" "}
-                ×{payoutOrder.quantity}
-              </p>
-              <p className="mt-1">
-                Seller phụ trách:{" "}
-                <strong className="font-mono text-[#1447E6]">
-                  @
-                  {payoutOrder.sellerHandle ??
-                    payoutOrder.sellerSettlement?.seller_handle ??
-                    "seller"}
-                </strong>{" "}
-                · Giá trị đơn:{" "}
-                <strong className="font-mono text-[#1447E6]">
-                  {payoutOrder.total_amount.toLocaleString("vi-VN")} ₫
-                </strong>
-              </p>
-              {(payoutOrder.bonus_paid ?? 0) > 0 && (
-                <p className="mt-1.5 rounded-lg border border-amber-300 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
-                  Lưu ý đối soát: Khách dùng{" "}
-                  <strong className="font-mono">
-                    {(payoutOrder.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
-                  </strong>{" "}
-                  ví Khuyến mãi và{" "}
-                  <strong className="font-mono">
-                    {(
-                      payoutOrder.cash_paid ??
-                      Math.max(0, payoutOrder.total_amount - (payoutOrder.bonus_paid ?? 0))
-                    ).toLocaleString("vi-VN")}{" "}
-                    ₫
-                  </strong>{" "}
-                  tiền nạp thật. Mặc định gợi ý cộng phần tiền nạp thật để tránh chi nhầm tiền thưởng.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-slate-600">
-                  Số tiền cộng vào ví Seller (VND)
-                </label>
-                {(payoutOrder.bonus_paid ?? 0) > 0 && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPayoutAmountInput(
-                          String(
-                            Math.max(
-                              0,
-                              payoutOrder.cash_paid ??
-                                payoutOrder.total_amount - (payoutOrder.bonus_paid ?? 0)
-                            )
-                          )
-                        )
-                      }
-                      className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
-                    >
-                      Tiền thật
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPayoutAmountInput(String(payoutOrder.total_amount))
-                      }
-                      className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 hover:border-blue-300 hover:text-[#1447E6]"
-                    >
-                      100% đơn
-                    </button>
-                  </div>
-                )}
-              </div>
-              <input
-                type="number"
-                min={0}
-                max={500_000_000}
-                step={1}
-                required
-                value={payoutAmountInput}
-                onChange={(e) => setPayoutAmountInput(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
-              />
-              <p className="mt-1 text-[11px] text-slate-500">
-                {(payoutOrder.bonus_paid ?? 0) > 0
-                  ? "Gợi ý mặc định bằng tiền nạp thật. Bạn có thể điều chỉnh lại trước khi xác nhận."
-                  : "Gợi ý mặc định bằng 100% giá trị đơn. Bạn có thể tự trừ % hoa hồng sàn trước khi xác nhận."}
-              </p>
-            </div>
-
-            <label className="flex items-center gap-2 text-slate-800">
-              <input
-                type="checkbox"
-                checked={payoutIsBonus}
-                onChange={(e) => setPayoutIsBonus(e.target.checked)}
-              />
-              <span>
-                Cộng vào ví Khuyến mãi (bỏ chọn = cộng vào Ví Tiền thật)
-              </span>
-            </label>
-
-            <div>
-              <label className="mb-1 block text-slate-600">
-                Ghi chú đối soát (tối thiểu 5 ký tự)
-              </label>
-              <input
-                type="text"
-                required
-                minLength={5}
-                maxLength={400}
-                value={payoutNote}
-                onChange={(e) => setPayoutNote(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPayoutOrder(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-              >
-                {isPending ? "Đang cộng tiền..." : "Xác nhận cộng tiền"}
+                {isPending
+                  ? "Đang gửi..."
+                  : isOwnerAdmin
+                    ? "Xác nhận hoàn tiền"
+                    : "Gửi đề xuất hoàn tiền lên Admin"}
               </button>
             </div>
           </form>

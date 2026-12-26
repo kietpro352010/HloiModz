@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
-import { isSellerProfile } from "@/lib/auth/roles";
+import { AuthorizationError, requireStaff } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { TicketStatus } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
@@ -41,13 +40,7 @@ export async function adminReplyTicketAction(
 ): Promise<AdminTicketMutationResult> {
   let actorUserId: string;
   try {
-    const ctx = await requirePermission("manage_orders");
-    if (isSellerProfile(ctx.profile)) {
-      return {
-        ok: false,
-        error: "Đối tác (Seller) không có quyền truy cập hộp thư hỗ trợ chung.",
-      };
-    }
+    const ctx = await requireStaff();
     actorUserId = ctx.userId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -155,13 +148,7 @@ export async function adminSetTicketStatusAction(
 ): Promise<AdminTicketMutationResult> {
   let actorUserId: string;
   try {
-    const ctx = await requirePermission("manage_orders");
-    if (isSellerProfile(ctx.profile)) {
-      return {
-        ok: false,
-        error: "Đối tác (Seller) không có quyền cập nhật trạng thái ticket.",
-      };
-    }
+    const ctx = await requireStaff();
     actorUserId = ctx.userId;
   } catch (err) {
     if (err instanceof AuthorizationError) {

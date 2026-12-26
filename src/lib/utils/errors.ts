@@ -99,14 +99,20 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   FORBIDDEN_PROFILE_COLUMN_UPDATE: "Bạn không được phép thay đổi thông tin nhạy cảm của hồ sơ.",
   APPEND_ONLY_TABLE: "Sổ cái đối soát là bất biến, không cho phép chỉnh sửa hoặc xóa lịch sử.",
   INVALID_RATE_LIMIT_KEY: "Khóa kiểm soát tần suất không hợp lệ.",
-  SELLER_ORDER_ALREADY_SETTLED: "Đơn hàng này đã được Admin xác nhận quyết toán trước đó.",
-  ORDER_ALREADY_SETTLED_TO_SELLER:
-    "Đơn hàng đã được quyết toán cộng tiền cho đối tác Seller nên không thể hoàn tiền trực tiếp.",
   DELETED_USER_IMMUTABLE:
     "Tài khoản này đã bị xóa vĩnh viễn nên không thể khóa hoặc mở khóa lại.",
-  ORDER_NOT_SELLER_PRODUCT: "Đơn hàng này không thuộc sản phẩm của đối tác Seller.",
-  PAYOUT_EXCEEDS_ORDER_TOTAL: "Số tiền quyết toán không được vượt quá tổng giá trị đơn hàng.",
-  CANNOT_BUY_OWN_PRODUCT: "Đối tác bán hàng không thể tự mua sản phẩm của chính mình.",
+  OWNER_ADMIN_ONLY:
+    "Chỉ Chủ cửa hàng (Admin) mới có quyền thực hiện thao tác này.",
+  MONEY_REQUIRES_ADMIN_APPROVAL:
+    "Mọi thao tác liên quan đến tiền phải gửi đề xuất chờ Admin duyệt.",
+  STAFF_REQUEST_NOT_FOUND:
+    "Không tìm thấy đề xuất kiểm duyệt tương ứng.",
+  STAFF_REQUEST_NOT_PENDING:
+    "Đề xuất kiểm duyệt này đã được xử lý trước đó.",
+  CARD_GATEWAY_DISABLED:
+    "Cổng gạch thẻ cào tự động hiện chưa bật hoặc chưa cấu hình.",
+  INVALID_CARD_GATEWAY_URL:
+    "Địa chỉ API cổng gạch thẻ phải là HTTPS công khai hợp lệ.",
   INVALID_CARD_TELCO: "Loại thẻ cào không được hỗ trợ.",
   INVALID_CARD_VALUE: "Mệnh giá thẻ cào không hợp lệ.",
   INVALID_CARD_SERIAL: "Số Seri thẻ cào không hợp lệ (8–24 ký tự).",

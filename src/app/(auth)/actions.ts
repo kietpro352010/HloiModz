@@ -8,7 +8,6 @@ import {
   createRecoveryPinMetadata,
   verifyRecoveryPinConstantTime,
 } from "@/lib/auth/recovery-pin";
-import { isSellerProfile } from "@/lib/auth/roles";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import {
   RESERVED_ADMIN_USERNAME,
@@ -814,13 +813,8 @@ async function performLogin(
   await syncSessionModeCookie(sessionMode);
 
   if (options.redirectOnSuccess) {
-    const isSeller = Boolean(profile && isSellerProfile(profile));
     const isStaffOrAdmin = profile?.role === "admin" || profile?.role === "staff";
-    const defaultTarget = isSeller
-      ? "/seller"
-      : isStaffOrAdmin
-        ? "/admin"
-        : "/account";
+    const defaultTarget = isStaffOrAdmin ? "/admin" : "/account";
     const requestedNext = parsed.data.next?.trim();
     const nextPath = requestedNext
       ? sanitizeNextPath(requestedNext, defaultTarget)

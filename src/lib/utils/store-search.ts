@@ -23,6 +23,7 @@ export function escapePostgrestQuotedIlikePattern(input: string): string {
 export interface BuildStoreSearchFilterOptions {
   includeAccountCode?: boolean;
   includeVariantGroup?: boolean;
+  includeVariantLabel?: boolean;
 }
 
 /**
@@ -56,6 +57,10 @@ export function buildStoreSearchOrFilter(
 
   if (options?.includeVariantGroup) {
     clauses.push(`variant_group.ilike.${quotedPattern}`);
+  }
+
+  if (options?.includeVariantLabel) {
+    clauses.push(`variant_label.ilike.${quotedPattern}`);
   }
 
   return clauses.join(",");

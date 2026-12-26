@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { isDeletedTombstoneProfile, isSellerProfile } from "@/lib/auth/roles";
+import { isDeletedTombstoneProfile } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -42,6 +42,14 @@ export interface AuthContext {
   recoveryPinUpdatedAt?: string | null;
 }
 
+/**
+ * Evaluates access under the hardened 3-role hierarchy (`admin` > `staff` Quản trị viên > `member`):
+ * - `admin` (Chủ cửa hàng): full access everywhere.
+ * - `staff` (Quản trị viên): can enter ALL `/admin/*` pages for Read-Only monitoring,
+ *   customer support tickets, and workflow-gated actions (subject to `staff_approval_policy`).
+ *   Direct Owner-only mutations (`manage_settings`, `manage_theme`, `manage_music`,
+ *   `manage_users`, `manage_deposits`, `manage_reviews`) are STRICTLY restricted to `admin`.
+ */
 export function evaluateStaffAccess(
   profile: Pick<
     Profile,
@@ -62,32 +70,17 @@ export function evaluateStaffAccess(
   }
 
   if (profile.role === "staff") {
-    if (isSellerProfile(profile)) {
-      if (
-        !requiredPermission ||
-        requiredPermission === "manage_products" ||
-        requiredPermission === "manage_keys" ||
-        requiredPermission === "manage_orders"
-      ) {
-        return { ok: true };
-      }
-      return { ok: false, status: 403, code: "FORBIDDEN" };
-    }
-
-    if (!requiredPermission) {
-      return { ok: true };
-    }
-
-    const perms = profile.staff_permissions;
+    // Quản trị viên may enter monitoring pages (no specific write perm) and
+    // workflow-gated operational domains (orders/tickets, products, keys).
+    // Hard store setup, user administration, and money approval are Owner-Admin ONLY.
     if (
-      perms &&
-      typeof perms === "object" &&
-      !Array.isArray(perms) &&
-      (perms as Record<string, unknown>)[requiredPermission] === true
+      !requiredPermission ||
+      requiredPermission === "manage_orders" ||
+      requiredPermission === "manage_products" ||
+      requiredPermission === "manage_keys"
     ) {
       return { ok: true };
     }
-
     return { ok: false, status: 403, code: "FORBIDDEN" };
   }
 
@@ -170,7 +163,7 @@ const getAuthResolution = cache(
           }
         }
       } catch {
-        // Bỏ qua an toàn nếu RPC chưa tồn tại hoặc xảy ra lỗi tạm thời
+        // Ignore transient bootstrap errors
       }
     }
 
@@ -226,6 +219,7 @@ export async function requireUser(): Promise<AuthContext> {
   return ctx;
 }
 
+/** Requires either Owner Admin (`admin`) or Quản trị viên (`staff`). */
 export async function requireStaff(): Promise<AuthContext> {
   const ctx = await getAuthContext();
   const access = evaluateStaffAccess(ctx?.profile ?? null);
@@ -245,6 +239,19 @@ export async function requireStaff(): Promise<AuthContext> {
   return ctx!;
 }
 
+/** Requires strictly Owner Admin (`role === "admin"`). Blocks Quản trị viên (`staff`). */
+export async function requireOwnerAdmin(): Promise<AuthContext> {
+  const ctx = await requireStaff();
+  if (ctx.profile.role !== "admin") {
+    throw new AuthorizationError(
+      "Thao tác này chỉ dành cho Admin chính (Chủ cửa hàng). Quản trị viên chỉ được phép theo dõi hoặc gửi đề xuất chờ Admin duyệt.",
+      403,
+      "FORBIDDEN"
+    );
+  }
+  return ctx;
+}
+
 export async function requirePermission(
   permission: StaffPermissionKey
 ): Promise<AuthContext> {
@@ -257,7 +264,7 @@ export async function requirePermission(
         ? "Vui lòng đăng nhập để tiếp tục."
         : access.code === "ACCOUNT_BANNED"
           ? "Tài khoản của bạn đã bị khóa."
-          : `Bạn không có quyền thực hiện thao tác này (${permission}).`,
+          : "Thao tác này chỉ dành cho Admin chính (Chủ cửa hàng).",
       access.status,
       access.code
     );
@@ -290,9 +297,15 @@ export type AdminPageAccess =
   | { allowed: true; ctx: AuthContext }
   | { allowed: false; code: "ACCOUNT_BANNED" | "FORBIDDEN"; ctx: AuthContext };
 
+/**
+ * Page-level access check for `/admin/*`:
+ * Both Owner Admin (`admin`) and Quản trị viên (`staff`) can view all `/admin/*`
+ * monitoring pages (with sensitive setup/money controls locked to Read-Only for `staff`).
+ */
 export async function getAdminPageAccessOrRedirect(
-  requiredPermission?: StaffPermissionKey
+  _requiredPermission?: StaffPermissionKey
 ): Promise<AdminPageAccess> {
+  void _requiredPermission;
   await connection();
   const { ctx, isBannedSession } = await getAuthResolution();
   if (isBannedSession) {
@@ -302,7 +315,7 @@ export async function getAdminPageAccessOrRedirect(
     redirect("/login?next=%2Fadmin");
   }
 
-  const access = evaluateStaffAccess(ctx.profile, requiredPermission);
+  const access = evaluateStaffAccess(ctx.profile);
   if (!access.ok) {
     return {
       allowed: false,
