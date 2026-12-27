@@ -23,7 +23,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     quickLabel: "Robux & Gamepass",
     shortLabel: "Robux",
     description:
-      "Robux 120h (100/200R$ giá cũ 25K/50K · từ 500R$ rate 23K → 19.5K), Gamepass & Gói Update 2026, 35 Trái Vĩnh Viễn & 21 Trái Rương.",
+      "Robux 120h (23K → 19.5K) · 18 Gamepass · 35 Trái Perm · 21 Trái Rương.",
     tone: "emerald",
   },
   {
@@ -32,7 +32,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     quickLabel: "Cày Thuê",
     shortLabel: "Cày Thuê",
     description:
-      "Đủ 9 chủ đề cày thuê sát giá thị trường (Level tặng Beli, Beli/Frag, Mastery/Raid, Vũ Khí/Leviathan, Race V4, Draco, Bounty, Quest Update 26/27 & Haki).",
+      "9 chủ đề cày tay · Level tặng Beli, Vũ khí, Tộc V4, Draco & Bounty.",
     tone: "blue",
   },
   {
@@ -40,8 +40,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     title: "Random Acc Blox Fruits",
     quickLabel: "Random Acc",
     shortLabel: "Random Acc",
-    description:
-      "3 hạng Acc Random Mini (9K), Pro (29K), Ultra (49K) & kho Acc giao TK|MK tự động 24/7.",
+    description: "Mini 9K · Pro 29K · Ultra 49K · Giao TK|MK tự động 24/7.",
     tone: "amber",
   },
 ] as const;

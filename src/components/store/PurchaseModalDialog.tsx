@@ -1168,14 +1168,14 @@ export default function PurchaseModalDialog({
                                 ? "Xác nhận mua & Nhận tự động"
                                 : "Xác nhận mua sản phẩm"}
                 </h2>
-                <p id={descriptionId} className="mt-1 text-xs text-slate-500">
+                <p id={descriptionId} className="mt-0.5 text-xs text-slate-500">
                   {gameServiceType === "boosting"
-                    ? "Điền tài khoản / mật khẩu / Mã dự phòng (được che bảo mật) và thanh toán bằng Ví."
+                    ? "Điền thông tin acc (che bảo mật) & thanh toán bằng Ví."
                     : gameServiceType === "item"
-                      ? "Chỉ cần nhập đúng Tên nhân vật / UID (không cần mật khẩu) và thanh toán bằng Ví."
+                      ? "Chỉ cần Username Roblox — không cần mật khẩu."
                       : gameServiceType === "account" ||
                           gameServiceType === "account_random"
-                        ? "Thanh toán bằng Ví để nhận TK | MK tự động ngay lập tức (< 1 giây)."
+                        ? "Thanh toán Ví — nhận TK | MK tức thì."
                         : isServiceMode
                           ? activeSlaHours || activeSlaLabel
                             ? "Điền thông tin yêu cầu và thanh toán bằng Ví — cam kết hoàn thành đúng hẹn."

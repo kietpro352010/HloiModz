@@ -708,11 +708,9 @@ export function ProductVariantPicker({
       </div>
 
       {mode === "multi" && (
-        <p className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-2 text-[11px] leading-relaxed text-slate-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-slate-200">
-          Tích chọn nhiều gói bạn cần làm chung — hệ thống tự cộng tổng và gộp vào Giỏ hàng để{" "}
-          {gameServiceType === "boosting"
-            ? "điền tài khoản Roblox 1 lần duy nhất."
-            : "thanh toán gọn trong 1 lượt."}
+        <p className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-1.5 text-[11px] leading-snug text-slate-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-slate-200">
+          Tích chọn nhiều gói rồi bấm <strong>Đặt combo ngay</strong> —{" "}
+          {gameServiceType === "boosting" ? "điền nick 1 lần." : "thanh toán 1 lượt."}
         </p>
       )}
 

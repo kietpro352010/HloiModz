@@ -64,26 +64,26 @@ export function CommercialFaqSection({
         }}
       />
       <div className="vault-card grid gap-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-3.5 sm:gap-8 sm:p-8 lg:grid-cols-12">
-        <div className="space-y-2.5 sm:space-y-4 lg:col-span-5">
-          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--accent-text)] sm:text-xs">
+        <div className="space-y-2 sm:space-y-4 lg:col-span-5">
+          <p className="hidden text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)] sm:block">
             {eyebrow}
           </p>
           <h2
             id="faq-heading"
-            className="text-balance text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+            className="text-balance text-base font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
           >
             {title}
           </h2>
           {description && (
-            <p className="text-pretty text-[11.5px] leading-snug text-slate-500 sm:text-sm sm:leading-relaxed">
+            <p className="hidden text-pretty text-sm leading-relaxed text-slate-500 sm:block">
               {description}
             </p>
           )}
 
-          <div className="vault-surface space-y-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/85 p-3 text-[11.5px] sm:space-y-2 sm:p-4 sm:text-xs">
+          <div className="vault-surface space-y-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/85 p-2.5 text-[11.5px] sm:space-y-2 sm:p-4 sm:text-xs">
             <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
-              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>Gặp vấn đề? Nhắn kèm mã đơn để shop kiểm tra nhanh</span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <span>Cần hỗ trợ? Nhắn kèm mã đơn.</span>
             </div>
             {supportEmail && (
               <p className="text-slate-500">

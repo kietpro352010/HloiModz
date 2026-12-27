@@ -1302,7 +1302,7 @@ async function ProductDetailContent({
 
               <div
                 data-testid="pdp-cta-trust-strip"
-                className={`grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-[11px] dark:border-[#272D3D] dark:bg-[#0D1321] ${
+                className={`hidden gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] dark:border-[#272D3D] dark:bg-[#0D1321] sm:grid ${
                   explicitWarranty ? "sm:grid-cols-3" : "sm:grid-cols-2"
                 }`}
               >
@@ -1310,13 +1310,13 @@ async function ProductDetailContent({
                   <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
                   <span>
                     {isServiceMode || isManualMode
-                      ? "Shop kiểm tra & gửi vào đơn"
+                      ? "Gửi kết quả vào Đơn hàng"
                       : "Giao tự động 24/7"}
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-semibold text-sky-700">
                   <Wallet className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
-                  <span>Thanh toán Ví · Nạp VietQR nhanh</span>
+                  <span>Ví · VietQR / Thẻ cào</span>
                 </span>
                 {explicitWarranty && (
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
@@ -1428,111 +1428,111 @@ async function ProductDetailContent({
                 {
                   step: "01",
                   title: "Không cần đăng nhập",
-                  desc: "Bạn có thể nhận trực tiếp ngay trên trang này mà không cần nạp tiền.",
+                  desc: "Nhận miễn phí trực tiếp tại đây.",
                 },
                 {
                   step: "02",
-                  title: isFreeLink ? "Mở link nhận hàng" : "Sao chép mã trực tiếp",
+                  title: isFreeLink ? "Mở link nhận hàng" : "Sao chép mã",
                   desc: isFreeLink
-                    ? "Bấm nút Vượt link ở trên để mở trang tải / nhận mã."
-                    : "Bấm sao chép nội dung hiển thị ngay ở khung trên.",
+                    ? "Bấm nút Vượt link ở trên."
+                    : "Sao chép mã hiển thị ngay phía trên.",
                 },
                 {
                   step: "03",
-                  title: "Dùng theo hướng dẫn",
-                  desc: "Làm theo hướng dẫn đi kèm; cần hỏi thêm thì nhắn mục Hỗ trợ.",
+                  title: "Sử dụng ngay",
+                  desc: "Cần hỗ trợ nhắn mục Hỗ trợ.",
                 },
               ]
             : gameServiceType === "boosting"
               ? [
                   {
                     step: "01",
-                    title: "Điền TK, MK & Mã 2FA",
-                    desc: "Điền đúng thông tin acc & Mã dự phòng (Backup Code) nếu có — ô nhập được che bảo mật.",
+                    title: "Điền TK, MK & 2FA",
+                    desc: "Ô nhập che bảo mật, có nút Kiểm tra nick Roblox.",
                   },
                   {
                     step: "02",
-                    title: "Thợ cày thực hiện",
-                    desc: "Không đăng nhập game trong lúc đơn ở trạng thái Đang cày để tránh văng phiên.",
+                    title: "Thợ cày xử lý",
+                    desc: "Không đăng nhập game khi đơn đang chạy.",
                   },
                   {
                     step: "03",
-                    title: "Nhận ảnh & đổi mật khẩu",
-                    desc: "Xem ảnh bàn giao kết quả tại mục Đơn hàng, kiểm tra acc và đổi mật khẩu lại.",
+                    title: "Nhận ảnh & đổi MK",
+                    desc: "Xem ảnh bàn giao tại Đơn hàng rồi đổi mật khẩu.",
                   },
                 ]
               : gameServiceType === "item"
                 ? [
                     {
                       step: "01",
-                      title: "Nhập Username / UID",
-                      desc: "Điền chính xác Tên nhân vật hoặc Game ID (UID) — tuyệt đối không cần mật khẩu.",
+                      title: "Nhập Username",
+                      desc: "Bấm Kiểm tra nick hiện Avatar — không cần mật khẩu.",
                     },
                     {
                       step: "02",
                       title: "Shop tiến hành Gift",
-                      desc: "Shop kiểm tra đơn và tặng vật phẩm / Gamepass trực tiếp vào tài khoản game của bạn.",
+                      desc: "Giao trực tiếp vào tài khoản Roblox của bạn.",
                     },
                     {
                       step: "03",
-                      title: "Kiểm tra & nhận đồ",
-                      desc: "Hoàn tất sẽ báo ngay tại mục Đơn hàng kèm ảnh xác nhận bàn giao.",
+                      title: "Xác nhận hoàn tất",
+                      desc: "Nhận thông báo & ảnh bàn giao tại Đơn hàng.",
                     },
                   ]
                 : isAccProduct
                   ? [
                       {
                         step: "01",
-                        title: "Nạp ví VietQR / Thẻ cào",
-                        desc: "Nạp đủ số dư vào ví trong vài giây bằng VietQR tự động hoặc thẻ cào.",
+                        title: "Nạp ví 24/7",
+                        desc: "VietQR tự động hoặc thẻ cào.",
                       },
                       {
                         step: "02",
-                        title: "Nhận TK | MK tự động < 1s",
-                        desc: "Thanh toán xong hệ thống trả ngay Tài khoản | Mật khẩu tại mục Đơn hàng.",
+                        title: "Nhận TK | MK < 1s",
+                        desc: "Tự động trả ngay tại mục Đơn hàng.",
                       },
                       {
                         step: "03",
-                        title: "Đổi mật khẩu & bật 2FA",
-                        desc: "Quay video khi đăng nhập kiểm tra acc, sau đó đổi mật khẩu & gắn bảo mật chính chủ ngay.",
+                        title: "Đổi MK & bật 2FA",
+                        desc: "Quay video khi mở acc và đổi mật khẩu ngay.",
                       },
                     ]
                   : isServiceMode || isManualMode
                     ? [
                         {
                           step: "01",
-                          title: "Nạp ví & điền thông tin",
+                          title: "Nạp ví & đặt đơn",
                           desc:
                             serviceFields.length > 0
-                              ? `Nạp đủ tiền vào ví rồi điền ${serviceFields.length} mục thông tin khi bấm Mua ngay.`
-                              : "Nạp đủ tiền vào ví rồi bấm Mua ngay để tạo đơn.",
+                              ? `Điền ${serviceFields.length} mục thông tin khi đặt.`
+                              : "Thanh toán bằng số dư ví.",
                         },
                         {
                           step: "02",
-                          title: "Shop kiểm tra & xử lý",
-                          desc: "Shop nhận đơn và thực hiện theo đúng thông tin bạn đã gửi.",
+                          title: "Shop xử lý",
+                          desc: "Thực hiện đúng theo đơn bạn đặt.",
                         },
                         {
                           step: "03",
-                          title: "Nhận hàng trong mục Đơn hàng",
-                          desc: "Kết quả sẽ được cập nhật trực tiếp vào đơn hàng của bạn.",
+                          title: "Nhận tại Đơn hàng",
+                          desc: "Cập nhật kết quả trực tiếp trong đơn.",
                         },
                       ]
                     : [
                         {
                           step: "01",
                           title: "Nạp tiền vào ví",
-                          desc: "Quét mã VietQR hoặc nạp thẻ cào tại mục Ví để có số dư.",
+                          desc: "VietQR tự động hoặc thẻ cào.",
                         },
                         {
                           step: "02",
-                          title: "Chọn số lượng & thanh toán",
-                          desc: "Chọn gói hoặc số lượng cần mua rồi bấm Mua ngay bằng số dư ví.",
+                          title: "Thanh toán ví",
+                          desc: "Chọn số lượng và bấm Mua ngay.",
                         },
                         {
                           step: "03",
-                          title: "Nhận ngay trong mục Đơn hàng",
-                          desc: "Hàng xuất thẳng vào mục Đơn hàng, lưu sẵn trong tài khoản để xem lại bất cứ lúc nào.",
+                          title: "Nhận tại Đơn hàng",
+                          desc: "Tự động giao ngay và lưu trong tài khoản.",
                         },
                       ]
           ).map((item) => (

@@ -204,7 +204,7 @@ export function ProductGridAnimated({
                     >
                       {section.meta.title}
                     </h2>
-                    <p className="line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
+                    <p className="hidden line-clamp-1 text-xs text-slate-500 dark:text-slate-400 sm:block">
                       {section.meta.description}
                     </p>
                   </div>

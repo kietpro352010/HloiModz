@@ -726,7 +726,7 @@ export default async function HomePage() {
                 {settings.hero.title}
               </h1>
 
-              <p className="home-stagger-3 line-clamp-2 max-w-2xl text-pretty text-[11.5px] leading-snug text-slate-600 sm:line-clamp-none sm:text-base sm:leading-relaxed">
+              <p className="home-stagger-3 hidden max-w-2xl text-pretty text-base leading-relaxed text-slate-600 sm:block">
                 {settings.hero.subtitle}
               </p>
 
@@ -861,15 +861,15 @@ export default async function HomePage() {
         >
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:text-xs">
+              <p className="hidden items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:inline-flex">
                 <Gamepad2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Dịch vụ Game chuyên biệt</span>
+                <span>Dịch vụ Blox Fruits</span>
               </p>
               <h2
                 id="home-product-guide-heading"
-                className="mt-0.5 text-sm font-bold tracking-tight text-slate-900 sm:text-xl"
+                className="text-sm font-bold tracking-tight text-slate-900 sm:mt-0.5 sm:text-xl"
               >
-                Chọn dịch vụ &amp; tựa game tại {settings.store_name}
+                Chọn nhanh dịch vụ
               </h2>
             </div>
             {!isCatalogEmpty && (
@@ -910,7 +910,7 @@ export default async function HomePage() {
                       9 chủ đề · từ 15K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      9 chủ đề cày tay từ 15K: Level, Beli/Frag, Mastery/Raid, Vũ Khí, Tộc V4, Draco, Bounty, Update 26/27 &amp; Haki — gửi ảnh bàn giao tại Đơn hàng.
+                      9 chủ đề cày tay từ 15K (Level, Vũ Khí, V4, Draco, Bounty) · gửi ảnh bàn giao.
                     </p>
                   </div>
                 </div>
@@ -946,7 +946,7 @@ export default async function HomePage() {
                       Random 9K–49K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Acc tự chọn theo mã #MS &amp; Acc Random Mini (9K), Pro (29K), Ultra (49K) trả TK | MK tự động 24/7.
+                      Random Mini 9K · Pro 29K · Ultra 49K — trả TK | MK tự động 24/7.
                     </p>
                   </div>
                 </div>
@@ -982,7 +982,7 @@ export default async function HomePage() {
                       23K→19.5K · Gift
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Robux 120h (23K → 19.5K/100R$), 18 Gamepass &amp; Bundle 2026, 35 Trái Vĩnh Viễn (≥500R$) &amp; 21 Trái Lưu Trữ Trong Rương.
+                      Robux 120h (23K→19.5K) · 18 Gamepass · 35 Trái Perm · 21 Trái Rương.
                     </p>
                   </div>
                 </div>
@@ -994,7 +994,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* Row 1.5: 1-Tap Blox Fruits Quick-Access Strip (mobile swipe + desktop wrap) */}
+          {/* Row 1.5: 1-Tap Blox Fruits Quick-Access Strip (compact 6 core pills) */}
           <nav
             aria-label="Chọn nhanh nhóm Cày Thuê Blox Fruits"
             data-testid="home-bf-quick-pills"
@@ -1002,20 +1002,15 @@ export default async function HomePage() {
           >
             <span className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-slate-600 sm:inline-flex">
               <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-              <span>Gói Blox Fruits nhanh:</span>
+              <span>Tìm nhanh:</span>
             </span>
             {[
               { label: "Robux 120h", q: "Robux", hot: true },
               { label: "Trái Rương", q: "Trái Rương", hot: true },
-              { label: "Bounty & Haki", q: "Bounty", hot: true },
-              { label: "Acc Random 9K–49K", q: "Acc Random", hot: false },
-              { label: "Gamepass & Bundle", q: "Gamepass", hot: false },
-              { label: "Trái Vĩnh Viễn", q: "Trái Vĩnh Viễn", hot: false },
               { label: "Cày Level", q: "Level", hot: false },
-              { label: "Beli & Frag", q: "Beli", hot: false },
-              { label: "Update 26/27", q: "Tyrant", hot: false },
-              { label: "CDK / Leviathan", q: "CDK", hot: false },
-              { label: "Tộc V4 & Draco", q: "V4", hot: false },
+              { label: "Vũ Khí / CDK", q: "CDK", hot: false },
+              { label: "Tộc V4 / Draco", q: "V4", hot: false },
+              { label: "Bounty & Haki", q: "Bounty", hot: false },
             ].map((pill) => (
               <Link
                 key={pill.label}
@@ -1093,14 +1088,13 @@ export default async function HomePage() {
               </span>
               <div className="min-w-0">
                 <p className="font-bold text-slate-900 dark:text-white">
-                  Thu mua Trái Mythical giá tốt (Dragon · Kitsune · Magnet · Yeti)
+                  Thu mua Trái Mythical giá tốt
                 </p>
                 <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
-                  Cần bán trái dư trong rương? Nhắn Zalo chính chủ{" "}
+                  Dragon · Kitsune · Magnet · Yeti · Zalo{" "}
                   <strong className="whitespace-nowrap font-semibold text-amber-800 dark:text-amber-200">
                     0338.847.237
-                  </strong>{" "}
-                  để báo giá nhanh.
+                  </strong>
                 </p>
               </div>
             </div>

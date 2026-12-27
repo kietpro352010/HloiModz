@@ -136,19 +136,19 @@ export function HomeLoopMarquee({
     {
       id: "hl-instant",
       badge: "BLOX FRUITS",
-      label: "185 gói: Cày thuê 9 chủ đề từ 15K · Robux 120h (23K → 19.5K) · 35 Trái Perm · 21 Trái Rương từ 20K · Kiểm tra nick Roblox tức thì · Acc Random 9K–49K",
+      label: "185 gói · Kiểm tra nick Roblox tức thì",
       href: "/store",
     },
     {
       id: "hl-vietqr",
       badge: "VIETQR",
-      label: "Nạp ví tự động 24/7 qua VietQR hoặc Thẻ cào 75%",
+      label: "Nạp ví tự động 24/7 · Thẻ cào 75%",
       href: "/deposit",
     },
     {
       id: "hl-chat",
       badge: "HỖ TRỢ",
-      label: `Chat hỗ trợ trực tiếp ảnh, chữ, số (${workingHoursStart}–${workingHoursEnd})`,
+      label: `Hỗ trợ trực tiếp (${workingHoursStart}–${workingHoursEnd})`,
       href: "/tickets",
     },
   ];

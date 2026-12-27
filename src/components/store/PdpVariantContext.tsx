@@ -288,7 +288,7 @@ export function PdpReactiveHeader() {
           </span>
         )}
         {v.badgeText && v.gallery.length > 0 && (
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--accent-primary)]">
+          <span className="hidden rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--accent-primary)] sm:inline-flex">
             {v.badgeText}
           </span>
         )}
@@ -330,8 +330,8 @@ export function PdpReactiveHeader() {
               : !v.isAvailable
                 ? "Tạm hết suất"
                 : v.finiteStock !== null
-                  ? `Giao thủ công · Còn ${v.finiteStock} suất`
-                  : "Mở nhận đơn (Giao thủ công)"}
+                  ? `Còn ${v.finiteStock} suất`
+                  : "Đang nhận đơn"}
           </span>
         ) : v.isManualMode ? (
           <span
@@ -343,17 +343,17 @@ export function PdpReactiveHeader() {
           >
             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {!v.isOnSale
-              ? "Ngừng kinh doanh"
+              ? "Ngừng bán"
               : !v.isAvailable
                 ? "Tạm hết suất"
                 : v.finiteStock !== null
-                  ? `Giao thủ công · Còn ${v.finiteStock} suất`
-                  : "Mở nhận đơn (Giao thủ công)"}
+                  ? `Còn ${v.finiteStock} suất`
+                  : "Đang nhận đơn"}
           </span>
         ) : v.isPreorderReady ? (
           <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            Cho phép Đặt trước (Pre-order)
+            Đặt trước
           </span>
         ) : (
           <span
@@ -368,14 +368,14 @@ export function PdpReactiveHeader() {
               ? isAccProduct
                 ? v.isFixedAuto
                   ? v.finiteStock !== null
-                    ? `Sẵn ${v.finiteStock} acc · Giao 24/7`
-                    : "Sẵn acc · Giao tự động 24/7"
+                    ? `Sẵn ${v.finiteStock} acc · 24/7`
+                    : "Sẵn acc · 24/7"
                   : `Còn ${v.availableKeys} acc`
                 : v.isFixedAuto
                   ? v.finiteStock !== null
-                    ? `Giao tự động · Còn ${v.finiteStock} suất`
-                    : "Giao tự động tức thì"
-                  : `Còn hàng (${v.availableKeys} sản phẩm)`
+                    ? `Tự động · Còn ${v.finiteStock}`
+                    : "Giao tự động"
+                  : `Còn ${v.availableKeys} SP`
               : v.isOnSale
                 ? isSelectedAcc
                   ? "Đã bán"
@@ -409,7 +409,7 @@ export function PdpReactiveHeader() {
         {v.name}
       </h1>
 
-      <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+      <p className="line-clamp-2 text-xs leading-relaxed text-slate-600 sm:line-clamp-none sm:text-sm">
         {v.shortDescription}
       </p>
     </div>
@@ -578,11 +578,13 @@ export function PdpReactiveSlaBanner() {
   if (!(v.isServiceMode && (v.slaLabel || v.slaHours))) return null;
 
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
-      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
+    <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+      <Clock className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
       <span>
-        {v.slaLabel ||
-          `Thời gian xử lý dự kiến trong ${v.slaHours} giờ — nếu quá giờ bạn có thể hủy đơn để hoàn tiền về ví.`}
+        Dự kiến:{" "}
+        <strong className="font-semibold">
+          {v.slaLabel || `${v.slaHours} giờ`}
+        </strong>
       </span>
     </div>
   );
@@ -597,21 +599,20 @@ export function PdpReactiveRequiredFields({
   if (!ctx) return null;
   const v = ctx.activeVariant;
   if (v.serviceFields.length === 0) return null;
-  const isBoostingProduct = v.gameServiceType === "boosting";
 
   return (
     <div
       data-testid={testId}
-      className="space-y-2 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3 text-xs dark:border-blue-500/30 dark:bg-blue-500/10"
+      className="hidden space-y-1.5 rounded-xl border border-blue-200/80 bg-blue-50/50 p-2.5 text-xs dark:border-blue-500/30 dark:bg-blue-500/10 sm:block"
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <p className="font-semibold text-slate-800 dark:text-slate-100">
-          Chuẩn bị sẵn {v.serviceFields.length} thông tin khi đặt:
+          Cần điền khi đặt ({v.serviceFields.length}):
         </p>
         {v.serviceFields.some((f) => isSensitiveServiceField(f.id, f.label)) && (
           <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/35 dark:bg-[#111A2E] dark:text-sky-300">
             <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-            <span>Che bảo mật · Không lưu trình duyệt</span>
+            <span>Che bảo mật</span>
           </span>
         )}
       </div>
@@ -640,11 +641,6 @@ export function PdpReactiveRequiredFields({
           );
         })}
       </div>
-      {isBoostingProduct && (
-        <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-          Cày thủ công 100% · Hỗ trợ gộp nhiều gói vào Giỏ hàng và điền tài khoản Roblox 1 lần duy nhất.
-        </p>
-      )}
     </div>
   );
 }
@@ -764,54 +760,35 @@ export function PdpReactiveSafetyAndNotes() {
           }`}
         >
           {isBoostingProduct ? (
-            <div className="space-y-1.5">
-              <p className="inline-flex items-center gap-1.5 font-bold text-sky-800 dark:text-sky-200">
-                <Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Lưu ý an toàn khi đặt Cày thuê</span>
-              </p>
+            <div className="space-y-1">
               {v.servicePrerequisite && (
                 <p className="font-semibold text-slate-900 dark:text-white">
-                  Điều kiện tiên quyết: {v.servicePrerequisite}
+                  Yêu cầu: {v.servicePrerequisite}
                 </p>
               )}
-              <ul className="list-disc space-y-0.5 pl-4 text-[11.5px] opacity-95">
-                <li>
-                  Nếu tài khoản bật 2FA, hãy điền thêm <strong>Mã dự phòng (Backup Code)</strong> — trường nhập được che bảo mật và không lưu tạm trên trình duyệt.
-                </li>
-                <li>
-                  <strong>Không đăng nhập game</strong> trong lúc trạng thái đơn đang là <strong>Đang cày</strong> để tránh văng phiên và chậm tiến độ.
-                </li>
-              </ul>
+              <p className="text-[11.5px] opacity-95">
+                Bật 2FA nhớ gửi kèm <strong>mã dự phòng</strong> · <strong>Không vào game</strong> khi đơn đang cày.
+              </p>
             </div>
           ) : isItemProduct ? (
             <div className="space-y-1">
               <p className="inline-flex items-center gap-1.5 font-bold text-[var(--accent-primary)]">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Chỉ cần Username / UID — KHÔNG yêu cầu mật khẩu</span>
+                <span>Chỉ cần Username — không cần mật khẩu</span>
               </p>
               {v.servicePrerequisite && (
-                <p className="font-semibold text-slate-900 dark:text-white">
-                  Điều kiện nhận vật phẩm: {v.servicePrerequisite}
+                <p className="text-[11.5px] text-slate-700 dark:text-slate-200">
+                  Yêu cầu: {v.servicePrerequisite}
                 </p>
               )}
-              <p className="text-[11.5px] opacity-90">
-                Vui lòng kiểm tra thật kỹ Tên nhân vật hoặc Game ID (UID) trước khi xác nhận để tránh gửi nhầm tài khoản.
-              </p>
             </div>
           ) : (
-            <div className="space-y-1">
-              <p className="inline-flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-200">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {isRandomAcc
-                    ? "Acc Random trả TK | MK tức thì 24/7"
-                    : "Acc tự chọn trả TK | MK tự động 24/7"}
-                </span>
-              </p>
-              <p className="text-[11.5px] opacity-95">
-                Sau khi đăng nhập thành công, hãy <strong>đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay</strong> để đảm bảo an toàn tài khoản.
-              </p>
-            </div>
+            <p className="text-[11.5px] opacity-95">
+              <strong>
+                {isRandomAcc ? "Trả TK | MK tự động 24/7" : "Giao TK | MK tức thì 24/7"}
+              </strong>{" "}
+              — đổi mật khẩu &amp; bật 2FA ngay sau khi đăng nhập.
+            </p>
           )}
         </div>
       )}

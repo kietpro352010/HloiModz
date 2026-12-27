@@ -133,7 +133,6 @@ export default async function SupportPage() {
     floating_dock_buttons,
     working_hours_start,
     working_hours_end,
-    anti_phishing_note,
     content_md,
   } = settings.support;
   const bankInfo = settings.bank_info;
@@ -142,34 +141,33 @@ export default async function SupportPage() {
 
   const hoursStart = working_hours_start?.trim() || "08:00";
   const hoursEnd = working_hours_end?.trim() || "23:00";
-  const antiPhishingText = anti_phishing_note?.trim() || "";
 
   const quickActions = [
     {
       href: "/tickets",
-      title: "Chat hỗ trợ trực tiếp",
-      description: "Mở khung chat trực tiếp với Admin kèm hình ảnh, mã đơn & nội dung chi tiết.",
+      title: "Chat hỗ trợ",
+      description: "Nhắn trực tiếp Admin kèm mã đơn & ảnh.",
       icon: LifeBuoy,
       accentClass: "text-[var(--accent-primary)] border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12",
     },
     {
       href: "/orders",
-      title: "Đơn hàng, Acc & Tiến độ cày",
-      description: "Xem lại TK | MK đã mua, ảnh chụp bàn giao cày thuê và trạng thái đơn.",
+      title: "Đơn hàng",
+      description: "Xem TK | MK, tiến độ cày & ảnh bàn giao.",
       icon: PackageSearch,
       accentClass: "text-[#1447E6] border-blue-200 bg-blue-50",
     },
     {
       href: "/deposit",
       title: "Ví & Nạp tiền",
-      description: `Vào Ví nạp tiền bội số 1.000 ₫ qua VietQR tự động hoặc thẻ cào 75% (${hoursStart}–${hoursEnd}).`,
+      description: "VietQR tự động 24/7 hoặc thẻ cào 75%.",
       icon: Wallet,
       accentClass: "text-emerald-700 border-emerald-200 bg-emerald-500/12",
     },
     {
       href: "/refund-policy",
-      title: "Chính sách hoàn tiền",
-      description: "Xem quy định hỗ trợ và xử lý đơn hàng gặp sự cố.",
+      title: "Hoàn tiền & Bảo hành",
+      description: "Quy định đổi trả & hỗ trợ sự cố.",
       icon: FileText,
       accentClass: "text-amber-800 border-amber-200 bg-amber-500/12",
     },
@@ -408,8 +406,8 @@ export default async function SupportPage() {
               <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
                 Trung tâm hỗ trợ
               </h1>
-              <p className="mt-1 max-w-2xl text-[11.5px] leading-snug text-slate-500 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
-                Hỗ trợ đơn Cày thuê Blox Fruits, theo dõi tiến độ, tra cứu đơn hàng và nạp ví VietQR / thẻ cào tại {settings.store_name}.
+              <p className="mt-1 max-w-2xl text-[11.5px] leading-snug text-slate-500 sm:mt-1.5 sm:text-sm">
+                Hỗ trợ đơn hàng, tiến độ cày thuê &amp; nạp ví tại {settings.store_name}.
               </p>
             </div>
           </div>
@@ -433,51 +431,37 @@ export default async function SupportPage() {
         </div>
       </section>
 
-      {/* Anti-Phishing Notice */}
-      {antiPhishingText && (
-        <div
-          role="note"
-          className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-500/[0.08] px-4 py-3.5 text-xs leading-relaxed text-amber-800 sm:px-5"
-        >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-          <div className="min-w-0">
-            <span className="font-semibold text-amber-800">Lưu ý an toàn: </span>
-            <span>{antiPhishingText}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Official Anti-Scam & 24h Warranty Transparency Box */}
+      {/* Official Anti-Scam & 24h Warranty Transparency Box (merged cleanly — no duplicate notice) */}
       <section
         aria-label="Cảnh báo giả mạo & Quy tắc bảo hành 24h"
         data-testid="support-warranty-rules"
-        className="grid gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/45 p-4 text-xs dark:border-blue-500/30 dark:bg-blue-500/10 sm:grid-cols-2 sm:p-5"
+        className="grid gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/45 p-3.5 text-xs dark:border-blue-500/30 dark:bg-blue-500/10 sm:grid-cols-2 sm:p-5"
       >
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
             <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
             <span>Nhận diện chính chủ {settings.store_name}</span>
           </p>
-          <ul className="list-disc space-y-1 pl-4 leading-relaxed text-slate-700 dark:text-slate-300">
+          <ul className="list-disc space-y-0.5 pl-4 leading-snug text-slate-700 dark:text-slate-300">
             <li>
-              Chỉ dùng <strong>Zalo 0338.847.237</strong>, <strong>TikTok @zeroxhl</strong> và mục Chat hỗ trợ trực tiếp trên website.
+              Chỉ dùng <strong>Zalo 0338.847.237</strong>, <strong>TikTok @zeroxhl</strong> &amp; Chat hỗ trợ trên web.
             </li>
             <li>
-              Tuyệt đối <strong>không nhắn tin trước</strong> xin mật khẩu, mã OTP hay chuyển khoản ngoài VietQR hiển thị trên web.
+              <strong>Không nhắn trước</strong> xin mật khẩu, OTP hay chuyển khoản ngoài VietQR web.
             </li>
           </ul>
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span>Quy tắc bảo hành 24h minh bạch</span>
+            <span>Bảo hành 24h minh bạch</span>
           </p>
-          <ul className="list-disc space-y-1 pl-4 leading-relaxed text-slate-700 dark:text-slate-300">
+          <ul className="list-disc space-y-0.5 pl-4 leading-snug text-slate-700 dark:text-slate-300">
             <li>
-              <strong>Acc Random / Acc Game:</strong> Vui lòng quay video liền mạch từ lúc mở đơn đến lúc đăng nhập game để được đổi/hoàn trong 24h nếu sai thông tin.
+              <strong>Acc Random / Game:</strong> Quay video từ lúc mở đơn đến lúc vào game để bảo hành 24h.
             </li>
             <li>
-              <strong>Cày thuê &amp; Gift:</strong> Kiểm tra kỹ tên nick Roblox (có nút tự kiểm tra Avatar ngay lúc đặt); không đăng nhập game khi đơn đang chạy.
+              <strong>Cày thuê &amp; Gift:</strong> Kiểm tra Avatar Roblox trước khi đặt · không vào game khi đang cày.
             </li>
           </ul>
         </div>

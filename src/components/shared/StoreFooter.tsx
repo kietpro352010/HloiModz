@@ -137,8 +137,8 @@ export function StoreFooter({
               )}
               <span>{storeName}</span>
             </Link>
-            <p className="text-xs leading-relaxed text-slate-500">{storeTagline}</p>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+            <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">{storeTagline}</p>
+            <div className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
               <span>Cày thuê Blox Fruits · Nạp ví 24/7</span>
             </div>
@@ -368,11 +368,11 @@ export function StoreFooter({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col items-start justify-between gap-1.5 border-t border-slate-300 pt-4 text-[11px] text-slate-500 dark:border-[#272D3D] dark:text-[#9F9FA9] sm:mt-8 sm:flex-row sm:items-center sm:gap-2 sm:pt-6 sm:text-xs">
+        <div className="mt-5 flex flex-col items-start justify-between gap-1.5 border-t border-slate-300 pt-4 text-[11px] text-slate-500 dark:border-[#272D3D] dark:text-[#9F9FA9] sm:mt-8 sm:flex-row sm:items-center sm:gap-2 sm:pt-6 sm:text-xs">
           <p>
             © 2026 {storeName}. {copyrightText}
           </p>
-          <p>{complianceNote}</p>
+          <p className="hidden sm:block">{complianceNote}</p>
         </div>
       </div>
     </footer>

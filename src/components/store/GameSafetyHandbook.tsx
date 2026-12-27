@@ -6,8 +6,8 @@ const SAFETY_STEPS = [
     title: "Đặt Cày thuê",
     badge: "Không vào lúc đang cày",
     description:
-      "Chuẩn bị Mã dự phòng (Backup Code) nếu bật 2FA, không đăng nhập game khi đơn đang Đang cày và đổi mật khẩu lại sau khi nhận ảnh bàn giao.",
-    mobileHint: "Điền Mã 2FA nếu bật & không vào game khi đơn Đang cày.",
+      "Bật 2FA nhớ gửi mã dự phòng · Không đăng nhập game khi đơn đang chạy.",
+    mobileHint: "Bật 2FA gửi mã dự phòng · Không vào game khi đang cày.",
     icon: Swords,
     accentClass:
       "border-blue-200 bg-blue-50 text-[var(--accent-primary)] dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300",
@@ -15,11 +15,11 @@ const SAFETY_STEPS = [
   },
   {
     step: "02",
-    title: "Vật phẩm / Gamepass",
+    title: "Robux & Gift",
     badge: "Không cần mật khẩu",
     description:
-      "Các gói Gift vật phẩm chỉ cần đúng Tên nhân vật hoặc Game ID (UID). Tuyệt đối không gửi mật khẩu khi mua vật phẩm.",
-    mobileHint: "Chỉ điền đúng Username / UID — không bao giờ cần gửi mật khẩu.",
+      "Chỉ cần đúng Username Roblox — tuyệt đối không yêu cầu mật khẩu.",
+    mobileHint: "Chỉ cần Username Roblox — không cần mật khẩu.",
     icon: Gift,
     accentClass:
       "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300",
@@ -30,8 +30,8 @@ const SAFETY_STEPS = [
     title: "Mua Acc Game",
     badge: "Đổi MK & bật 2FA",
     description:
-      "Nhận TK | MK tự động ngay tại Đơn hàng. Đăng nhập xong hãy đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay.",
-    mobileHint: "Nhận TK | MK < 1s — đổi mật khẩu & bật 2FA ngay sau khi vào acc.",
+      "Nhận TK | MK tự động ngay tại Đơn hàng — đổi mật khẩu & bật 2FA ngay.",
+    mobileHint: "Nhận TK | MK < 1s — đổi mật khẩu & bật 2FA ngay.",
     icon: KeyRound,
     accentClass:
       "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -44,20 +44,20 @@ export function GameSafetyHandbook() {
     <section
       aria-labelledby="game-safety-handbook-heading"
       data-testid="game-safety-handbook"
-      className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-8"
+      className="mx-auto max-w-7xl px-3 py-3 sm:px-6 sm:py-8"
     >
       <div className="vault-card rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:text-xs">
+            <p className="hidden items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:inline-flex">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Cẩm nang giao dịch an toàn</span>
+              <span>Giao dịch an toàn</span>
             </p>
             <h2
               id="game-safety-handbook-heading"
-              className="mt-0.5 text-sm font-bold tracking-tight text-slate-900 sm:text-xl"
+              className="text-sm font-bold tracking-tight text-slate-900 sm:mt-0.5 sm:text-xl"
             >
-              3 lưu ý nhanh khi giao dịch tại Shop ZeroxHL
+              3 lưu ý nhanh khi giao dịch
             </h2>
           </div>
           <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 sm:inline-flex">

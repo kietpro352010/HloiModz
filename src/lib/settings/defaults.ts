@@ -38,7 +38,7 @@ export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "SHOP ZEROXHL",
-  text: "Cày Thuê Blox Fruits v22 · Robux 23K→19.5K · 185 gói (Level tặng +10M→80M Beli, thêm Bounty, Update 26/27 & Haki) · Có Kiểm tra nick Roblox!",
+  text: "Cày Thuê Blox Fruits · Robux 23K→19.5K · 185 gói · Kiểm tra nick Roblox",
   href: "/store",
 };
 
@@ -176,7 +176,7 @@ export const DEFAULT_STOREFRONT_CONTENT = {
   showcase_eyebrow: "Dịch vụ trọng tâm",
   showcase_title: "Bán Acc, Vật Phẩm Ingame & Cày Thuê",
   showcase_description:
-    "Chuyên Cày thuê Blox Fruits 9 chủ đề, Robux 120h (23K→19.5K), 18 Gamepass/Bundle, 35 Trái Perm, 21 Trái Rương và Acc Random 24/7.",
+    "Cày thuê 9 chủ đề · Robux 120h (23K→19.5K) · 35 Trái Perm · 21 Trái Rương · Random Acc 24/7.",
   featured_eyebrow: "Sản phẩm nổi bật",
   featured_title: "Acc & Dịch Vụ Game Được Quan Tâm Nhất",
   free_eyebrow: "Miễn phí · Không cần đăng nhập",
@@ -192,10 +192,10 @@ export const DEFAULT_STOREFRONT_CONTENT = {
   faq_eyebrow: "Hỏi đáp nhanh",
   faq_title: "Câu Hỏi Thường Gặp",
   faq_description:
-    "Giải đáp nhanh về cách mua Acc, nhận vật phẩm Gift, đặt cày thuê an toàn và nạp ví.",
-  store_title: "Cửa hàng dịch vụ Game",
+    "Giải đáp nhanh về mua hàng, nạp ví và hỗ trợ.",
+  store_title: "Cửa hàng Blox Fruits",
   store_subtitle:
-    "Lọc theo tựa game, Bán Acc / Vật phẩm / Cày thuê, tìm theo mã #MS và khoảng giá.",
+    "16 nhóm · 185 gói Blox Fruits · Tìm không dấu cực nhanh.",
   custom_nav_links: [] as NavLinkItem[],
   bottom_cta: DEFAULT_BOTTOM_CTA,
 };

@@ -38,9 +38,9 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
     src: "",
     alt: "Bước 1: Chọn gói Cày Thuê Blox Fruits hoặc Acc Game",
     stepBadge: "01 · Chọn dịch vụ",
-    title: "Chọn gói Cày Thuê, Acc Random & Robux 120h",
+    title: "Chọn gói Cày Thuê, Robux & Random Acc",
     description:
-      "3 mục dọc rõ ràng (185 gói): Robux 120h (23K→19.5K), 18 Gamepass/Bundle, 35 Trái Perm (≥500R$) & 21 Trái Rương; 9 chủ đề Cày Thuê & 3 hạng Random Acc (9K/29K/49K).",
+      "185 gói Blox Fruits: Robux 120h (23K→19.5K), 35 Trái Perm, 21 Trái Rương, 9 chủ đề Cày Thuê & Random Acc 24/7.",
   },
   {
     src: "",

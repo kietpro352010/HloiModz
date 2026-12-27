@@ -433,7 +433,13 @@ export function ProductCard({
 
       <div className="flex flex-1 flex-col justify-between gap-2 p-2 sm:gap-3.5 sm:p-4">
         <div className="space-y-1 sm:space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-1">
+          <div
+            className={`flex-wrap items-center justify-between gap-1 ${
+              isAvailable && (isServiceMode || isManualMode)
+                ? "hidden sm:flex"
+                : "flex"
+            }`}
+          >
             <span className="hidden truncate text-[11px] font-semibold text-slate-500 sm:inline">
               {categoryName || "Sản phẩm số"}
             </span>
@@ -544,18 +550,16 @@ export function ProductCard({
             </Link>
           </h3>
 
-          {/* Highlight game specs (1 crisp row on mobile, uniform 2 chips on desktop) */}
+          {/* Highlight game specs (hidden on cramped mobile 2-col cards; clean on desktop sm+) */}
           {highlightSpecs.length > 0 && (
             <ul
               data-testid="product-card-game-specs"
-              className="flex min-h-[1.35rem] flex-wrap items-center gap-1"
+              className="hidden min-h-[1.35rem] flex-wrap items-center gap-1 sm:flex"
             >
               {highlightSpecs.slice(0, 2).map((spec, idx) => (
                 <li
                   key={`${spec.label}-${spec.value}-${idx}`}
-                  className={`max-w-full truncate rounded-md bg-slate-100/85 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-600 dark:bg-[#1A2234] dark:text-slate-300 sm:text-[10.5px] ${
-                    idx >= 1 ? "hidden sm:inline-flex" : "inline-flex"
-                  }`}
+                  className="inline-flex max-w-full truncate rounded-md bg-slate-100/85 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-600 dark:bg-[#1A2234] dark:text-slate-300"
                 >
                   <span className="truncate">
                     {spec.label ? `${spec.label}: ${spec.value}` : spec.value}
