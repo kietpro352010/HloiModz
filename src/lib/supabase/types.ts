@@ -858,8 +858,9 @@ export type Database = {
         Row: {
           id: string;
           product_id: string;
-          user_id: string;
-          order_id: string;
+          user_id: string | null;
+          order_id: string | null;
+          reviewer_name: string | null;
           rating: number;
           comment: string;
           is_visible: boolean;
@@ -869,8 +870,9 @@ export type Database = {
         Insert: {
           id?: string;
           product_id: string;
-          user_id: string;
-          order_id: string;
+          user_id?: string | null;
+          order_id?: string | null;
+          reviewer_name?: string | null;
           rating: number;
           comment?: string;
           is_visible?: boolean;
@@ -880,8 +882,9 @@ export type Database = {
         Update: {
           id?: string;
           product_id?: string;
-          user_id?: string;
-          order_id?: string;
+          user_id?: string | null;
+          order_id?: string | null;
+          reviewer_name?: string | null;
           rating?: number;
           comment?: string;
           is_visible?: boolean;

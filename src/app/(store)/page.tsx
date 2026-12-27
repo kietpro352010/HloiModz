@@ -42,6 +42,7 @@ import {
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import { formatReviewRelativeTime } from "@/lib/store/reviews-fallback";
 import { canOptimizeNextImageSrc } from "@/lib/utils/product-media";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
@@ -73,15 +74,6 @@ export async function generateMetadata(): Promise<Metadata> {
       },
     },
   };
-}
-
-function formatReviewDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "medium",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
 }
 
 async function HomeCatalogSections({
@@ -469,7 +461,7 @@ async function HomeCatalogSections({
                       dateTime={review.created_at}
                       className="font-mono text-[11px] text-slate-500 tabular-nums"
                     >
-                      {formatReviewDate(review.created_at)}
+                      {formatReviewRelativeTime(review.created_at, data.snapshotAtMs)}
                     </time>
                   </div>
 
@@ -480,10 +472,16 @@ async function HomeCatalogSections({
 
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 text-xs">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-semibold text-slate-800">
+                    <span className="truncate font-mono font-semibold text-slate-800">
                       {review.reviewerLabel}
                     </span>
-                    <VerifiedBuyerBadge />
+                    {review.isVerifiedBuyer ? (
+                      <VerifiedBuyerBadge />
+                    ) : (
+                      <span className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                        Nhận xét
+                      </span>
+                    )}
                   </div>
                   <Link
                     href={`/store/${encodeURIComponent(review.product_slug)}`}

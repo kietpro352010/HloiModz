@@ -19,6 +19,10 @@ import {
   type StoreServiceFilter,
 } from "@/lib/game/presets";
 import { mergeLiveFeedWithNaturalActivity } from "@/lib/store/live-feed-fallback";
+import {
+  mergeHomeReviewsWithNaturalActivity,
+  mergeProductReviewsWithNaturalActivity,
+} from "@/lib/store/reviews-fallback";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
   getRemainingStockLimit,
@@ -318,6 +322,7 @@ export interface HomeRecentReview {
   comment: string;
   created_at: string;
   reviewerLabel: string;
+  isVerifiedBuyer: boolean;
 }
 
 export interface HomeCatalogSnapshot {
@@ -379,6 +384,7 @@ export interface ProductDetailReview {
   comment: string;
   created_at: string;
   reviewerLabel: string;
+  isVerifiedBuyer: boolean;
 }
 
 export interface ProductVariantSibling {
@@ -743,7 +749,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       fetchProductSets(false),
       supabase
         .from("reviews")
-        .select("id, product_id, rating, comment, created_at, user_id")
+        .select("id, product_id, rating, comment, created_at, user_id, order_id, reviewer_name")
         .eq("is_visible", true)
         .order("created_at", { ascending: false })
         .limit(6),
@@ -865,10 +871,12 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       }
     }
 
-    const recentReviews: HomeRecentReview[] = rawReviews
+    const realRecentReviews: HomeRecentReview[] = rawReviews
       .filter((r) => productMetaById.has(r.product_id))
       .map((r) => {
         const meta = productMetaById.get(r.product_id)!;
+        const customLabel =
+          typeof r.reviewer_name === "string" ? r.reviewer_name.trim() : "";
         return {
           id: r.id,
           product_id: r.product_id,
@@ -877,9 +885,19 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           rating: r.rating,
           comment: r.comment,
           created_at: r.created_at,
-          reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
+          reviewerLabel:
+            customLabel ||
+            (r.user_id
+              ? `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`
+              : "Khách ghé thăm"),
+          isVerifiedBuyer: Boolean(r.order_id),
         };
       });
+    const recentReviews = mergeHomeReviewsWithNaturalActivity(
+      realRecentReviews,
+      6,
+      snapshotAtMs
+    );
 
     const filteredRawTrending = hasLiveHomeProduct
       ? rawTrending.filter((p) => !p.is_demo)
@@ -1729,7 +1747,7 @@ async function getProductDetailBySlugCached(
             : Promise.resolve({ data: null, error: null }),
           supabase
             .from("reviews")
-            .select("id, rating, comment, created_at, user_id")
+            .select("id, rating, comment, created_at, user_id, order_id, reviewer_name")
             .eq("product_id", product.id)
             .eq("is_visible", true)
             .order("created_at", { ascending: false })
@@ -1758,14 +1776,28 @@ async function getProductDetailBySlugCached(
             ),
         ]);
 
-      const reviews: ProductDetailReview[] = (reviewsRes.data ?? []).map(
-        (r) => ({
+      const realProductReviews: ProductDetailReview[] = (
+        reviewsRes.data ?? []
+      ).map((r) => {
+        const customLabel =
+          typeof r.reviewer_name === "string" ? r.reviewer_name.trim() : "";
+        return {
           id: r.id,
           rating: r.rating,
           comment: r.comment,
           created_at: r.created_at,
-          reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
-        })
+          reviewerLabel:
+            customLabel ||
+            (r.user_id
+              ? `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`
+              : "Khách ghé thăm"),
+          isVerifiedBuyer: Boolean(r.order_id),
+        };
+      });
+      const reviews = mergeProductReviewsWithNaturalActivity(
+        realProductReviews,
+        product,
+        3
       );
 
       const rawRelated = (relatedRes.data ?? []).map(toCardProductPublic);
@@ -1844,7 +1876,7 @@ async function getProductDetailBySlugCached(
         : Promise.resolve({ data: null, error: null }),
       supabase
         .from("reviews")
-        .select("id, rating, comment, created_at, user_id")
+        .select("id, rating, comment, created_at, user_id, order_id, reviewer_name")
         .eq("product_id", product.id)
         .eq("is_visible", true)
         .order("created_at", { ascending: false })
@@ -1856,13 +1888,29 @@ async function getProductDetailBySlugCached(
         .limit(6),
     ]);
 
-    const reviews: ProductDetailReview[] = (reviewsRes.data ?? []).map((r) => ({
-      id: r.id,
-      rating: r.rating,
-      comment: r.comment,
-      created_at: r.created_at,
-      reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
-    }));
+    const realLegacyReviews: ProductDetailReview[] = (
+      reviewsRes.data ?? []
+    ).map((r) => {
+      const customLabel =
+        typeof r.reviewer_name === "string" ? r.reviewer_name.trim() : "";
+      return {
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment,
+        created_at: r.created_at,
+        reviewerLabel:
+          customLabel ||
+          (r.user_id
+            ? `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`
+            : "Khách ghé thăm"),
+        isVerifiedBuyer: Boolean(r.order_id),
+      };
+    });
+    const reviews = mergeProductReviewsWithNaturalActivity(
+      realLegacyReviews,
+      product,
+      3
+    );
 
     const rawLegacyRelated = (relatedRes.data ?? []).map(toCardProductPublic);
     relatedProducts = (

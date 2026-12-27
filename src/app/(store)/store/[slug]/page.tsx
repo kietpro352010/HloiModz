@@ -7,7 +7,6 @@ import {
   KeyRound,
   ShieldCheck,
   Sparkles,
-  Star,
   TicketPercent,
   Wallet,
   Zap,
@@ -68,11 +67,11 @@ import {
 } from "@/components/store/RecentlyViewedSection";
 import {
   ReviewSection,
-  VerifiedBuyerBadge,
   type OwnReviewSummary,
   type PublicReviewItem,
 } from "@/components/store/ReviewSection";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
+import { formatAccountHandle } from "@/lib/auth/username";
 import {
   getProductDetailBySlug,
   type ProductVariantSibling,
@@ -292,7 +291,7 @@ async function ProductDetailContent({
   let hasAlreadyReviewed = false;
   let ownReview: OwnReviewSummary | null = null;
 
-  if (ctx && !isFreeMode) {
+  if (ctx) {
     const authSupabase = await tryCreateClient();
     if (authSupabase) {
       const [ownReviewRes, ownOrderRes] = await Promise.all([
@@ -302,15 +301,17 @@ async function ProductDetailContent({
           .eq("product_id", product.id)
           .eq("user_id", ctx.userId)
           .maybeSingle(),
-        authSupabase
-          .from("orders")
-          .select("id")
-          .eq("product_id", product.id)
-          .eq("user_id", ctx.userId)
-          .eq("status", "completed")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+        !isFreeMode
+          ? authSupabase
+              .from("orders")
+              .select("id")
+              .eq("product_id", product.id)
+              .eq("user_id", ctx.userId)
+              .eq("status", "completed")
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
       ]);
 
       ownReview = ownReviewRes.data ?? null;
@@ -1629,102 +1630,18 @@ async function ProductDetailContent({
         />
       </section>
 
-      {isFreeMode ? (
-        publicReviews.length > 0 ? (
-          <section
-            id="pdp-reviews-section"
-            aria-labelledby="reviews-heading"
-            className="vault-card scroll-mt-32 space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-              <div>
-                <h2
-                  id="reviews-heading"
-                  className="text-lg font-bold text-slate-900"
-                >
-                  Đánh giá công khai
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Chức năng gửi đánh giá chỉ dành cho các đơn hàng có thanh toán.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
-                <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-                  {(
-                    publicReviews.reduce((sum, r) => sum + r.rating, 0) /
-                    publicReviews.length
-                  ).toFixed(1)}
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  ({publicReviews.length} đánh giá)
-                </span>
-              </div>
-            </div>
-
-            <ul className="space-y-3">
-              {publicReviews.map((review) => (
-                <li
-                  key={review.id}
-                  className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-900">
-                        {review.reviewerLabel}
-                      </span>
-                      <VerifiedBuyerBadge />
-                      <div className="flex items-center gap-0.5" aria-label={`${review.rating} trên 5 sao`}>
-                        {Array.from({ length: 5 }, (_, idx) => (
-                          <Star
-                            key={idx}
-                            className={`h-3.5 w-3.5 ${
-                              idx < review.rating
-                                ? "fill-amber-400 text-amber-400"
-                                : "text-slate-300 dark:text-slate-600"
-                            }`}
-                            aria-hidden="true"
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    <time
-                      dateTime={review.created_at}
-                      className="font-mono text-[11px] text-slate-500"
-                    >
-                      {(() => {
-                        const d = new Date(review.created_at);
-                        if (Number.isNaN(d.getTime())) return "—";
-                        return new Intl.DateTimeFormat("vi-VN", {
-                          dateStyle: "medium",
-                          timeZone: "Asia/Ho_Chi_Minh",
-                        }).format(d);
-                      })()}
-                    </time>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                    {review.comment}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null
-      ) : (
-        <div id="pdp-reviews-section" className="scroll-mt-24">
-          <ReviewSection
-            productId={product.id}
-            productSlug={product.slug}
-            reviews={publicReviews}
-            eligibleOrderId={eligibleOrderId}
-            hasAlreadyReviewed={hasAlreadyReviewed}
-            ownReview={ownReview}
-            isAuthenticated={Boolean(ctx)}
-          />
-        </div>
-      )}
+      <div id="pdp-reviews-section" className="scroll-mt-24">
+        <ReviewSection
+          productId={product.id}
+          productSlug={product.slug}
+          reviews={publicReviews}
+          eligibleOrderId={eligibleOrderId}
+          hasAlreadyReviewed={hasAlreadyReviewed}
+          ownReview={ownReview}
+          isAuthenticated={Boolean(ctx)}
+          currentUserLabel={ctx ? `@${formatAccountHandle(ctx.profile)}` : null}
+        />
+      </div>
 
       {snapshot.relatedProducts.length > 0 && (
         <section

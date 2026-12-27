@@ -488,9 +488,10 @@ async function ProductsAdminContent({
   } else if (activeTab === "reviews") {
     const rows = (activeTabRes.data ?? []) as {
       id: string;
-      user_id: string;
+      user_id: string | null;
       product_id: string;
-      order_id: string;
+      order_id: string | null;
+      reviewer_name: string | null;
       rating: number;
       comment: string;
       is_visible: boolean;
@@ -498,7 +499,13 @@ async function ProductsAdminContent({
       updated_at: string;
     }[];
 
-    const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+    const userIds = Array.from(
+      new Set(
+        rows
+          .map((r) => r.user_id)
+          .filter((id): id is string => typeof id === "string" && id.length > 0)
+      )
+    );
     const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
 
     const adminDb = tryCreateAdminClient() ?? supabase;
@@ -520,11 +527,15 @@ async function ProductsAdminContent({
 
     reviews = rows.map((row) => {
       const prod = prodMap.get(row.product_id);
+      const handleLabel = row.user_id ? emailMap.get(row.user_id) : null;
+      const customLabel = row.reviewer_name?.trim() || null;
       return {
         ...row,
         productName: prod?.name ?? row.product_id,
         productSlug: prod?.slug ?? "",
-        reviewerEmail: emailMap.get(row.user_id) ?? row.user_id,
+        reviewerEmail:
+          handleLabel ??
+          (customLabel ? `${customLabel} (Khách)` : "Khách ghé thăm"),
       };
     });
   }

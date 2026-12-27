@@ -702,11 +702,11 @@ export function OrderInvoiceClient({
       }
 
       setSubmittedReview({
-        id: `local-${order.id}`,
+        id: res.review?.id ?? `local-${order.id}`,
         rating: reviewRating,
         comment: reviewComment.trim(),
-        is_visible: false,
-        created_at: new Date().toISOString(),
+        is_visible: true,
+        created_at: res.review?.created_at ?? new Date().toISOString(),
       });
       setReviewSuccess(res.message);
       setReviewComment("");

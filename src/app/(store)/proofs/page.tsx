@@ -22,6 +22,7 @@ import {
   getSiteBaseUrl,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import { formatReviewRelativeTime } from "@/lib/store/reviews-fallback";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
@@ -35,15 +36,6 @@ export async function generateMetadata(): Promise<Metadata> {
       "Theo dõi trực tiếp các đơn hàng hoàn tất, đánh giá từ khách đã mua, Top thành viên nổi bật và hướng dẫn nhận diện shop bẫy giá ảo tại Shop ZeroxHL.",
     pathname: "/proofs",
   });
-}
-
-function formatReviewDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "medium",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
 }
 
 export default async function ProofsAndTrustPage() {
@@ -311,7 +303,10 @@ export default async function ProofsAndTrustPage() {
                       dateTime={review.created_at}
                       className="font-mono text-[11px] text-slate-500 tabular-nums"
                     >
-                      {formatReviewDate(review.created_at)}
+                      {formatReviewRelativeTime(
+                        review.created_at,
+                        homeSnapshot.snapshotAtMs
+                      )}
                     </time>
                   </div>
 
@@ -321,9 +316,18 @@ export default async function ProofsAndTrustPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs dark:border-[#272D3D] dark:bg-[#0D1321]">
-                  <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
-                    {review.reviewerLabel}
-                  </span>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-mono font-semibold text-slate-800 dark:text-slate-200">
+                      {review.reviewerLabel}
+                    </span>
+                    {review.isVerifiedBuyer ? (
+                      <VerifiedBuyerBadge />
+                    ) : (
+                      <span className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        Nhận xét
+                      </span>
+                    )}
+                  </div>
                   <Link
                     href={`/store/${encodeURIComponent(review.product_slug)}`}
                     prefetch={false}
