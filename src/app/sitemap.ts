@@ -48,6 +48,9 @@ const STATIC_PUBLIC_ROUTES: {
 }[] = [
   { path: "/", changeFrequency: "daily", priority: 1 },
   { path: "/store", changeFrequency: "daily", priority: 0.9 },
+  { path: "/up-toc-v4", changeFrequency: "weekly", priority: 0.85 },
+  { path: "/tui-mu", changeFrequency: "weekly", priority: 0.85 },
+  { path: "/proofs", changeFrequency: "daily", priority: 0.8 },
   { path: "/support", changeFrequency: "weekly", priority: 0.6 },
   { path: "/terms", changeFrequency: "monthly", priority: 0.4 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.4 },

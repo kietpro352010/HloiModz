@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Gift,
   HelpCircle,
   Home,
   LayoutDashboard,
@@ -12,6 +13,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   Store,
   User,
   Wallet,
@@ -46,10 +48,12 @@ export interface StoreHeaderProps {
 const PRIMARY_NAV_LINKS = [
   { href: "/", label: "Trang chủ", icon: Home, desktopTier: "lg" },
   { href: "/store", label: "Cửa hàng", icon: Store, desktopTier: "lg" },
+  { href: "/up-toc-v4", label: "Chọn V4", icon: Sparkles, desktopTier: "lg" },
+  { href: "/tui-mu", label: "Túi mù", icon: Gift, desktopTier: "mobile_only" },
+  { href: "/proofs", label: "Bằng chứng", icon: ShieldCheck, desktopTier: "mobile_only" },
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "lg" },
   { href: "/deposit", label: "Ví", icon: Wallet, desktopTier: "lg" },
-  { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "lg" },
-  { href: "/account", label: "Tài khoản", icon: User, desktopTier: "xl" },
+  { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "xl" },
 ] as const;
 
 const ACCOUNT_MOBILE_LINKS = [
@@ -213,7 +217,7 @@ export function StoreHeader({
           </Link>
 
           <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
-            {PRIMARY_NAV_LINKS.map((item) => {
+            {PRIMARY_NAV_LINKS.filter((item) => item.desktopTier !== "mobile_only").map((item) => {
               const isActive = isNavItemActive(item.href);
               return (
                 <Link
@@ -222,7 +226,7 @@ export function StoreHeader({
                   aria-current={isActive ? "page" : undefined}
                   className={`${
                     item.desktopTier === "lg" ? "inline-flex" : "hidden xl:inline-flex"
-                  } relative shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors xl:px-3.5 ${
+                  } relative shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors xl:px-3 ${
                     isActive
                       ? "border border-[#1447E6]/20 bg-[#1447E6]/[0.08] text-[var(--accent-primary)]"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"

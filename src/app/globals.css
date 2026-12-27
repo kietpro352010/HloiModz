@@ -13,8 +13,8 @@
   --bg-secondary: #FFFFFF;
   --surface-elevated: #FFFFFF;
   --surface-inset: #F4F7FB;
-  --border-subtle: rgba(15, 23, 42, 0.24);
-  --border-strong: rgba(15, 23, 42, 0.78);
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.18);
   --border-specular: #1447E6;
   --accent-primary: #1447E6;
   --accent-solid: #1447E6;
@@ -198,7 +198,7 @@ blockquote,
 @layer components {
   .vault-card {
     background-color: var(--bg-secondary);
-    border: 1.5px solid var(--border-strong);
+    border: 1px solid var(--border-strong);
   }
 
   .vault-surface {
@@ -245,16 +245,16 @@ html.dark .commercial-grid-bg::before {
     linear-gradient(to bottom, rgba(59, 130, 246, 0.08) 1px, transparent 1px);
 }
 
-/* Crisp Ocean-White (Bold Dark Border) & DonAI Navy Dark elevated cards */
+/* Crisp Ocean-White & DonAI Navy Dark elevated cards (compositor-friendly motion) */
 .vault-card,
 .commercial-card-glow {
   border-color: var(--border-strong);
   box-shadow:
-    0 2px 0 0 rgba(15, 23, 42, 0.08),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08);
+    0 1px 2px 0 rgba(15, 23, 42, 0.05),
+    0 8px 24px -12px rgba(15, 23, 42, 0.1);
   transition:
     border-color 180ms ease,
-    box-shadow 200ms ease,
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 180ms ease;
 }
@@ -263,8 +263,8 @@ html.dark .commercial-grid-bg::before {
 .commercial-card-glow:hover {
   border-color: var(--border-specular);
   box-shadow:
-    0 2px 0 0 rgba(20, 71, 230, 0.18),
-    0 12px 26px -8px rgba(20, 71, 230, 0.16);
+    0 2px 6px 0 rgba(20, 71, 230, 0.1),
+    0 14px 32px -12px rgba(20, 71, 230, 0.18);
 }
 
 html.dark .vault-card,
@@ -314,15 +314,15 @@ html.dark .vault-surface {
   }
 }
 
-/* === Light Mode Crisp Bold Dark Border Sharpening (preserves :focus / :hover accents) === */
+/* === Light Mode Refined Crisp Border Scale (preserves :focus / :hover accents) === */
 html:not(.dark) .border-slate-200:not(:focus):not(:focus-visible),
 html:not(.dark) .border-slate-200\/90:not(:focus):not(:focus-visible),
 html:not(.dark) .border-slate-200\/80:not(:focus):not(:focus-visible) {
-  border-color: rgba(15, 23, 42, 0.28);
+  border-color: rgba(15, 23, 42, 0.14);
 }
 
 html:not(.dark) .border-slate-100:not(:focus):not(:focus-visible) {
-  border-color: rgba(15, 23, 42, 0.16);
+  border-color: rgba(15, 23, 42, 0.09);
 }
 
 html:not(.dark) input.border-slate-200:focus,
@@ -337,15 +337,20 @@ html:not(.dark) .hover\:border-\[var\(--accent-primary\)\]:hover {
 }
 
 html:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: rgba(15, 23, 42, 0.22);
+  border-color: rgba(15, 23, 42, 0.12);
 }
 
 html:not(.dark) .vault-card {
-  border-color: rgba(15, 23, 42, 0.78);
+  border-color: rgba(15, 23, 42, 0.16);
 }
 
 html:not(.dark) .vault-card:hover {
-  border-color: #1447E6;
+  border-color: rgba(20, 71, 230, 0.45);
+}
+
+/* Modern Web Guidance: declarative parent highlight on user-invalid fields */
+.field-group:has(:user-invalid) {
+  border-color: rgba(225, 29, 72, 0.55);
 }
 
 html:not(.dark) header.bg-white {

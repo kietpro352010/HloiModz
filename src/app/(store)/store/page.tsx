@@ -1,5 +1,15 @@
 import type { Metadata } from "next";
-import { Gift, KeyRound, SearchX, Store, Swords } from "lucide-react";
+import {
+  Gift,
+  KeyRound,
+  Radar,
+  SearchX,
+  ShieldCheck,
+  Sparkles,
+  Store,
+  Swords,
+} from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
@@ -7,8 +17,10 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
+import { RecentDeliveredFeed } from "@/components/store/RecentDeliveredFeed";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
 import {
+  getCachedRecentAnonymizedSales,
   getFilteredStoreCatalog,
   getPublicCategories,
   getPublicCategoryProductCounts,
@@ -214,7 +226,7 @@ async function StoreCatalogContent({
   const maxPriceStr = maxPrice !== null ? String(maxPrice) : "";
   const pageParam = readSingleParam(params, "page");
 
-  const [result, categoryCounts, baseUrl] = await Promise.all([
+  const [result, categoryCounts, baseUrl, recentSales] = await Promise.all([
     getFilteredStoreCatalog({
       q,
       categorySlug,
@@ -228,6 +240,7 @@ async function StoreCatalogContent({
     }),
     getPublicCategoryProductCounts(),
     resolveRuntimeSiteBaseUrl(),
+    getCachedRecentAnonymizedSales(8),
   ]);
 
   const hasCategoryCounts = Object.keys(categoryCounts).length > 0;
@@ -543,6 +556,43 @@ async function StoreCatalogContent({
     <>
       {breadcrumbBlock}
       {headerBlock}
+      {recentSales.length > 0 && (
+        <RecentDeliveredFeed sales={recentSales} variant="compact_strip" />
+      )}
+      <nav
+        aria-label="Công cụ chọn nhanh trực quan"
+        data-testid="store-interactive-tools-strip"
+        className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
+      >
+        <Link
+          href="/up-toc-v4"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/80 px-3 text-[11px] font-semibold text-[#1447E6] transition hover:border-[var(--accent-primary)] hover:bg-blue-100/70 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-sky-200"
+        >
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Bộ chọn Tộc V4 &amp; Draco</span>
+        </Link>
+        <Link
+          href="/tui-mu"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 text-[11px] font-semibold text-amber-800 transition hover:border-amber-400 hover:bg-amber-100/70 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200"
+        >
+          <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Xé Túi Mù 8 Túi (Demo)</span>
+        </Link>
+        <Link
+          href="/store/bf-robux-120h-1000"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50/80 px-3 text-[11px] font-semibold text-sky-800 transition hover:border-sky-400 hover:bg-sky-100/70 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200"
+        >
+          <Radar className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Auto-Scan GP Robux 120h</span>
+        </Link>
+        <Link
+          href="/proofs"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 text-[11px] font-semibold text-emerald-800 transition hover:border-emerald-400 hover:bg-emerald-100/70 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200"
+        >
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Bằng chứng &amp; Uy tín</span>
+        </Link>
+      </nav>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

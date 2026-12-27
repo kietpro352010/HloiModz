@@ -58,7 +58,15 @@ import {
   PURCHASE_DIALOG_SCROLL_CLASS,
   type PurchaseModalProps,
 } from "@/components/store/PurchaseModal";
-import { RobloxUsernameVerifyCard } from "@/components/store/RobloxUsernameVerifyCard";
+import {
+  RobloxUsernameVerifyCard,
+  type RobloxVerifiedProfile,
+} from "@/components/store/RobloxUsernameVerifyCard";
+import { RobloxGamepassScanner } from "@/components/store/RobloxGamepassScanner";
+import {
+  extractRobux120hTargetFromProduct,
+  isRobux120hGamepassField,
+} from "@/lib/roblox/gamepass";
 import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import { formatCleanVariantLabel } from "@/components/store/ProductVariantPicker";
 import { buildShopQrImageUrls } from "@/lib/payments/vietqr";
@@ -167,6 +175,8 @@ export default function PurchaseModalDialog({
   const [qtyDraft, setQtyDraft] = useState(String(initialQuantity));
   const [customerNote, setCustomerNote] = useState("");
   const [serviceInputs, setServiceInputs] = useState<Record<string, string>>({});
+  const [verifiedRobloxProfile, setVerifiedRobloxProfile] =
+    useState<RobloxVerifiedProfile | null>(null);
   const [revealedServiceFields, setRevealedServiceFields] = useState<
     Record<string, boolean>
   >({});
@@ -386,6 +396,7 @@ export default function PurchaseModalDialog({
       setQtyDraft(String(boundedInitial));
       setCustomerNote("");
       setServiceInputs({});
+      setVerifiedRobloxProfile(null);
       setRevealedServiceFields({});
       setTouchedServiceFields({});
       setServiceConfirmChecked(false);
@@ -1828,6 +1839,7 @@ export default function PurchaseModalDialog({
                           <RobloxUsernameVerifyCard
                             username={fieldVal}
                             disabled={isPending}
+                            onProfileVerified={setVerifiedRobloxProfile}
                             onApplyCanonicalUsername={(canonical) => {
                               setServiceInputs((prev) => ({
                                 ...prev,
@@ -1838,6 +1850,50 @@ export default function PurchaseModalDialog({
                             }}
                           />
                         )}
+                        {isRobux120hGamepassField(field.id, field.label) &&
+                          (() => {
+                            const robuxTarget =
+                              extractRobux120hTargetFromProduct({
+                                slug: activeProductSlug,
+                                name: activeProductName,
+                                variantLabel: activeVariantLabel,
+                              });
+                            const usernameFieldVal =
+                              serviceInputs.game_username ??
+                              Object.entries(serviceInputs).find(([k]) =>
+                                k.toLowerCase().includes("username")
+                              )?.[1] ??
+                              "";
+                            const matchedUserId =
+                              verifiedRobloxProfile &&
+                              verifiedRobloxProfile.username.toLowerCase() ===
+                                usernameFieldVal
+                                  .trim()
+                                  .replace(/^@+/, "")
+                                  .toLowerCase()
+                                ? verifiedRobloxProfile.id
+                                : null;
+                            return (
+                              <RobloxGamepassScanner
+                                robloxUsername={usernameFieldVal}
+                                robloxUserId={matchedUserId}
+                                expectedRobuxNet={robuxTarget?.robuxNet ?? null}
+                                expectedGamepassPrice={
+                                  robuxTarget?.gamepassPrice ?? null
+                                }
+                                currentLinkValue={fieldVal}
+                                disabled={isPending}
+                                onSelectGamePassUrl={(url) => {
+                                  setServiceInputs((prev) => ({
+                                    ...prev,
+                                    [field.id]: url,
+                                  }));
+                                  setServiceConfirmChecked(false);
+                                  setErrorMsg(null);
+                                }}
+                              />
+                            );
+                          })()}
                         {showErr && validationErr && (
                           <div id={fieldErrId} className="space-y-1">
                             <p role="alert" className="text-[11px] text-rose-700">

@@ -1,10 +1,12 @@
 import {
+  ArrowRight,
   ClipboardCheck,
   Clock,
   Database as DatabaseIcon,
   Gift,
   KeyRound,
   ShieldCheck,
+  Sparkles,
   Star,
   TicketPercent,
   Wallet,
@@ -21,8 +23,11 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
+import { BlindBagVisualPicker } from "@/components/store/BlindBagVisualPicker";
 import { ProductDetailPriceHeader } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
+import { Robux120hVisualCalculator } from "@/components/store/Robux120hVisualCalculator";
+import { extractRobux120hTargetFromProduct } from "@/lib/roblox/gamepass";
 import {
   PdpReactiveBreadcrumbName,
   PdpReactiveBuySwitch,
@@ -1144,6 +1149,51 @@ async function ProductDetailContent({
             />
           )}
 
+          {Boolean(
+            extractRobux120hTargetFromProduct({
+              slug: product.slug,
+              name: product.name,
+              variantLabel: product.variant_label,
+            })
+          ) && (
+            <Robux120hVisualCalculator
+              currentSlug={product.slug}
+              currentName={product.name}
+              currentVariantLabel={product.variant_label}
+            />
+          )}
+
+          {(product.variant_group === "bf-toc-race" ||
+            product.variant_group === "bf-draco-dojo" ||
+            product.slug.includes("v4") ||
+            product.slug.includes("draco")) && (
+            <div
+              data-testid="pdp-race-v4-builder-callout"
+              className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-blue-200/90 bg-gradient-to-r from-blue-50/90 to-sky-50/70 px-3.5 py-3 text-xs dark:border-blue-500/35 dark:from-blue-500/15 dark:to-sky-500/10"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-solid)] text-white shadow-2xs">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    Chưa chắc cần mua những gói nào?
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Dùng Bộ Chọn Trực Quan 7 Tộc &amp; 5 Gear — tự động ghép Combo tiết kiệm nhất.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/up-toc-v4"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--accent-solid)] px-3 text-[11px] font-bold text-white shadow-2xs transition hover:brightness-110"
+              >
+                <span>Mở bộ chọn V4</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+
           {isFreeMode ? (
             <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -1378,6 +1428,15 @@ async function ProductDetailContent({
         </div>
       </div>
       </div>
+
+      {/* Interactive 8-Bag Blind Bag Demo & Picker directly on Random Acc PDPs */}
+      {isRandomAcc && (
+        <BlindBagVisualPicker
+          products={[product]}
+          initialSlug={product.slug}
+          compact
+        />
+      )}
 
       {/* Quick section jump bar for fast scanning on mobile & desktop */}
       <ProductDetailSectionNav sections={pdpSectionAnchors} />

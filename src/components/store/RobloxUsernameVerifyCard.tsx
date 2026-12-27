@@ -24,6 +24,7 @@ export interface RobloxUsernameVerifyCardProps {
   username: string;
   disabled?: boolean;
   onApplyCanonicalUsername?: (canonicalUsername: string) => void;
+  onProfileVerified?: (profile: RobloxVerifiedProfile | null) => void;
 }
 
 const CLIENT_USERNAME_REGEX = /^[A-Za-z0-9_]{3,20}$/;
@@ -32,6 +33,7 @@ export function RobloxUsernameVerifyCard({
   username,
   disabled = false,
   onApplyCanonicalUsername,
+  onProfileVerified,
 }: RobloxUsernameVerifyCardProps) {
   const firstLine = username.split(/\r?\n/, 1)[0]?.trim().replace(/^@+/, "") ?? "";
   const [status, setStatus] = useState<
@@ -98,8 +100,11 @@ export function RobloxUsernameVerifyCard({
         setProfile(json.user);
         setStatus("found");
         setMessage(null);
+        onProfileVerified?.(json.user);
         return;
       }
+
+      onProfileVerified?.(null);
 
       if (json.transient || res.status === 429 || res.status >= 500) {
         setStatus("transient");

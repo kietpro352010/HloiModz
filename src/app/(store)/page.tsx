@@ -7,6 +7,9 @@ import {
   Gift,
   KeyRound,
   QrCode,
+  Radar,
+  ShieldCheck,
+  Sparkles,
   Star,
   Store,
   Swords,
@@ -957,7 +960,81 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* Row 1.5: 1-Tap Blox Fruits Quick-Access Strip (compact 6 core pills) */}
+          {/* Row 1.5: 4-Tile Interactive Smart Tools Hub */}
+          <div
+            data-testid="home-smart-tools-hub"
+            className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"
+          >
+            <Link
+              href="/up-toc-v4"
+              className="group flex items-center gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/55 p-2.5 transition hover:border-[var(--accent-primary)] hover:bg-blue-50 dark:border-blue-500/30 dark:bg-blue-500/10 dark:hover:border-blue-400 sm:rounded-2xl sm:p-3.5"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-solid)] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900 group-hover:text-[var(--accent-primary)] dark:text-white">
+                  Bộ chọn Tộc V4
+                </p>
+                <p className="truncate text-[10.5px] text-slate-600 dark:text-slate-300">
+                  7 tộc · 5 Gear · Tự ghép Combo
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/tui-mu"
+              className="group flex items-center gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/60 p-2.5 transition hover:border-amber-400 hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:hover:border-amber-400 sm:rounded-2xl sm:p-3.5"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                <Gift className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900 group-hover:text-amber-700 dark:text-white">
+                  Xé Túi Mù 8 Túi
+                </p>
+                <p className="truncate text-[10.5px] text-slate-600 dark:text-slate-300">
+                  Thử xé demo · Acc 9K–49K
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/store/bf-robux-120h-1000"
+              className="group flex items-center gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/60 p-2.5 transition hover:border-sky-400 hover:bg-sky-50 dark:border-sky-500/30 dark:bg-sky-500/10 dark:hover:border-sky-400 sm:rounded-2xl sm:p-3.5"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                <Radar className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900 group-hover:text-sky-700 dark:text-white">
+                  Auto-Scan GamePass
+                </p>
+                <p className="truncate text-[10.5px] text-slate-600 dark:text-slate-300">
+                  Robux 120h · Tính thuế 30%
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/proofs"
+              className="group flex items-center gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-2.5 transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:hover:border-emerald-400 sm:rounded-2xl sm:p-3.5"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900 group-hover:text-emerald-700 dark:text-white">
+                  Bằng chứng &amp; Uy tín
+                </p>
+                <p className="truncate text-[10.5px] text-slate-600 dark:text-slate-300">
+                  LiveFeed · Top User · Đánh giá
+                </p>
+              </div>
+            </Link>
+          </div>
+
+          {/* Row 1.75: 1-Tap Blox Fruits Quick-Access Strip (compact 6 core pills) */}
           <nav
             aria-label="Chọn nhanh nhóm Cày Thuê Blox Fruits"
             data-testid="home-bf-quick-pills"

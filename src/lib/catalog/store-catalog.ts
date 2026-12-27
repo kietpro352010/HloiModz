@@ -2265,3 +2265,51 @@ async function getCachedRecentAnonymizedSalesInner(
     return [];
   }
 }
+
+export async function getPublicProductsBySlugs(
+  slugs: readonly string[]
+): Promise<ProductPublic[]> {
+  const normalized = Array.from(
+    new Set(
+      slugs
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => s.length > 0 && s.length <= 160)
+    )
+  ).slice(0, 40);
+  if (normalized.length === 0) return [];
+  return getPublicProductsBySlugsInner(normalized.join(","));
+}
+
+async function getPublicProductsBySlugsInner(
+  slugsCsv: string
+): Promise<ProductPublic[]> {
+  "use cache";
+  cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG);
+  cacheLife("hours");
+
+  const supabase = getAnonSupabase();
+  if (!supabase) return [];
+
+  const slugList = slugsCsv.split(",").filter(Boolean);
+  if (slugList.length === 0) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from("products_public")
+      .select(PRODUCT_CARD_SELECT)
+      .in("slug", slugList)
+      .eq("is_visible", true);
+
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+
+    const mapped = (data as ProductCardRow[]).map(toCardProductPublic);
+    const bySlug = new Map(mapped.map((item) => [item.slug, item]));
+    return slugList
+      .map((s) => bySlug.get(s))
+      .filter((item): item is ProductPublic => Boolean(item));
+  } catch {
+    return [];
+  }
+}

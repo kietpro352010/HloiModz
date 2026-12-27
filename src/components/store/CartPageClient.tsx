@@ -49,7 +49,12 @@ import {
 } from "@/app/(store)/cart/actions";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
+import { RobloxGamepassScanner } from "@/components/store/RobloxGamepassScanner";
 import { RobloxUsernameVerifyCard } from "@/components/store/RobloxUsernameVerifyCard";
+import {
+  extractRobux120hTargetFromProduct,
+  isRobux120hGamepassField,
+} from "@/lib/roblox/gamepass";
 import { formatCleanVariantLabel } from "@/components/store/ProductVariantPicker";
 import {
   broadcastWalletBalanceSync,
@@ -2016,6 +2021,43 @@ export function CartPageClient({
                                     }}
                                   />
                                 )}
+                                {isRobux120hGamepassField(field.id, field.label) &&
+                                  (() => {
+                                    const robuxTarget =
+                                      extractRobux120hTargetFromProduct({
+                                        slug: item.slug,
+                                        name: item.name,
+                                        variantLabel: item.variantLabel,
+                                      });
+                                    const usernameVal =
+                                      item.serviceInputs.game_username ??
+                                      Object.entries(item.serviceInputs).find(([k]) =>
+                                        k.toLowerCase().includes("username")
+                                      )?.[1] ??
+                                      "";
+                                    return (
+                                      <RobloxGamepassScanner
+                                        robloxUsername={usernameVal}
+                                        expectedRobuxNet={
+                                          robuxTarget?.robuxNet ?? null
+                                        }
+                                        expectedGamepassPrice={
+                                          robuxTarget?.gamepassPrice ?? null
+                                        }
+                                        currentLinkValue={fieldVal}
+                                        disabled={isPending}
+                                        onSelectGamePassUrl={(url) => {
+                                          setServiceConfirmChecked(false);
+                                          updateCartItem(item.productId, {
+                                            serviceInputs: {
+                                              ...item.serviceInputs,
+                                              [field.id]: url,
+                                            },
+                                          });
+                                        }}
+                                      />
+                                    );
+                                  })()}
                                 {isFieldInvalid && validationErr && (
                                   <div id={fieldErrorId} className="mt-1 space-y-1">
                                     <p role="alert" className="text-[11px] text-rose-700">
