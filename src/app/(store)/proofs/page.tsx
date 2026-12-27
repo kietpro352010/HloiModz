@@ -103,6 +103,45 @@ export default async function ProofsAndTrustPage() {
         </div>
       </header>
 
+      {/* 4-Metric Trust Strip */}
+      <dl
+        data-testid="proofs-trust-metrics"
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3"
+      >
+        <div className="vault-card rounded-xl bg-[var(--bg-secondary)] p-3.5">
+          <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Danh mục Blox Fruits
+          </dt>
+          <dd className="mt-1 font-mono text-lg font-extrabold text-[var(--accent-primary)] tabular-nums dark:text-sky-300">
+            185 gói
+          </dd>
+        </div>
+        <div className="vault-card rounded-xl bg-[var(--bg-secondary)] p-3.5">
+          <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Gift / Robux 120h
+          </dt>
+          <dd className="mt-1 font-mono text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
+            0% hỏi MK
+          </dd>
+        </div>
+        <div className="vault-card rounded-xl bg-[var(--bg-secondary)] p-3.5">
+          <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Random Acc 24/7
+          </dt>
+          <dd className="mt-1 font-mono text-lg font-extrabold text-amber-700 dark:text-amber-300">
+            Giao &lt; 1s
+          </dd>
+        </div>
+        <div className="vault-card rounded-xl bg-[var(--bg-secondary)] p-3.5">
+          <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Giờ hỗ trợ trực tiếp
+          </dt>
+          <dd className="mt-1 font-mono text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
+            {settings.support.working_hours_start}–{settings.support.working_hours_end}
+          </dd>
+        </div>
+      </dl>
+
       {/* Anti-Scam Safety Comparison Box */}
       <section
         aria-labelledby="anti-scam-heading"

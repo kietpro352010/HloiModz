@@ -18,6 +18,7 @@ import {
   stripAccountCodePrefix,
   type StoreServiceFilter,
 } from "@/lib/game/presets";
+import { mergeLiveFeedWithNaturalActivity } from "@/lib/store/live-feed-fallback";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
   getRemainingStockLimit,
@@ -901,10 +902,15 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       !topUsersRes?.error && Array.isArray(topUsersRes?.data)
         ? (topUsersRes.data as PublicTopUserRow[])
         : [];
-    const recentSales =
+    const rawRecentSales =
       !recentSalesRes?.error && Array.isArray(recentSalesRes?.data)
         ? (recentSalesRes.data as RecentAnonymizedSale[])
         : [];
+    const recentSales = mergeLiveFeedWithNaturalActivity(
+      rawRecentSales,
+      9,
+      snapshotAtMs
+    );
 
     let categoryCounts: Record<string, number> = {};
     let serviceTypeCounts = { acc: 0, item: 0, boosting: 0 };
@@ -2250,7 +2256,7 @@ async function getCachedRecentAnonymizedSalesInner(
 
   const supabase = getAnonSupabase();
   if (!supabase || typeof supabase.rpc !== "function") {
-    return [];
+    return mergeLiveFeedWithNaturalActivity([], limit);
   }
 
   try {
@@ -2258,11 +2264,11 @@ async function getCachedRecentAnonymizedSalesInner(
       p_limit: limit,
     });
     if (error || !Array.isArray(data)) {
-      return [];
+      return mergeLiveFeedWithNaturalActivity([], limit);
     }
-    return data;
+    return mergeLiveFeedWithNaturalActivity(data, limit);
   } catch {
-    return [];
+    return mergeLiveFeedWithNaturalActivity([], limit);
   }
 }
 
