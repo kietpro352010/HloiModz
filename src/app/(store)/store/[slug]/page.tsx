@@ -1112,9 +1112,9 @@ async function ProductDetailContent({
         </div>
       </div>
 
-      <div className="vault-card rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-7">
-      <div className="grid gap-3.5 sm:gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
+      <div className="vault-card min-w-0 rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-7">
+      <div className="grid min-w-0 gap-3.5 sm:gap-8 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
           <ProductGallery
             productName={product.name}
             gallery={gallery}
@@ -1131,7 +1131,7 @@ async function ProductDetailContent({
           />
         </div>
 
-        <div className="space-y-3 sm:space-y-5 lg:col-span-7">
+        <div className="min-w-0 space-y-3 sm:space-y-5 lg:col-span-7">
           <PdpReactiveHeader />
 
           {variantSiblings.length > 1 && (

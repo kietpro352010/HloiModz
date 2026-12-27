@@ -275,11 +275,13 @@ async function HomeCatalogSections({
                     return (
                       <div key={`trending-${product.id}`} className="home-card-lift relative flex flex-col">
                         {idx < 3 && (
-                          <span
-                            data-testid={`hot-rank-badge-${idx + 1}`}
-                            className={`pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold shadow-xs sm:top-3 sm:right-3 ${rankPillCls}`}
-                          >
-                            #{idx + 1}
+                          <span className="pointer-events-none absolute top-2 right-2 z-20 sm:top-3 sm:right-3">
+                            <span
+                              data-testid={`hot-rank-badge-${idx + 1}`}
+                              className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold shadow-xs ${rankPillCls}`}
+                            >
+                              #{idx + 1}
+                            </span>
                           </span>
                         )}
                         <div className="flex-1">

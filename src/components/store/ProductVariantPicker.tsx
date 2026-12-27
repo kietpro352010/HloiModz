@@ -664,7 +664,7 @@ export function ProductVariantPicker({
   return (
     <div
       data-testid="pdp-variant-selector"
-      className="space-y-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3 dark:border-[#272D3D] dark:bg-[#111622]/90 sm:space-y-3 sm:p-4"
+      className="min-w-0 max-w-full space-y-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3 dark:border-[#272D3D] dark:bg-[#111622]/90 sm:space-y-3 sm:p-4"
     >
       {/* Header + Single/Combo mode switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -735,7 +735,7 @@ export function ProductVariantPicker({
           data-testid="variant-subfilter-chips"
           role="group"
           aria-label="Lọc nhanh nhóm gói con"
-          className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          className="no-scrollbar flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
         >
           {subFilterMeta.chips.map((chip) => {
             const active = effectiveSubBucket === chip.id;

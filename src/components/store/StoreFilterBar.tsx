@@ -1159,7 +1159,7 @@ export function StoreFilterBar({
                     maxPrice,
                   });
                 }}
-                className="vault-surface hidden h-10 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs leading-normal font-medium text-[var(--text-primary)] md:block"
+                className="vault-surface hidden h-10 min-w-[118px] shrink-0 whitespace-nowrap rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs leading-normal font-medium text-[var(--text-primary)] md:block"
               >
                 <option value="featured">Nổi bật</option>
                 <option value="newest">Mới nhất</option>

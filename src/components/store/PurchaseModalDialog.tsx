@@ -1932,7 +1932,14 @@ export default function PurchaseModalDialog({
                       </span>
                     </span>
                     <span className="font-mono text-[10px] text-slate-400 tabular-nums">
-                      {customerNote.length > 0 ? `${customerNote.length}/500` : "Mở"}
+                      {customerNote.length > 0 ? (
+                        `${customerNote.length}/500`
+                      ) : (
+                        <>
+                          <span className="group-open:hidden">Mở</span>
+                          <span className="hidden group-open:inline">Thu gọn</span>
+                        </>
+                      )}
                     </span>
                   </summary>
                   <div className="mt-2 space-y-2 border-t border-slate-200/70 pt-2 dark:border-[#272D3D]">
