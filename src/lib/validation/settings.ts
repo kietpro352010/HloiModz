@@ -829,14 +829,6 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         description: "Nhắn tin trực tiếp Admin qua SĐT Zalo 0338847237",
         url: "https://zalo.me/0338847237",
       },
-      {
-        id: "tiktok-official",
-        enabled: true,
-        icon: "tiktok",
-        label: "TikTok @zeroxhl",
-        description: "Kênh TikTok thông báo & hỗ trợ chính thức",
-        url: "https://www.tiktok.com/@zeroxhl?_r=1&_t=ZS-9CXzxDjWy6p",
-      },
     ],
     email: "",
     content_md:

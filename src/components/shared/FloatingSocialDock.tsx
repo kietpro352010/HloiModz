@@ -308,28 +308,28 @@ export function resolveDockCommunityLinks({
     standardChannelMeta.map((ch) => [ch.icon, ch.url])
   );
 
-  const configuredIcons = new Set<FloatingDockButtonIcon>();
   const resolved: ResolvedCommunityLink[] = [];
 
-  for (const btn of configured) {
-    configuredIcons.add(btn.icon);
-    if (!btn.enabled) continue;
-    const effectiveHref =
-      normalizeSafeExternalHref(btn.url) ??
-      normalizeSafeExternalHref(fallbackUrlByIcon.get(btn.icon));
-    if (!effectiveHref) continue;
-    resolved.push({
-      id: btn.id,
-      icon: btn.icon,
-      label: (btn.label ?? "").trim() || CHANNEL_STYLES[btn.icon].defaultLabel,
-      description: (btn.description ?? "").trim(),
-      href: effectiveHref,
-    });
+  if (configured.length > 0) {
+    for (const btn of configured) {
+      if (!btn.enabled) continue;
+      const effectiveHref =
+        normalizeSafeExternalHref(btn.url) ??
+        normalizeSafeExternalHref(fallbackUrlByIcon.get(btn.icon));
+      if (!effectiveHref) continue;
+      resolved.push({
+        id: btn.id,
+        icon: btn.icon,
+        label: (btn.label ?? "").trim() || CHANNEL_STYLES[btn.icon].defaultLabel,
+        description: (btn.description ?? "").trim(),
+        href: effectiveHref,
+      });
+    }
+    return resolved;
   }
 
-  // Also include any standard support channel URLs not explicitly configured (enabled or disabled) in communityButtons
+  // Legacy fallback only when no custom floating_dock_buttons are configured
   for (const ch of standardChannelMeta) {
-    if (configuredIcons.has(ch.icon)) continue;
     const safeHref = normalizeSafeExternalHref(ch.url);
     if (!safeHref) continue;
     resolved.push({
