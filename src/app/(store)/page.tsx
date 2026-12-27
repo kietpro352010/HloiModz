@@ -222,7 +222,11 @@ async function HomeCatalogSections({
               <div className="vault-card relative overflow-hidden rounded-2xl bg-white p-3 sm:rounded-3xl sm:p-6">
                 <span
                   aria-hidden="true"
-                  className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#1447E6] via-blue-500 to-sky-400 sm:hidden"
+                />
+                <span
+                  aria-hidden="true"
+                  className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 hidden h-[3px] sm:block"
                 />
                 <div className="relative z-10 space-y-4 sm:space-y-5">
                   <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 pb-3 sm:pb-4">
@@ -889,7 +893,11 @@ export default async function HomePage() {
               <SpotlightSurface className="vault-card commercial-card-glow home-card-lift relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 ring-1 ring-[#1447E6]/25 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
                 <span
                   aria-hidden="true"
-                  className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#1447E6] via-blue-500 to-sky-400 sm:hidden"
+                />
+                <span
+                  aria-hidden="true"
+                  className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 hidden h-[3px] sm:block"
                 />
                 <div className="space-y-1.5 sm:space-y-2.5">
                   <div className="flex items-center justify-between gap-1.5">
@@ -975,8 +983,9 @@ export default async function HomePage() {
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-[11.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
-                      Robux &amp; Vật phẩm
+                    <h3 className="truncate text-[11.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
+                      <span className="sm:hidden">Robux &amp; Trái</span>
+                      <span className="hidden sm:inline">Robux &amp; Vật phẩm</span>
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
                       23K→19.5K · Gift
@@ -998,7 +1007,7 @@ export default async function HomePage() {
           <nav
             aria-label="Chọn nhanh nhóm Cày Thuê Blox Fruits"
             data-testid="home-bf-quick-pills"
-            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
           >
             <span className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-slate-600 sm:inline-flex">
               <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />

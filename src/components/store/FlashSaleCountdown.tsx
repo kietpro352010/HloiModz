@@ -262,12 +262,14 @@ export function ProductDetailPriceHeader({
           </div>
         </div>
 
-        <div className="text-right">
-          <p className="text-xs text-slate-500">Đã giao</p>
-          <p className="mt-1 font-mono text-sm font-semibold text-slate-800 tabular-nums">
-            {soldCount} lượt
-          </p>
-        </div>
+        {soldCount > 0 && (
+          <div className="text-right">
+            <p className="text-xs text-slate-500">Đã giao</p>
+            <p className="mt-1 font-mono text-sm font-semibold text-slate-800 tabular-nums">
+              {soldCount} lượt
+            </p>
+          </div>
+        )}
       </div>
     </>
   );

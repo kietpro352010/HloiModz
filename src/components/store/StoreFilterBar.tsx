@@ -1101,7 +1101,7 @@ export function StoreFilterBar({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm gói cày, trái, Robux..."
+                placeholder="Tìm gói cày, trái, Robux (không dấu được)..."
                 className={`vault-surface h-9.5 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] sm:h-10 ${
                   query.length > 0 ? "pr-8 sm:pr-9" : "pr-2.5 sm:pr-9"
                 } pl-8.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500 sm:pl-9 sm:text-sm [&::-webkit-search-cancel-button]:hidden`}

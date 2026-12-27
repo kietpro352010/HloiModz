@@ -44,10 +44,10 @@ async function getSiteSettingsCached(): Promise<SiteSettings> {
 
   const { settings, live } = await fetchSiteSettingsFromDb();
   if (live) {
-    cacheLife("minutes");
+    cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   } else {
     // Prevent Docker build-time or transient-error fallback defaults from freezing into PPR caches for 24h
-    cacheLife({ stale: 300, revalidate: 1, expire: 300 });
+    cacheLife({ stale: 60, revalidate: 10, expire: 300 });
   }
   return settings;
 }

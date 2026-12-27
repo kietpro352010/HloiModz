@@ -111,15 +111,17 @@ export function ReviewSection({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2">
-          <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
-          <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-            {avgRating ?? "—"}
-          </span>
-          <span className="text-xs text-slate-500 tabular-nums">
-            ({reviews.length} đánh giá)
-          </span>
-        </div>
+        {reviews.length > 0 && (
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2">
+            <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+            <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+              {avgRating}
+            </span>
+            <span className="text-xs text-slate-500 tabular-nums">
+              ({reviews.length} đánh giá)
+            </span>
+          </div>
+        )}
       </div>
 
       {eligibleOrderId && !hasAlreadyReviewed && !successMsg && (

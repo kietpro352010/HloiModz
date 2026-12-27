@@ -6,16 +6,24 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-26-r17";
-export const ROBUX_RATE_VND_PER_100 = 23_000;
-export const ROBUX_RATE_VND_PER_UNIT = 230;
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-27-r18";
+export const ROBUX_RATE_VND_PER_100 = 22_000;
+export const ROBUX_HIGH_TIER_RATE_VND_PER_100 = 21_000;
+export const ROBUX_RATE_VND_PER_UNIT = 220;
 
 /**
- * Quy đổi vật phẩm Robux (Gamepass / Scrolls / 2x EXP / Perm Fruit) theo Rate 23K/100R$
- * và làm tròn sạch về đuôi 5K hoặc 0K (bội số 5.000đ).
+ * Quy đổi vật phẩm Robux (Gamepass / Scrolls / 2x EXP / Perm Fruit) theo bậc nhẹ:
+ * - Dưới 2.000 R$: 22K / 100R$ (lãi ~47% trên vốn 15K)
+ * - Từ 2.000 R$ trở lên: 21K / 100R$ (lãi 40% trên vốn 15K)
+ * Toàn bộ làm tròn sạch về đuôi 5K hoặc 0K (bội số 5.000đ).
  */
 export function calcRobuxItemVnd(robuxCost: number): number {
-  return Math.round((robuxCost * ROBUX_RATE_VND_PER_UNIT) / 5_000) * 5_000;
+  const perUnit = robuxCost >= 2_000 ? 210 : 220;
+  return Math.round((robuxCost * perUnit) / 5_000) * 5_000;
+}
+
+function getGiftRateText(robuxCost: number): string {
+  return robuxCost >= 2_000 ? "Rate 21K/100R$" : "Rate 22K/100R$";
 }
 
 function buildRobuxGiftVolumeTiers(price: number): readonly VolumeTierConfig[] {
@@ -252,7 +260,7 @@ function buildGiftItemDescription(opts: {
 }): string {
   const robuxFmt = opts.robuxCost.toLocaleString("vi-VN");
   return [
-    `**${opts.title} (${robuxFmt} Robux · Rate 23K/100R$)**`,
+    `**${opts.title} (${robuxFmt} Robux · ${getGiftRateText(opts.robuxCost)})**`,
     `- Gift qua **Username Roblox** (có nút Kiểm tra Avatar trực tiếp), không hỏi mật khẩu.`,
     ...opts.highlights.map((line) => `- ${line}`),
   ].join("\n");
@@ -300,7 +308,7 @@ function createPermFruitPackage(opts: {
     servicePrerequisite: "Chỉ cần Username Roblox · Không cần mật khẩu",
     prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
     customSpecs: opts.customSpecs ?? [
-      { label: "Giá game", value: `${robuxFmt} Robux (Rate 23K/100R$)` },
+      { label: "Giá game", value: `${robuxFmt} Robux (${getGiftRateText(opts.robuxCost)})` },
       { label: "Độ hiếm", value: opts.rarity },
     ],
     serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
@@ -3766,14 +3774,14 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-gamepass-4.webp",
       ],
       summary:
-        "18 món 100% Gift được qua Username (tròn đuôi 5/0 theo rate 23K/100R$): 7 Gamepass, 5 gói Scrolls & 2x EXP, 3 Gói Bundle Update 2026 & 3 Hộp Quay Sắc Màu.",
+        "18 món 100% Gift được qua Username (tròn đuôi 5/0 theo rate 22K→21K/100R$): 7 Gamepass, 5 gói Scrolls & 2x EXP, 3 Gói Bundle Update 2026 & 3 Hộp Quay Sắc Màu.",
       accentTone: "emerald",
       sortOrderBase: 200,
       packages: [
         {
           slug: "bf-gp-dark-blade-yoru",
           name: "Gamepass Blox Fruits · Dark Blade (Kiếm Yoru · 1.200 R$)",
-          variantLabel: "GP Dark Blade (275K)",
+          variantLabel: "GP Dark Blade (265K)",
           variantSortOrder: 0,
           isPrimaryCard: true,
           price: calcRobuxItemVnd(1_200),
@@ -3781,7 +3789,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           isFeatured: true,
           gameServiceType: "item",
           shortDescription:
-            "Gift Gamepass Dark Blade (Kiếm Yoru · 1.200 R$) qua Username — giá tròn 275K, không cần mật khẩu.",
+            "Gift Gamepass Dark Blade (Kiếm Yoru · 1.200 R$) qua Username — giá tròn 265K, không cần mật khẩu.",
           description: buildGiftItemDescription({
             title: "Gamepass Dark Blade (Kiếm Yoru)",
             robuxCost: 1_200,
@@ -3803,7 +3811,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-gp-2x-mastery",
           name: "Gamepass Blox Fruits · 2x Mastery (450 R$)",
-          variantLabel: "GP 2x Mastery (105K)",
+          variantLabel: "GP 2x Mastery (100K)",
           variantSortOrder: 1,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(450),
@@ -3822,7 +3830,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá game", value: "450 Robux (Rate 23K/100R$)" },
+            { label: "Giá game", value: "450 Robux (Rate 22K/100R$)" },
             { label: "Hiệu lực", value: "Vĩnh viễn" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
@@ -3830,7 +3838,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-gp-2x-money",
           name: "Gamepass Blox Fruits · 2x Money (450 R$)",
-          variantLabel: "GP 2x Money (105K)",
+          variantLabel: "GP 2x Money (100K)",
           variantSortOrder: 2,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(450),
@@ -3849,7 +3857,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá game", value: "450 Robux (Rate 23K/100R$)" },
+            { label: "Giá game", value: "450 Robux (Rate 22K/100R$)" },
             { label: "Hiệu lực", value: "Vĩnh viễn" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
@@ -3881,7 +3889,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
           customSpecs: [
-            { label: "Giá game", value: "400 Robux (Rate 23K/100R$)" },
+            { label: "Giá game", value: "400 Robux (Rate 22K/100R$)" },
             { label: "Mua nhiều", value: "x3: 88K · x5: 85K/slot" },
           ],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
@@ -3889,7 +3897,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-gp-2x-boss-drops",
           name: "Gamepass Blox Fruits · 2x Boss Drops (350 R$)",
-          variantLabel: "GP 2x Boss Drops (80K)",
+          variantLabel: "GP 2x Boss Drops (75K)",
           variantSortOrder: 4,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(350),
@@ -3907,13 +3915,13 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "350 Robux (Rate 23K/100R$)" }],
+          customSpecs: [{ label: "Giá game", value: "350 Robux (Rate 22K/100R$)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
           slug: "bf-gp-fast-boats",
           name: "Gamepass Blox Fruits · Fast Boats (350 R$)",
-          variantLabel: "GP Fast Boats (80K)",
+          variantLabel: "GP Fast Boats (75K)",
           variantSortOrder: 5,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(350),
@@ -3931,13 +3939,13 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "350 Robux (Rate 23K/100R$)" }],
+          customSpecs: [{ label: "Giá game", value: "350 Robux (Rate 22K/100R$)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
           slug: "bf-gp-fruit-notifier",
           name: "Gamepass Blox Fruits · Fruit Notifier (2.700 R$)",
-          variantLabel: "GP Fruit Notifier (620K)",
+          variantLabel: "GP Fruit Notifier (565K)",
           variantSortOrder: 6,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(2_700),
@@ -3956,24 +3964,24 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "2.700 Robux (Rate 23K/100R$)" }],
+          customSpecs: [{ label: "Giá game", value: "2.700 Robux (Rate 21K/100R$)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
           slug: "bf-item-legendary-scrolls-5x",
           name: "Vật Phẩm Robux · 5x Legendary Scrolls (800 R$)",
-          variantLabel: "5x Legendary Scrolls (185K)",
+          variantLabel: "5x Legendary Scrolls (175K)",
           variantSortOrder: 7,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(800),
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 2, unit_price: 180_000 },
-            { min_qty: 3, unit_price: 175_000 },
+            { min_qty: 2, unit_price: 170_000 },
+            { min_qty: 3, unit_price: 165_000 },
           ],
           shortDescription:
-            "Gift gói 5x Legendary Scrolls (800 R$) ép phù phép Enchant vũ khí tại Sea 3. Mua nhiều còn 180K (x2) / 175K (x3).",
+            "Gift gói 5x Legendary Scrolls (800 R$) ép phù phép Enchant vũ khí tại Sea 3. Mua nhiều còn 170K (x2) / 165K (x3).",
           description: buildGiftItemDescription({
             title: "5x Legendary Scrolls (Cuộn Phù Phép Huyền Thoại · Gói Robux Shop)",
             robuxCost: 800,
@@ -3991,7 +3999,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-item-mythical-scrolls-3x",
           name: "Vật Phẩm Robux · 3x Mythical Scrolls (1.500 R$)",
-          variantLabel: "3x Mythical Scrolls (345K)",
+          variantLabel: "3x Mythical Scrolls (330K)",
           variantSortOrder: 8,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(1_500),
@@ -3999,11 +4007,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
-            { min_qty: 2, unit_price: 335_000 },
-            { min_qty: 3, unit_price: 325_000 },
+            { min_qty: 2, unit_price: 320_000 },
+            { min_qty: 3, unit_price: 310_000 },
           ],
           shortDescription:
-            "Gift gói 3x Mythical Scrolls (1.500 R$) tỷ lệ cao ra Blessing / Curse cực mạnh cho Kiếm & Súng. Mua nhiều còn 335K (x2) / 325K (x3).",
+            "Gift gói 3x Mythical Scrolls (1.500 R$) tỷ lệ cao ra Blessing / Curse cực mạnh cho Kiếm & Súng. Mua nhiều còn 320K (x2) / 310K (x3).",
           description: buildGiftItemDescription({
             title: "3x Mythical Scrolls (Cuộn Phù Phép Thần Thoại · Gói Robux Shop)",
             robuxCost: 1_500,
@@ -4021,7 +4029,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-item-2x-exp-1h",
           name: "Vật Phẩm Robux · 2x EXP (1 Giờ · 99 R$)",
-          variantLabel: "2x EXP 1 Giờ (25K)",
+          variantLabel: "2x EXP 1 Giờ (20K)",
           variantSortOrder: 9,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(99),
@@ -4046,15 +4054,15 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-item-2x-exp-6h",
           name: "Vật Phẩm Robux · 2x EXP (6 Giờ · 450 R$)",
-          variantLabel: "2x EXP 6 Giờ (105K)",
+          variantLabel: "2x EXP 6 Giờ (100K)",
           variantSortOrder: 10,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(450),
           gameServiceType: "item",
           allowMultiQuantity: true,
-          volumeTiers: [{ min_qty: 2, unit_price: 100_000 }],
+          volumeTiers: [{ min_qty: 2, unit_price: 95_000 }],
           shortDescription:
-            "Gift 2x EXP trong 6 giờ (450 R$) — tối ưu cho các phiên cày cấp liên tục. Mua x2 còn 100K/gói.",
+            "Gift 2x EXP trong 6 giờ (450 R$) — tối ưu cho các phiên cày cấp liên tục. Mua x2 còn 95K/gói.",
           description: buildGiftItemDescription({
             title: "2x EXP · 6 Giờ",
             robuxCost: 450,
@@ -4072,15 +4080,15 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-item-2x-exp-12h",
           name: "Vật Phẩm Robux · 2x EXP (12 Giờ · 850 R$)",
-          variantLabel: "2x EXP 12 Giờ (195K)",
+          variantLabel: "2x EXP 12 Giờ (185K)",
           variantSortOrder: 11,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(850),
           gameServiceType: "item",
           allowMultiQuantity: true,
-          volumeTiers: [{ min_qty: 2, unit_price: 185_000 }],
+          volumeTiers: [{ min_qty: 2, unit_price: 178_000 }],
           shortDescription:
-            "Gift 2x EXP trong 12 giờ (850 R$) — gói x2 kinh nghiệm dài nhất trong shop. Mua x2 còn 185K/gói.",
+            "Gift 2x EXP trong 12 giờ (850 R$) — gói x2 kinh nghiệm dài nhất trong shop. Mua x2 còn 178K/gói.",
           description: buildGiftItemDescription({
             title: "2x EXP · 12 Giờ",
             robuxCost: 850,
@@ -4192,20 +4200,20 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "199 Robux (Rate 23K)" }],
+          customSpecs: [{ label: "Giá game", value: "199 Robux (Rate 22K)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
           slug: "bf-chromatic-box-x3",
           name: "Gói Update 2026 · Hộp Quay Thưởng Sắc Màu x3 Lượt (575 R$)",
-          variantLabel: "Hộp Quay Sắc Màu x3 (130K)",
+          variantLabel: "Hộp Quay Sắc Màu x3 (125K)",
           variantSortOrder: 16,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(575),
           gameServiceType: "item",
           allowMultiQuantity: true,
           shortDescription:
-            "Gift 3 lượt quay Hộp Thưởng Sắc Màu (575 R$) qua Username — giá tròn 130K.",
+            "Gift 3 lượt quay Hộp Thưởng Sắc Màu (575 R$) qua Username — giá tròn 125K.",
           description: buildGiftItemDescription({
             title: "Hộp Quay Thưởng Sắc Màu x3 Lượt",
             robuxCost: 575,
@@ -4217,20 +4225,20 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "575 Robux (Rate 23K)" }],
+          customSpecs: [{ label: "Giá game", value: "575 Robux (Rate 22K)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
           slug: "bf-chromatic-box-x10",
           name: "Gói Update 2026 · Hộp Quay Thưởng Sắc Màu x10 Lượt (1.699 R$)",
-          variantLabel: "Hộp Quay Sắc Màu x10 (390K)",
+          variantLabel: "Hộp Quay Sắc Màu x10 (375K)",
           variantSortOrder: 17,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(1_699),
           gameServiceType: "item",
           allowMultiQuantity: true,
           shortDescription:
-            "Gift 10 lượt quay Hộp Thưởng Sắc Màu (1.699 R$) qua Username — giá tròn 390K.",
+            "Gift 10 lượt quay Hộp Thưởng Sắc Màu (1.699 R$) qua Username — giá tròn 375K.",
           description: buildGiftItemDescription({
             title: "Hộp Quay Thưởng Sắc Màu x10 Lượt",
             robuxCost: 1_699,
@@ -4242,13 +4250,13 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "1.699 Robux (Rate 23K)" }],
+          customSpecs: [{ label: "Giá game", value: "1.699 Robux (Rate 22K)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
       ],
     },
 
-    // 13. TRÁI ÁC QUỶ VĨNH VIỄN (35 TRÁI TỪ FLAME 550R$ → DRAGON 5.000R$ · BỎ SPIKE · RATE 23K TRÒN 5/0) — 35 gói
+    // 13. TRÁI ÁC QUỶ VĨNH VIỄN (35 TRÁI TỪ FLAME 550R$ → DRAGON 5.000R$ · BỎ SPIKE · RATE 22K→21K TRÒN 5/0) — 35 gói
     {
       id: "bf_perm_fruits",
       variantGroup: "bf-perm-fruits",
@@ -4262,7 +4270,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-perm-fruits-4.webp",
       ],
       summary:
-        "Đủ 35 Trái Vĩnh Viễn mới nhất (từ Flame 125K → Dragon 1.150K, cập nhật Perm Venom Rework 3.500R$ = 805K, toàn bộ tròn đuôi 5/0 theo rate 23K/100R$).",
+        "Đủ 35 Trái Vĩnh Viễn mới nhất (từ Flame 120K → Dragon 1.050K, Perm Venom Rework 3.500R$ = 735K, toàn bộ tròn đuôi 5/0 theo rate 22K→21K/100R$).",
       accentTone: "indigo",
       sortOrderBase: 300,
       packages: [
@@ -4279,8 +4287,8 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           badgeText: "35 TRÁI PERM",
           isFeatured: true,
           customSpecs: [
-            { label: "35 Trái Perm", value: "Flame 125K → Dragon 1.150K" },
-            { label: "Hình thức", value: "Gift Username · Rate 23K tròn 5/0" },
+            { label: "35 Trái Perm", value: "Flame 120K → Dragon 1.050K" },
+            { label: "Hình thức", value: "Gift Username · Rate 22K→21K tròn 5/0" },
           ],
         }),
         createPermFruitPackage({

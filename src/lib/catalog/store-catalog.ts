@@ -577,10 +577,43 @@ export async function getPublicCategories(): Promise<Category[]> {
   return getPublicCategoriesDeduped();
 }
 
+export async function getPublicCategoryProductCounts(): Promise<
+  Record<string, number>
+> {
+  "use cache";
+  cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG);
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+
+  const supabase = getAnonSupabase();
+  if (!supabase || typeof supabase.rpc !== "function") {
+    return {};
+  }
+
+  try {
+    const res = await supabase.rpc("get_store_hub_counts");
+    if (res.error || !res.data || typeof res.data !== "object") {
+      return {};
+    }
+    const payload = res.data as {
+      category_counts?: Record<string, unknown>;
+    };
+    const out: Record<string, number> = {};
+    if (payload.category_counts && typeof payload.category_counts === "object") {
+      for (const [k, v] of Object.entries(payload.category_counts)) {
+        const n = Number(v);
+        if (Number.isFinite(n) && n > 0) out[k] = n;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG, CATALOG_RECENT_SALES_TAG);
-  cacheLife("minutes");
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
 
   const snapshotAtMs = Date.now();
   const supabase = getAnonSupabase();
@@ -1108,7 +1141,7 @@ async function getFilteredStoreCatalogCached(
 ): Promise<FilteredStoreCatalogResult> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG);
-  cacheLife("minutes");
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   return queryFilteredStoreCatalog(filters);
 }
 

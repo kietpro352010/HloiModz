@@ -169,8 +169,8 @@ export function HomeLoopMarquee({
 
   const serviceLoopChips: TickerChip[] = [
     { id: "svc-robux", badge: "23K → 19.5K", label: "Robux 120h Chính Hãng", href: "/store?q=Robux" },
-    { id: "svc-gp", badge: "TỪ 25K", label: "18 Gamepass & Bundle 2026", href: "/store?q=Gamepass" },
-    { id: "svc-perm", badge: "TỪ 125K", label: "35 Trái Vĩnh Viễn (≥500R$)", href: "/store?q=Tr%C3%A1i%20V%C4%A9nh%20Vi%E1%BB%85n" },
+    { id: "svc-gp", badge: "TỪ 20K", label: "18 Gamepass & Bundle 2026", href: "/store?q=Gamepass" },
+    { id: "svc-perm", badge: "TỪ 120K", label: "35 Trái Vĩnh Viễn (≥500R$)", href: "/store?q=Tr%C3%A1i%20V%C4%A9nh%20Vi%E1%BB%85n" },
     { id: "svc-ruong", badge: "TỪ 20K", label: "21 Trái Lưu Trữ Trong Rương", href: "/store?q=Tr%C3%A1i%20R%C6%B0%C6%A1ng" },
     { id: "svc-lv", badge: "TỪ 45K", label: "Cày Level & NV Ẩn 2800–3000", href: "/store?q=Level" },
     { id: "svc-beli", badge: "TỪ 25K", label: "Cày Beli & Fragment", href: "/store?q=Beli" },

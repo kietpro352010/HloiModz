@@ -383,6 +383,7 @@ export function ProductGallery({
                       src={withLocalCatalogAssetVersion(item.url)}
                       alt={`${productName} thumbnail ${index + 1}`}
                       fill
+                      loading="eager"
                       sizes="(max-width: 640px) 25vw, 120px"
                       className="object-cover"
                     />

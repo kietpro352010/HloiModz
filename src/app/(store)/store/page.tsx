@@ -10,8 +10,8 @@ import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
 import {
   getFilteredStoreCatalog,
-  getHomeCatalogSnapshot,
   getPublicCategories,
+  getPublicCategoryProductCounts,
 } from "@/lib/catalog/store-catalog";
 import { groupStoreProductsBySection } from "@/lib/game/store-sections";
 import {
@@ -214,7 +214,7 @@ async function StoreCatalogContent({
   const maxPriceStr = maxPrice !== null ? String(maxPrice) : "";
   const pageParam = readSingleParam(params, "page");
 
-  const [result, homeSnapshot, baseUrl] = await Promise.all([
+  const [result, categoryCounts, baseUrl] = await Promise.all([
     getFilteredStoreCatalog({
       q,
       categorySlug,
@@ -226,17 +226,16 @@ async function StoreCatalogContent({
       maxPrice,
       pageParam,
     }),
-    getHomeCatalogSnapshot(),
+    getPublicCategoryProductCounts(),
     resolveRuntimeSiteBaseUrl(),
   ]);
 
-  const hasCategoryCounts =
-    Object.keys(homeSnapshot.categoryCounts).length > 0;
+  const hasCategoryCounts = Object.keys(categoryCounts).length > 0;
   const rawFilterCategories = result.categories
     .filter(
       (c) =>
         !hasCategoryCounts ||
-        (homeSnapshot.categoryCounts[c.id] ?? 0) > 0 ||
+        (categoryCounts[c.id] ?? 0) > 0 ||
         c.slug === categorySlug
     )
     .map((c) => ({

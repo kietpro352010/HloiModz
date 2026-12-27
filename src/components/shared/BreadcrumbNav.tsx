@@ -11,6 +11,7 @@ export interface BreadcrumbItem {
   label: string;
   displayLabel?: React.ReactNode;
   href?: string;
+  hideOnMobile?: boolean;
 }
 
 export interface BreadcrumbNavProps {
@@ -64,14 +65,24 @@ export function BreadcrumbNav({
           {items.map((item, index) => {
             const isLast = index === items.length - 1;
             const isFirst = index === 0;
+            const hasVisiblePrevOnMobile = items
+              .slice(0, index)
+              .some((prev) => !prev.hideOnMobile);
+            const hideChevronOnMobile =
+              Boolean(item.hideOnMobile) || !hasVisiblePrevOnMobile;
             return (
               <Fragment key={`${item.label}-${index}`}>
                 {index > 0 && (
-                  <li aria-hidden="true" className="shrink-0 text-slate-400 dark:text-slate-500 select-none">
+                  <li
+                    aria-hidden="true"
+                    className={`shrink-0 text-slate-400 dark:text-slate-500 select-none${hideChevronOnMobile ? " max-sm:hidden" : ""}`}
+                  >
                     <ChevronRight className="h-3.5 w-3.5" />
                   </li>
                 )}
-                <li className={isLast ? "min-w-0" : "shrink-0"}>
+                <li
+                  className={`${isLast ? "min-w-0" : "shrink-0"}${item.hideOnMobile ? " max-sm:hidden" : ""}`}
+                >
                   {item.href && !isLast ? (
                     <Link
                       href={item.href}

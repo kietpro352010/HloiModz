@@ -37,7 +37,7 @@ import { evaluateStaffAccess } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getCachedRecentAnonymizedSales } from "@/lib/catalog/store-catalog";
-import { getLiveSiteSettings, getSiteSettings } from "@/lib/settings/site-settings";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { RecentAnonymizedSale, UserNotification } from "@/lib/supabase/types";
 import type { SiteSettings } from "@/lib/validation/settings";
@@ -213,7 +213,7 @@ async function StoreDynamicWidgets({
 }) {
   const [ctx, liveSettings] = await Promise.all([
     getOptionalAuthContextFast(),
-    getLiveSiteSettings(),
+    getSiteSettings(),
   ]);
   const isStaff = ctx ? evaluateStaffAccess(ctx.profile).ok : false;
   const effectiveShowRecentSales = Boolean(

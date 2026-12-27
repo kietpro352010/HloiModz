@@ -1085,13 +1085,14 @@ async function ProductDetailContent({
           <BreadcrumbNav
             baseUrl={baseUrl}
             items={[
-              { label: "Trang chủ", href: "/" },
+              { label: "Trang chủ", href: "/", hideOnMobile: true },
               { label: "Cửa hàng", href: "/store" },
               ...(category
                 ? [
                     {
                       label: category.name,
                       href: `/store?category=${encodeURIComponent(category.slug)}`,
+                      hideOnMobile: true,
                     },
                   ]
                 : []),
