@@ -17,6 +17,7 @@ export interface RobloxVerifiedProfile {
   displayName: string;
   hasVerifiedBadge: boolean;
   avatarUrl: string | null;
+  avatarDataUrl?: string | null;
 }
 
 export interface RobloxUsernameVerifyCardProps {
@@ -38,6 +39,7 @@ export function RobloxUsernameVerifyCard({
   >("idle");
   const [verifiedFor, setVerifiedFor] = useState("");
   const [profile, setProfile] = useState<RobloxVerifiedProfile | null>(null);
+  const [avatarFailedForId, setAvatarFailedForId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -72,6 +74,7 @@ export function RobloxUsernameVerifyCard({
     setStatus("loading");
     setVerifiedFor(firstLine);
     setProfile(null);
+    setAvatarFailedForId(null);
     setMessage(null);
 
     try {
@@ -167,21 +170,28 @@ export function RobloxUsernameVerifyCard({
           className="flex items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-2.5 py-2 text-xs dark:border-emerald-500/35 dark:bg-emerald-500/15"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            {effectiveProfile.avatarUrl ? (
-              <Image
-                src={effectiveProfile.avatarUrl}
-                alt={`Avatar Roblox của ${effectiveProfile.username}`}
-                width={40}
-                height={40}
-                unoptimized
-                referrerPolicy="no-referrer"
-                className="h-10 w-10 shrink-0 rounded-full border border-emerald-300 bg-white object-cover shadow-2xs dark:border-emerald-500/40 dark:bg-[#0D1321]"
-              />
-            ) : (
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-300 bg-white text-emerald-700 dark:border-emerald-500/40 dark:bg-[#0D1321] dark:text-emerald-300">
-                <UserRound className="h-5 w-5" aria-hidden="true" />
-              </span>
-            )}
+            {(() => {
+              const avatarSrc =
+                effectiveProfile.avatarDataUrl || effectiveProfile.avatarUrl;
+              const showAvatarImg =
+                Boolean(avatarSrc) && avatarFailedForId !== effectiveProfile.id;
+              return showAvatarImg && avatarSrc ? (
+                <Image
+                  src={avatarSrc}
+                  alt={`Avatar Roblox của ${effectiveProfile.username}`}
+                  width={40}
+                  height={40}
+                  unoptimized
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailedForId(effectiveProfile.id)}
+                  className="h-10 w-10 shrink-0 rounded-full border border-emerald-300 bg-white object-cover shadow-2xs dark:border-emerald-500/40 dark:bg-[#0D1321]"
+                />
+              ) : (
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-300 bg-white text-emerald-700 dark:border-emerald-500/40 dark:bg-[#0D1321] dark:text-emerald-300">
+                  <UserRound className="h-5 w-5" aria-hidden="true" />
+                </span>
+              );
+            })()}
             <div className="min-w-0">
               <p className="flex items-center gap-1 truncate font-bold text-slate-900 dark:text-white">
                 <span className="truncate">{effectiveProfile.displayName}</span>

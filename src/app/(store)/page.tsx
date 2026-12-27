@@ -1095,8 +1095,12 @@ export default async function HomePage() {
                 <p className="font-bold text-slate-900 dark:text-white">
                   Thu mua Trái Mythical giá tốt (Dragon · Kitsune · Magnet · Yeti)
                 </p>
-                <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
-                  Cần bán trái dư trong rương? Nhắn Zalo chính chủ 0338.847.237 để báo giá nhanh.
+                <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                  Cần bán trái dư trong rương? Nhắn Zalo chính chủ{" "}
+                  <strong className="whitespace-nowrap font-semibold text-amber-800 dark:text-amber-200">
+                    0338.847.237
+                  </strong>{" "}
+                  để báo giá nhanh.
                 </p>
               </div>
             </div>

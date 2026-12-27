@@ -7,6 +7,8 @@ const ROBLOX_USERS_ENDPOINT = "https://users.roblox.com/v1/usernames/users";
 const ROBLOX_THUMBNAILS_ENDPOINT =
   "https://thumbnails.roblox.com/v1/users/avatar-headshot";
 const UPSTREAM_TIMEOUT_MS = 4_500;
+const AVATAR_TIMEOUT_MS = 3_000;
+const MAX_AVATAR_BYTES = 65_536;
 const CACHE_TTL_FOUND_MS = 5 * 60 * 1_000;
 const CACHE_TTL_NOT_FOUND_MS = 90 * 1_000;
 const MAX_CACHE_ENTRIES = 1_000;
@@ -17,6 +19,7 @@ export interface RobloxLookupUser {
   displayName: string;
   hasVerifiedBadge: boolean;
   avatarUrl: string | null;
+  avatarDataUrl: string | null;
 }
 
 interface RobloxLookupCacheEntry {
@@ -52,6 +55,71 @@ export function isSafeRobloxAvatarUrl(rawUrl: unknown): rawUrl is string {
     return host === "rbxcdn.com" || host.endsWith(".rbxcdn.com");
   } catch {
     return false;
+  }
+}
+
+export function detectAvatarMimeFromMagicBytes(buf: Uint8Array): string | null {
+  if (buf.length < 12) return null;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return "image/jpeg";
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+async function fetchRobloxAvatarDataUrl(
+  avatarUrl: string
+): Promise<string | null> {
+  if (!isSafeRobloxAvatarUrl(avatarUrl)) return null;
+  try {
+    const imgRes = await fetch(avatarUrl, {
+      method: "GET",
+      headers: { Accept: "image/png,image/webp,image/jpeg" },
+      redirect: "error",
+      signal: AbortSignal.timeout(AVATAR_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!imgRes.ok) return null;
+    const contentLenHeader = Number(imgRes.headers.get("content-length") ?? "0");
+    if (Number.isFinite(contentLenHeader) && contentLenHeader > MAX_AVATAR_BYTES) {
+      return null;
+    }
+    const arrayBuf = await imgRes.arrayBuffer();
+    if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > MAX_AVATAR_BYTES) {
+      return null;
+    }
+    const bytes = new Uint8Array(arrayBuf);
+    const mime = detectAvatarMimeFromMagicBytes(bytes);
+    if (!mime) return null;
+    return `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+  } catch {
+    return null;
   }
 }
 
@@ -245,6 +313,7 @@ export async function POST(request: NextRequest) {
     }
 
     let avatarUrl: string | null = null;
+    let avatarDataUrl: string | null = null;
     try {
       const thumbUrl = `${ROBLOX_THUMBNAILS_ENDPOINT}?userIds=${hit.id}&size=150x150&format=Png&isCircular=true`;
       const thumbRes = await fetch(thumbUrl, {
@@ -262,11 +331,13 @@ export async function POST(request: NextRequest) {
         const firstThumb = thumbList[0];
         if (firstThumb && isSafeRobloxAvatarUrl(firstThumb.imageUrl)) {
           avatarUrl = firstThumb.imageUrl.trim();
+          avatarDataUrl = await fetchRobloxAvatarDataUrl(avatarUrl);
         }
       }
     } catch {
       // Avatar fetch is best-effort; user identity is already verified
       avatarUrl = null;
+      avatarDataUrl = null;
     }
 
     const resolvedUser: RobloxLookupUser = {
@@ -278,6 +349,7 @@ export async function POST(request: NextRequest) {
           : hit.name.trim(),
       hasVerifiedBadge: hit.hasVerifiedBadge === true,
       avatarUrl,
+      avatarDataUrl,
     };
 
     setCachedEntry(
