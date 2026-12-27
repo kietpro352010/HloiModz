@@ -326,7 +326,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
         <div
           aria-label="Lọc theo trạng thái đơn hàng"
-          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
+          className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
         >
           {filterChips.map((chip) => {
             const isActive =
@@ -337,7 +337,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               <Link
                 key={chip.key}
                 href={buildOrdersHref(chip.key, searchQuery, 1)}
-                className={`inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:min-h-9 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
+                className={`inline-flex h-8.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:min-h-9 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
                   isActive
                     ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 font-semibold text-[var(--accent-primary)]"
                     : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300"

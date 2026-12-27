@@ -50,6 +50,7 @@ import {
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
 import { RobloxUsernameVerifyCard } from "@/components/store/RobloxUsernameVerifyCard";
+import { formatCleanVariantLabel } from "@/components/store/ProductVariantPicker";
 import {
   broadcastWalletBalanceSync,
   subscribeWalletBalanceSync,
@@ -1647,7 +1648,7 @@ export function CartPageClient({
                         </Link>
                         {item.variantLabel && (
                           <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
-                            Gói: {item.variantLabel}
+                            Gói: {formatCleanVariantLabel(item.variantLabel)}
                           </span>
                         )}
                         {isItemUnavailable && (
@@ -1795,7 +1796,7 @@ export function CartPageClient({
                             isSensitiveServiceField(f.id, f.label)
                           ) && (
                             <p className="text-[10.5px] text-slate-600 dark:text-slate-300">
-                              Mật khẩu &amp; mã bảo mật không lưu trên trình duyệt — nếu bạn vừa chuyển sang trang Nạp ví rồi quay lại, hãy nhập lại trước khi thanh toán.
+                              Mật khẩu &amp; 2FA được che bảo mật, không lưu tạm trên trình duyệt.
                             </p>
                           )}
                         </div>

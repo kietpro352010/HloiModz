@@ -376,15 +376,17 @@ export default async function SupportPage() {
   const allChannels = [...coreChannels, ...optionalChannels];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3.5 px-3 py-3.5 sm:space-y-6 sm:px-6 sm:py-10">
-      <BreadcrumbNav
-        items={[
-          { label: "Trang chủ", href: "/" },
-          { label: "Trung tâm hỗ trợ" },
-        ]}
-        baseUrl={baseUrl}
-        includeJsonLd
-      />
+    <div className="mx-auto max-w-6xl space-y-3 px-3 py-3 sm:space-y-5 sm:px-6 sm:py-7">
+      <div className="hidden sm:block">
+        <BreadcrumbNav
+          items={[
+            { label: "Trang chủ", href: "/" },
+            { label: "Trung tâm hỗ trợ" },
+          ]}
+          baseUrl={baseUrl}
+          includeJsonLd
+        />
+      </div>
 
       {/* Support Hero Header */}
       <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-3.5 sm:p-7">

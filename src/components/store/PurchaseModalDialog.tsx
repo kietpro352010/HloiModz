@@ -60,6 +60,7 @@ import {
 } from "@/components/store/PurchaseModal";
 import { RobloxUsernameVerifyCard } from "@/components/store/RobloxUsernameVerifyCard";
 import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
+import { formatCleanVariantLabel } from "@/components/store/ProductVariantPicker";
 import { buildShopQrImageUrls } from "@/lib/payments/vietqr";
 import type { Deposit } from "@/lib/supabase/types";
 import type { BankInfoSettings } from "@/lib/validation/settings";
@@ -1145,7 +1146,7 @@ export default function PurchaseModalDialog({
             }
             className={PURCHASE_DIALOG_PANEL_CLASS}
           >
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-3.5">
               <div>
                 <h2
                   id={titleId}
@@ -1234,7 +1235,7 @@ export default function PurchaseModalDialog({
               {gameServiceType && gameServiceType !== "other" && (
                 <div
                   data-testid="purchase-game-safety-box"
-                  className={`rounded-xl border px-3 py-2.5 text-[11.5px] leading-relaxed ${
+                  className={`rounded-xl border px-3 py-2 text-[11px] leading-snug ${
                     gameServiceType === "boosting"
                       ? "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-100"
                       : gameServiceType === "item"
@@ -1243,30 +1244,22 @@ export default function PurchaseModalDialog({
                   }`}
                 >
                   {gameServiceType === "boosting" ? (
-                    <div className="space-y-1">
-                      {activeServicePrerequisite && (
-                        <p className="font-semibold">
-                          Điều kiện: {activeServicePrerequisite}
-                        </p>
-                      )}
-                      <p>
-                        Mật khẩu &amp; Mã dự phòng (2FA) được che kín, không lưu tạm trên trình duyệt.{" "}
-                        <strong>Không đăng nhập game</strong> khi đơn ở trạng thái <strong>Đang cày</strong>.
-                      </p>
-                    </div>
+                    <p>
+                      {activeServicePrerequisite ? (
+                        <>
+                          <strong>Điều kiện:</strong> {activeServicePrerequisite} ·{" "}
+                        </>
+                      ) : null}
+                      <strong>Không vào game</strong> khi đơn đang cày (mật khẩu che bảo mật).
+                    </p>
                   ) : gameServiceType === "item" ? (
-                    <div className="space-y-1">
-                      <p className="font-semibold">
-                        Gift qua Username / Game ID (UID) — KHÔNG yêu cầu mật khẩu.
-                      </p>
-                      {activeServicePrerequisite && (
-                        <p>Điều kiện: {activeServicePrerequisite}</p>
-                      )}
-                    </div>
+                    <p>
+                      <strong>Chỉ cần Username Roblox</strong> — không cần mật khẩu
+                      {activeServicePrerequisite ? ` · ${activeServicePrerequisite}` : ""}.
+                    </p>
                   ) : (
                     <p>
-                      Trả <strong>TK | MK</strong> tự động ngay tại Đơn hàng. Sau khi đăng nhập hãy{" "}
-                      <strong>đổi mật khẩu &amp; bật 2FA ngay</strong>.
+                      Trả <strong>TK | MK</strong> tự động ngay tại Đơn hàng — đổi mật khẩu &amp; bật 2FA ngay sau khi nhận.
                     </p>
                   )}
                 </div>
@@ -1292,7 +1285,7 @@ export default function PurchaseModalDialog({
                   </p>
                   {activeVariantLabel?.trim() && (
                     <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
-                      Gói: {activeVariantLabel.trim()}
+                      Gói: {formatCleanVariantLabel(activeVariantLabel.trim())}
                     </span>
                   )}
                 </div>
@@ -1322,7 +1315,9 @@ export default function PurchaseModalDialog({
                             },
                             1
                           ).unitPrice;
-                          const sibLabel = sib.variant_label.trim() || sib.name;
+                          const sibLabel = formatCleanVariantLabel(
+                            sib.variant_label.trim() || sib.name
+                          );
                           return (
                             <button
                               key={sib.id}
@@ -1365,7 +1360,9 @@ export default function PurchaseModalDialog({
                             },
                             1
                           ).unitPrice;
-                          const sibLabel = sib.variant_label.trim() || sib.name;
+                          const sibLabel = formatCleanVariantLabel(
+                            sib.variant_label.trim() || sib.name
+                          );
                           return (
                             <option key={sib.id} value={sib.id}>
                               {sibLabel} — {sibPrice.toLocaleString("vi-VN")} ₫
@@ -1398,7 +1395,7 @@ export default function PurchaseModalDialog({
                 </div>
               </div>
 
-              <div className="vault-surface rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <span className="block text-xs font-medium text-slate-800">
@@ -1408,18 +1405,18 @@ export default function PurchaseModalDialog({
                       {isServiceMode
                         ? activeHasFiniteStock
                           ? `Kho còn ${activeAvailableKeys} suất`
-                          : "Không giới hạn tồn kho"
+                          : "Tùy chỉnh số suất"
                         : isManualMode
                           ? activeHasFiniteStock
-                            ? `Kho còn ${activeAvailableKeys} suất · Giao thủ công`
-                            : "Không giới hạn tồn kho (Giao thủ công)"
+                            ? `Kho còn ${activeAvailableKeys} suất`
+                            : "Tùy chỉnh số lượng"
                           : activeIsFixedAuto
                             ? activeHasFiniteStock
-                              ? `Kho còn ${activeAvailableKeys} suất · Giao tự động tức thì`
-                              : "Không giới hạn tồn kho (Giao tự động tức thì)"
+                              ? `Kho còn ${activeAvailableKeys} suất`
+                              : "Giao tự động tức thì"
                             : effectiveAllowPreorder
-                              ? `Kho sẵn ${activeAvailableKeys} sản phẩm · Hỗ trợ Đặt trước`
-                              : `Kho còn ${activeAvailableKeys} sản phẩm`}
+                              ? `Sẵn ${activeAvailableKeys} · Hỗ trợ đặt trước`
+                              : `Kho còn ${activeAvailableKeys} SP`}
                     </span>
                   </div>
                   {effectiveMax === 1 ? (
@@ -1572,32 +1569,39 @@ export default function PurchaseModalDialog({
               </div>
 
               {isServiceMode && (
-                <div className="space-y-3 rounded-xl border border-sky-200 bg-cyan-500/5 p-3.5">
-                  <div className="flex items-start gap-2 text-xs text-sky-700">
-                    <Wrench
-                      className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="font-semibold">
-                        Thông tin cần cung cấp khi đặt đơn
-                      </p>
+                <div className="space-y-2.5 rounded-xl border border-sky-200 bg-cyan-500/5 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-sky-700">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <Wrench
+                        className="h-3.5 w-3.5 shrink-0 text-cyan-500"
+                        aria-hidden="true"
+                      />
+                      <span>Thông tin nhận đơn</span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {activeServiceFields.some((f) =>
+                        isSensitiveServiceField(f.id, f.label)
+                      ) && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/35 dark:bg-[#111A2E] dark:text-sky-300">
+                          <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                          <span>Che bảo mật</span>
+                        </span>
+                      )}
                       {(activeSlaLabel || activeSlaHours) && (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-sky-700">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-sky-700">
                           <Clock className="h-3 w-3" aria-hidden="true" />
                           <span>
-                            {activeSlaLabel ||
-                              `Dự kiến xử lý trong ${activeSlaHours} giờ — quá giờ có thể hủy đơn để hoàn tiền về ví`}
+                            {activeSlaLabel || `~${activeSlaHours} giờ`}
                           </span>
-                        </p>
-                      )}
-                      {clampedQuantity > 1 && activeServiceFields.length > 0 && (
-                        <p className="mt-1 text-[11px] text-sky-700 opacity-90">
-                          Bạn đang đặt x{clampedQuantity} suất: nếu mỗi suất áp dụng cho tài khoản khác nhau, hãy ghi rõ danh sách từng suất ở ô Ghi chú bên dưới.
-                        </p>
+                        </span>
                       )}
                     </div>
                   </div>
+                  {clampedQuantity > 1 && activeServiceFields.length > 0 && (
+                    <p className="text-[11px] text-sky-700 opacity-90">
+                      Đặt x{clampedQuantity} suất cho nhiều tài khoản khác nhau? Ghi rõ từng tài khoản ở mục Ghi chú bên dưới.
+                    </p>
+                  )}
 
                   {activeServiceFields.map((field) => {
                     const fieldInputId = `${baseId}-sf-${field.id}`;
@@ -1834,12 +1838,6 @@ export default function PurchaseModalDialog({
                             }}
                           />
                         )}
-                        {inputAttrs.isSensitive && !showErr && (
-                          <p className="inline-flex items-center gap-1 text-[10.5px] text-sky-700 dark:text-sky-300">
-                            <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                            <span>Che bảo mật · Không lưu trên trình duyệt</span>
-                          </p>
-                        )}
                         {showErr && validationErr && (
                           <div id={fieldErrId} className="space-y-1">
                             <p role="alert" className="text-[11px] text-rose-700">
@@ -1919,89 +1917,124 @@ export default function PurchaseModalDialog({
               )}
 
               {isDeferredFulfillment && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor={noteId}
-                      className="text-xs font-medium text-slate-800"
-                    >
-                      {gameServiceType === "boosting"
-                        ? "Ghi chú cho Shop / Thợ cày (không bắt buộc)"
-                        : "Ghi chú thêm cho Shop (không bắt buộc)"}
-                    </label>
-                    <span className="font-mono text-[10px] text-slate-500 tabular-nums">
-                      {customerNote.length}/500
+                <details
+                  open={customerNote.trim().length > 0 ? true : undefined}
+                  className="group rounded-xl border border-slate-200/90 bg-[var(--bg-primary)] px-3 py-2 dark:border-[#272D3D]"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-0.5 text-xs font-medium text-slate-700 hover:text-[var(--accent-primary)] dark:text-slate-200 [&::-webkit-details-marker]:hidden">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Plus className="h-3.5 w-3.5 text-[var(--accent-primary)] group-open:hidden" aria-hidden="true" />
+                      <Minus className="hidden h-3.5 w-3.5 text-slate-400 group-open:inline" aria-hidden="true" />
+                      <span>
+                        {gameServiceType === "boosting"
+                          ? "Thêm ghi chú cho thợ cày (tùy chọn)"
+                          : "Thêm ghi chú cho Shop (tùy chọn)"}
+                      </span>
                     </span>
+                    <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                      {customerNote.length > 0 ? `${customerNote.length}/500` : "Mở"}
+                    </span>
+                  </summary>
+                  <div className="mt-2 space-y-2 border-t border-slate-200/70 pt-2 dark:border-[#272D3D]">
+                    {quickNoteChips.length > 0 && (
+                      <div
+                        data-testid="purchase-quick-note-chips"
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {quickNoteChips.map((chip) => {
+                          const active = hasQuickNoteChip(
+                            customerNote,
+                            chip.text
+                          );
+                          return (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              disabled={isPending}
+                              aria-pressed={active}
+                              onClick={() =>
+                                setCustomerNote((prev) =>
+                                  toggleQuickNoteChip(prev, chip.text)
+                                )
+                              }
+                              className={`inline-flex min-h-7 items-center rounded-lg border px-2 py-0.5 text-[11px] font-medium transition active:scale-[0.98] ${
+                                active
+                                  ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)] dark:bg-blue-500/20 dark:text-blue-200"
+                                  : "border-slate-200 bg-[var(--bg-secondary)] text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-[#272D3D] dark:text-slate-300"
+                              }`}
+                            >
+                              {active ? `✓ ${chip.label}` : `+ ${chip.label}`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <label htmlFor={noteId} className="visually-hidden">
+                      Ghi chú thêm cho Shop
+                    </label>
+                    <textarea
+                      id={noteId}
+                      rows={2}
+                      maxLength={500}
+                      disabled={isPending}
+                      value={customerNote}
+                      onChange={(e) => setCustomerNote(e.target.value)}
+                      placeholder="Nhập yêu cầu riêng (hoặc bấm chọn nhanh các gợi ý phía trên)..."
+                      className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
+                    />
                   </div>
-                  {quickNoteChips.length > 0 && (
-                    <div
-                      data-testid="purchase-quick-note-chips"
-                      className="flex flex-wrap gap-1.5"
-                    >
-                      {quickNoteChips.map((chip) => {
-                        const active = hasQuickNoteChip(
-                          customerNote,
-                          chip.text
-                        );
-                        return (
-                          <button
-                            key={chip.id}
-                            type="button"
-                            disabled={isPending}
-                            aria-pressed={active}
-                            onClick={() =>
-                              setCustomerNote((prev) =>
-                                toggleQuickNoteChip(prev, chip.text)
-                              )
-                            }
-                            className={`inline-flex min-h-7 items-center rounded-lg border px-2 py-0.5 text-[11px] font-medium transition active:scale-[0.98] ${
-                              active
-                                ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)] dark:bg-blue-500/20 dark:text-blue-200"
-                                : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-[#272D3D] dark:text-slate-300"
-                            }`}
-                          >
-                            {active ? `✓ ${chip.label}` : `+ ${chip.label}`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <textarea
-                    id={noteId}
-                    rows={2}
-                    maxLength={500}
-                    disabled={isPending}
-                    value={customerNote}
-                    onChange={(e) => setCustomerNote(e.target.value)}
-                    placeholder="Nhập yêu cầu riêng (hoặc bấm chọn nhanh các gợi ý phía trên)..."
-                    className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
-                  />
-                </div>
+                </details>
               )}
 
-              <div className="vault-surface space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor={couponInputId}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800"
-                  >
+              <details
+                open={
+                  publicCoupons.length > 0 ||
+                  Boolean(appliedCoupon) ||
+                  Boolean(couponMsg) ||
+                  couponInput.trim().length > 0
+                    ? true
+                    : undefined
+                }
+                className="group vault-surface rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 dark:border-[#272D3D]"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-0.5 text-xs font-medium text-slate-700 hover:text-[var(--accent-primary)] dark:text-slate-200 [&::-webkit-details-marker]:hidden">
+                  <span className="inline-flex items-center gap-1.5">
                     <TicketPercent
                       className="h-3.5 w-3.5 text-[var(--accent-primary)]"
                       aria-hidden="true"
                     />
-                    <span>Mã giảm giá / Voucher</span>
-                  </label>
-                  {appliedCoupon && (
-                    <button
-                      type="button"
-                      onClick={clearCoupon}
-                      disabled={isPending || couponLoading}
-                      className="min-h-9 px-2 text-[11px] font-medium text-rose-700 hover:underline disabled:opacity-50"
+                    <span>
+                      {appliedCoupon
+                        ? `Mã giảm giá: ${appliedCoupon.code}`
+                        : "Mã giảm giá / Voucher"}
+                    </span>
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-400 group-open:hidden">
+                    Nhập mã
+                  </span>
+                  <span className="hidden text-[11px] font-medium text-slate-400 group-open:inline">
+                    Thu gọn
+                  </span>
+                </summary>
+                <div className="mt-2 space-y-2 border-t border-slate-200/70 pt-2 dark:border-[#272D3D]">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={couponInputId}
+                      className="text-[11px] font-medium text-slate-600 dark:text-slate-300"
                     >
-                      Gỡ mã
-                    </button>
-                  )}
-                </div>
+                      Chọn hoặc nhập mã ưu đãi
+                    </label>
+                    {appliedCoupon && (
+                      <button
+                        type="button"
+                        onClick={clearCoupon}
+                        disabled={isPending || couponLoading}
+                        className="min-h-8 px-2 text-[11px] font-medium text-rose-700 hover:underline disabled:opacity-50"
+                      >
+                        Gỡ mã
+                      </button>
+                    )}
+                  </div>
 
                 {publicCoupons.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
@@ -2122,7 +2155,8 @@ export default function PurchaseModalDialog({
                     </p>
                   )}
                 </AutoHeight>
-              </div>
+                </div>
+              </details>
 
               <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs">
                 {wholesaleDiscountAmount > 0 && (

@@ -1099,7 +1099,7 @@ export function DepositClient({
           role="tab"
           aria-selected={walletTab === "deposit"}
           onClick={() => setWalletTab("deposit")}
-          className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-10 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs ${
+          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold transition sm:min-h-10 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs ${
             walletTab === "deposit"
               ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
               : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -1113,7 +1113,7 @@ export function DepositClient({
           role="tab"
           aria-selected={walletTab === "card"}
           onClick={() => setWalletTab("card")}
-          className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-10 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs ${
+          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold transition sm:min-h-10 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs ${
             walletTab === "card"
               ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
               : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -1400,14 +1400,6 @@ export function DepositClient({
                       )}
                     </div>
 
-                    <p className="hidden rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-[11px] leading-relaxed text-slate-600 sm:block">
-                      Chọn mệnh giá và bấm tạo mã — hệ thống khóa cứng{" "}
-                      <strong className="text-slate-900">
-                        mã đối soát HLM + 9 chữ số
-                      </strong>{" "}
-                      trên máy chủ trước khi hiển thị QR, không bao giờ đổi mã khi tải lại trang trên điện thoại.
-                    </p>
-
                     {resolvedBankInfo.note.trim() && (
                       <p className="text-[11px] text-slate-500">
                         Lưu ý từ Shop: {resolvedBankInfo.note}
@@ -1654,35 +1646,19 @@ export function DepositClient({
                       )}
                     </fieldset>
 
-                    <div className="rounded-xl border border-blue-200 bg-[#1447E6]/[0.07] px-3 py-2 text-[11px] text-[#1447E6] sm:px-3.5 sm:py-2.5 sm:text-xs">
-                      <p className="font-semibold text-[#1447E6]">
-                        {bankWebhookConfigured
-                          ? "Quy trình nạp VietQR tự động 24/7"
-                          : "Quy trình nạp VietQR 2 pha an toàn (Khóa mã trước — Báo duyệt sau)"}
-                      </p>
-                      <p className="mt-1 leading-relaxed text-[#1447E6] opacity-90">
-                        {bankWebhookConfigured ? (
-                          <>
-                            Nhấn nút bên dưới để hệ thống cấp{" "}
-                            <strong className="text-slate-900">
-                              mã VietQR kèm mã HLM + 9 chữ số
-                            </strong>
-                            . Khi bạn chuyển đúng số tiền và nội dung, hệ thống tự động cộng ví trong vài giây.
-                          </>
-                        ) : (
-                          <>
-                            Bước 1: Nhấn tạo đơn để hệ thống khóa cứng{" "}
-                            <strong className="text-slate-900">
-                              mã HLM + 9 chữ số
-                            </strong>{" "}
-                            và hiển thị mã VietQR. Bước 2: Sau khi quét QR chuyển khoản xong, nhấn{" "}
-                            <strong className="text-slate-900">
-                              Tôi đã chuyển khoản — Gửi Admin duyệt
-                            </strong>{" "}
-                            ở khung bên cạnh.
-                          </>
-                        )}
-                      </p>
+                    <div className="rounded-xl border border-blue-200/80 bg-[#1447E6]/[0.06] px-3 py-2 text-[11px] leading-snug text-[#1447E6] sm:text-xs">
+                      {bankWebhookConfigured ? (
+                        <p>
+                          <strong>VietQR tự động 24/7:</strong> Bấm tạo mã → chuyển đúng số tiền &amp; nội dung{" "}
+                          <strong className="text-slate-900 dark:text-white">HLM + 9 số</strong> để tự cộng ví trong vài giây.
+                        </p>
+                      ) : (
+                        <p>
+                          <strong>2 bước nhanh:</strong> Bấm lấy mã VietQR → quét chuyển đúng nội dung{" "}
+                          <strong className="text-slate-900 dark:text-white">HLM + 9 số</strong> rồi bấm{" "}
+                          <strong className="text-slate-900 dark:text-white">Tôi đã chuyển khoản</strong>.
+                        </p>
+                      )}
                     </div>
 
                     {formError && (
