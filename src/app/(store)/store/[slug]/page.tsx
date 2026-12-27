@@ -1285,9 +1285,9 @@ async function ProductDetailContent({
                 </PdpReactiveBuySwitch>
               </div>
 
-              {ctx && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs dark:border-[#272D3D] dark:bg-[#0D1321]">
-                  <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              {ctx && maxPurchasableQty <= 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1.5">
                     <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                     Số dư ví hiện tại:
                   </span>
@@ -1303,11 +1303,9 @@ async function ProductDetailContent({
 
               <div
                 data-testid="pdp-cta-trust-strip"
-                className={`hidden gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] dark:border-[#272D3D] dark:bg-[#0D1321] sm:grid ${
-                  explicitWarranty ? "sm:grid-cols-3" : "sm:grid-cols-2"
-                }`}
+                className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200/80 pt-2.5 text-[11px] dark:border-[#243047] sm:flex"
               >
-                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
                   <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
                   <span>
                     {isServiceMode || isManualMode
@@ -1315,12 +1313,12 @@ async function ProductDetailContent({
                       : "Giao tự động 24/7"}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-sky-700">
+                <span className="inline-flex items-center gap-1.5 font-medium text-sky-700 dark:text-sky-300">
                   <Wallet className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
                   <span>Ví · VietQR / Thẻ cào</span>
                 </span>
                 {explicitWarranty && (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
                     <ShieldCheck
                       className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
                       aria-hidden="true"
@@ -1335,12 +1333,12 @@ async function ProductDetailContent({
           {/* Contextual Game Safety & Prerequisite Callout + Pre-Purchase Notes */}
           <PdpReactiveSafetyAndNotes />
 
-          {/* Instant 3-tile factual summary */}
+          {/* Unified 3-column factual summary strip */}
           <dl
             data-testid="pdp-clarity-summary"
-            className="grid grid-cols-3 gap-1.5 sm:gap-2.5"
+            className="grid grid-cols-3 divide-x divide-slate-200/80 rounded-xl border border-slate-200/85 bg-slate-50/60 dark:divide-[#243047] dark:border-[#272D3D] dark:bg-[#111622]/70"
           >
-            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
+            <div className="min-w-0 p-2 text-[10.5px] sm:p-3 sm:text-xs">
               <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
                 {isFreeMode ? (
                   <Gift className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
@@ -1357,7 +1355,7 @@ async function ProductDetailContent({
               <PdpReactiveClarityValue slot="delivery" />
             </div>
 
-            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
+            <div className="min-w-0 p-2 text-[10.5px] sm:p-3 sm:text-xs">
               <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
                 <KeyRound className="h-3 w-3 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                 <span className="truncate">Tình trạng kho</span>
@@ -1365,7 +1363,7 @@ async function ProductDetailContent({
               <PdpReactiveClarityValue slot="stock" />
             </div>
 
-            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-[10.5px] sm:p-3 sm:text-xs">
+            <div className="min-w-0 p-2 text-[10.5px] sm:p-3 sm:text-xs">
               <dt className="flex items-center gap-1 text-[10px] font-medium text-slate-500 sm:gap-1.5 sm:text-[11px]">
                 {explicitWarranty && !isFreeMode ? (
                   <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
@@ -1763,7 +1761,7 @@ export default function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-3 pt-3 pb-24 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-6xl px-3 pt-2.5 pb-24 sm:px-6 sm:py-6">
       <Suspense fallback={<PageSectionSkeleton />}>
         <ProductDetailContent paramsPromise={params} />
       </Suspense>

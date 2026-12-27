@@ -268,101 +268,102 @@ async function StoreCatalogContent({
   );
 
   const breadcrumbBlock = (
-    <BreadcrumbNav
-      items={[
-        { label: "Trang chủ", href: "/" },
-        ...(activeCategoryName && activeServiceLabel
-          ? [
-              { label: "Cửa hàng", href: "/store" },
-              {
-                label: activeCategoryName,
-                href: `/store?category=${encodeURIComponent(categorySlug)}`,
-              },
-              { label: activeServiceLabel },
-            ]
-          : activeCategoryName
+    <div className={activeCategoryName || activeServiceLabel ? "" : "hidden sm:block"}>
+      <BreadcrumbNav
+        items={[
+          { label: "Trang chủ", href: "/" },
+          ...(activeCategoryName && activeServiceLabel
             ? [
                 { label: "Cửa hàng", href: "/store" },
-                { label: activeCategoryName },
+                {
+                  label: activeCategoryName,
+                  href: `/store?category=${encodeURIComponent(categorySlug)}`,
+                },
+                { label: activeServiceLabel },
               ]
-            : activeServiceLabel
+            : activeCategoryName
               ? [
                   { label: "Cửa hàng", href: "/store" },
-                  { label: activeServiceLabel },
+                  { label: activeCategoryName },
                 ]
-              : [{ label: "Cửa hàng" }]),
-      ]}
-      baseUrl={baseUrl}
-      includeJsonLd
-    />
+              : activeServiceLabel
+                ? [
+                    { label: "Cửa hàng", href: "/store" },
+                    { label: activeServiceLabel },
+                  ]
+                : [{ label: "Cửa hàng" }]),
+        ]}
+        baseUrl={baseUrl}
+        includeJsonLd
+      />
+    </div>
   );
 
-  const modeHelperText =
+  const activeFilterHelperText =
     serviceType === "acc"
       ? "Acc tự chọn theo mã #MS ảnh thật & Acc Random giao TK | MK tự động 24/7."
       : serviceType === "item"
-        ? "Gift vật phẩm / Gamepass chỉ cần Username hoặc UID — tuyệt đối không cần mật khẩu."
+        ? "Gift vật phẩm / Gamepass chỉ cần Username — không cần mật khẩu."
         : serviceType === "boosting"
-          ? "Gói cày thuê bảo mật thông tin, theo dõi tiến độ trực tiếp và nhận ảnh chụp bàn giao."
+          ? "Cày tay an toàn, theo dõi tiến độ trực tiếp và nhận ảnh bàn giao."
           : mode === "auto"
-            ? "Hàng giao tự động 24/7: thanh toán bằng ví và nhận ngay trong mục Đơn hàng."
+            ? "Giao tự động 24/7 ngay tại mục Đơn hàng."
             : mode === "manual" || mode === "service"
-              ? "Hàng xử lý thủ công: điền thông tin cần thiết khi đặt, shop sẽ kiểm tra và gửi kết quả vào đơn."
-              : storeSubtitle ||
-                "Chọn nhanh theo tựa game, Bán Acc / Vật phẩm / Cày thuê, tìm theo mã #MS và khoảng giá.";
+              ? "Xử lý thủ công theo thông tin bạn điền khi đặt."
+              : null;
 
   const headerBlock = (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 sm:rounded-2xl sm:border sm:border-slate-200/90 sm:bg-[var(--bg-secondary)] sm:px-6 sm:py-4 dark:sm:border-[#272D3D]">
-      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-        <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/10 sm:flex">
-          <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+    <div className="space-y-0.5 px-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2.5">
+          <h1
+            title={storeSubtitle || undefined}
+            className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+          >
+            {storeTitle}
+          </h1>
+          {result.configured && !result.errorMessage && (
+            <span className="rounded-full border border-slate-200/90 bg-white px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-slate-600 tabular-nums dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-300 sm:text-[11px]">
+              {result.totalCount} sản phẩm
+            </span>
+          )}
+          {activeCategoryName && (
+            <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--accent-text)] sm:text-[11px]">
+              {activeCategoryName}
+            </span>
+          )}
+          {activeServiceLabel && (
+            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-700 sm:text-[11px]">
+              {activeServiceLabel}
+            </span>
+          )}
         </div>
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-              {storeTitle}
-            </h1>
-            {result.configured && !result.errorMessage && (
-              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold text-slate-600 tabular-nums dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-300 sm:px-2.5 sm:text-[11px]">
-                {result.totalCount} sản phẩm
-              </span>
-            )}
-            {activeCategoryName && (
-              <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--accent-text)] sm:px-2.5 sm:text-[11px]">
-                {activeCategoryName}
-              </span>
-            )}
-            {activeServiceLabel && (
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-700 sm:px-2.5 sm:text-[11px]">
-                {activeServiceLabel}
-              </span>
-            )}
-          </div>
-          <p className="hidden text-xs leading-relaxed text-slate-500 sm:block">
-            {modeHelperText}
-          </p>
-        </div>
-      </div>
 
-      <div
-        data-testid="store-mode-guide-bar"
-        className="hidden items-center gap-3 text-[11px] font-medium text-slate-500 lg:flex"
-      >
-        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-          <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Robux &amp; Gamepass</span>
-        </span>
-        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-        <span className="inline-flex items-center gap-1 text-[var(--accent-primary)]">
-          <Swords className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Cày Thuê</span>
-        </span>
-        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
-          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Random Acc 24/7</span>
-        </span>
+        <div
+          data-testid="store-mode-guide-bar"
+          className="hidden items-center gap-3 text-[11px] font-medium text-slate-500 lg:flex"
+        >
+          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+            <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Robux &amp; Gamepass</span>
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+          <span className="inline-flex items-center gap-1 text-[var(--accent-primary)]">
+            <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Cày Thuê</span>
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+          <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Random Acc 24/7</span>
+          </span>
+        </div>
       </div>
+      {activeFilterHelperText && (
+        <p className="hidden text-xs text-slate-500 sm:block">
+          {activeFilterHelperText}
+        </p>
+      )}
     </div>
   );
 
@@ -622,7 +623,7 @@ export default async function StoreCatalogPage({
   const { store_title, store_subtitle } = settings.storefront_content;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-2.5 px-2.5 py-3 sm:space-y-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-7xl space-y-2.5 px-2.5 py-2.5 sm:space-y-4 sm:px-6 sm:py-5">
       <Suspense
         fallback={
           <>

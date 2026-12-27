@@ -49,7 +49,7 @@ const PRIMARY_NAV_LINKS = [
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "lg" },
   { href: "/deposit", label: "Ví", icon: Wallet, desktopTier: "lg" },
   { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "lg" },
-  { href: "/account", label: "Tài khoản", icon: User, desktopTier: "lg" },
+  { href: "/account", label: "Tài khoản", icon: User, desktopTier: "xl" },
 ] as const;
 
 const ACCOUNT_MOBILE_LINKS = [
@@ -173,10 +173,10 @@ export function StoreHeader({
     <header
       ref={headerRef}
       data-scrolled={scrolled ? "true" : undefined}
-      className={`sticky top-0 z-50 border-b-[1.5px] transition-[background-color,border-color,box-shadow] duration-200 dark:border-b print:hidden ${
+      className={`sticky top-0 z-50 border-b transition-[background-color,border-color,box-shadow] duration-200 print:hidden ${
         scrolled
-          ? "border-slate-900/80 bg-white/95 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] dark:border-[#272D3D] dark:bg-[#111622]/95 dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)]"
-          : "border-slate-900/75 bg-white dark:border-[#272D3D] dark:bg-[#111622]"
+          ? "border-slate-200/95 bg-white/95 shadow-[0_6px_20px_-12px_rgba(15,23,42,0.16)] backdrop-blur-md dark:border-[#272D3D] dark:bg-[#111622]/95 dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)]"
+          : "border-slate-200/80 bg-white dark:border-[#272D3D] dark:bg-[#111622]"
       }`}
     >
       <a

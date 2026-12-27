@@ -102,7 +102,6 @@ export function StoreFilterBar({
   initialServiceType = "all",
   initialMinPrice = "",
   initialMaxPrice = "",
-  totalCount,
   presentSectionIds,
   children,
 }: StoreFilterBarProps) {
@@ -1071,7 +1070,7 @@ export function StoreFilterBar({
       <search
         aria-label="Thanh lọc danh mục và giá"
         data-testid="store-top-filter-bar"
-        className="space-y-2 sm:sticky sm:top-16 sm:z-30 sm:rounded-2xl sm:border sm:border-[var(--border-subtle,rgba(255,255,255,0.08))] sm:bg-[var(--bg-secondary)]/95 sm:p-3.5 sm:shadow-sm sm:backdrop-blur-md"
+        className="space-y-2 sm:sticky sm:top-16 sm:z-30 sm:rounded-2xl sm:border sm:border-slate-200/90 sm:bg-[var(--bg-secondary)]/95 sm:p-3 sm:shadow-xs sm:backdrop-blur-md dark:sm:border-[#243047]"
       >
         {/* Tier 1: Sticky 1-row Search + Mobile Filter Trigger (desktop includes Sort) */}
         <div
@@ -1169,20 +1168,11 @@ export function StoreFilterBar({
                 <option value="price_desc">Giá giảm</option>
               </select>
 
-              {typeof totalCount === "number" && (
-                <span className="hidden shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-slate-600 tabular-nums lg:inline-flex lg:items-center lg:gap-1">
-                  <strong className="font-semibold text-[var(--text-primary)]">
-                    {totalCount}
-                  </strong>
-                  <span>SP</span>
-                </span>
-              )}
-
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen((prev) => !prev)}
                 aria-expanded={mobileFiltersOpen}
-                className="vault-surface inline-flex h-9.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:border-[#1447E6] md:hidden"
+                className="vault-surface inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs font-semibold text-slate-800 transition-colors hover:border-[#1447E6] md:hidden"
               >
                 <SlidersHorizontal
                   className="h-3.5 w-3.5 text-[var(--accent-text)]"
@@ -1238,9 +1228,9 @@ export function StoreFilterBar({
                       type="button"
                       aria-current={isSelected ? "location" : undefined}
                       onClick={() => handleQuickJumpSection(section.id)}
-                      className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg border px-2 text-[10.5px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
+                      className={`inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
                         isSelected
-                          ? "border-blue-300 bg-blue-50 text-[var(--accent-primary)] shadow-2xs dark:border-blue-500/45 dark:bg-blue-500/15 dark:text-blue-300"
+                          ? "border-[var(--accent-primary)] bg-[var(--accent-solid)] text-white shadow-2xs"
                           : "border-transparent text-slate-600 hover:bg-[var(--bg-secondary)] hover:text-[var(--accent-primary)] dark:text-slate-300"
                       }`}
                     >

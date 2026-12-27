@@ -164,7 +164,7 @@ export function ProductGridAnimated({
   return (
     <div
       data-testid="store-product-grid"
-      className="space-y-7 sm:space-y-10"
+      className="space-y-6 sm:space-y-9"
     >
       {sectionsWithOffsets.map((section) => {
         const tone = sectionToneClasses(section.meta.id);
@@ -180,42 +180,36 @@ export function ProductGridAnimated({
             className="scroll-mt-28 space-y-3 sm:scroll-mt-44 sm:space-y-4"
           >
             <div
-              className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-[var(--bg-secondary)] px-3 py-2.5 shadow-2xs transition-all duration-300 dark:border-[#272D3D] sm:rounded-2xl sm:px-5 sm:py-3.5 ${
+              className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/85 pb-2.5 transition-all duration-300 dark:border-[#243047] sm:pb-3 ${
                 isHighlighted
-                  ? "ring-2 ring-[var(--accent-primary)]/60 shadow-md"
+                  ? "rounded-xl bg-blue-50/70 px-2.5 pt-2 ring-2 ring-[var(--accent-primary)]/40 dark:bg-blue-500/10"
                   : ""
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${tone.accentBar}`}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-9 sm:w-9 sm:rounded-xl ${tone.iconBox}`}
-                  >
-                    {renderSectionIcon(section.meta.id)}
-                  </span>
-                  <div className="min-w-0">
-                    <h2
-                      id={`${section.meta.id}-heading`}
-                      className="truncate text-sm font-bold tracking-tight text-[var(--text-primary)] sm:text-lg"
-                    >
-                      {section.meta.title}
-                    </h2>
-                    <p className="hidden line-clamp-1 text-xs text-slate-500 dark:text-slate-400 sm:block">
-                      {section.meta.description}
-                    </p>
-                  </div>
-                </div>
-
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span
-                  className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums sm:text-[11px] ${tone.badge}`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-9 sm:w-9 sm:rounded-xl ${tone.iconBox}`}
                 >
-                  {section.products.length} mục
+                  {renderSectionIcon(section.meta.id)}
                 </span>
+                <div className="min-w-0">
+                  <h2
+                    id={`${section.meta.id}-heading`}
+                    className="truncate text-sm font-bold tracking-tight text-[var(--text-primary)] sm:text-lg"
+                  >
+                    {section.meta.title}
+                  </h2>
+                  <p className="hidden line-clamp-1 text-xs text-slate-500 dark:text-slate-400 sm:block">
+                    {section.meta.description}
+                  </p>
+                </div>
               </div>
+
+              <span
+                className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums sm:text-[11px] ${tone.badge}`}
+              >
+                {section.products.length} mục
+              </span>
             </div>
 
             <ProductCardGrid

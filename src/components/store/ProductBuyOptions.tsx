@@ -204,7 +204,7 @@ export function ProductBuyOptions({
       : null;
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-slate-900/20 bg-white px-3 py-2.5 sm:p-3.5 dark:border-[#272D3D] dark:bg-[#111622]">
+    <div className="space-y-2 rounded-xl border border-slate-200/90 bg-white px-3 py-2.5 sm:px-3.5 sm:py-3 dark:border-[#272D3D] dark:bg-[#111622]">
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div>
           <label
@@ -224,7 +224,7 @@ export function ProductBuyOptions({
           </span>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-900/25 bg-[var(--bg-primary)] p-0.5 sm:gap-1.5 sm:p-1 dark:border-[#272D3D] dark:bg-[#0B111E]">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-[var(--bg-primary)] p-0.5 sm:gap-1.5 sm:p-1 dark:border-[#272D3D] dark:bg-[#0B111E]">
           <button
             type="button"
             onClick={() => commitQuantity(clampedQty - 1)}
@@ -301,7 +301,7 @@ export function ProductBuyOptions({
                 type="button"
                 aria-pressed={active}
                 onClick={() => commitQuantity(preset)}
-                className={`min-h-7 rounded-lg border px-2.5 py-0.5 font-mono text-[11px] font-semibold transition active:scale-[0.97] ${
+                className={`min-h-8 rounded-lg border px-2.5 py-0.5 font-mono text-[11px] font-semibold transition active:scale-[0.97] ${
                   active
                     ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)] dark:bg-blue-500/20 dark:text-blue-300"
                     : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-300"

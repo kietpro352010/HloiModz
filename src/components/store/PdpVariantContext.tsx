@@ -263,13 +263,13 @@ export function PdpReactiveHeader() {
   const isBoostingProduct = v.gameServiceType === "boosting";
 
   return (
-    <div className="space-y-2 sm:space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-1.5 sm:space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {v.accountCode && <CopyAccountCodePill code={v.accountCode} />}
         {!v.isFree && v.gameServiceType !== "other" && (
           <span
             data-testid="pdp-game-service-badge"
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:text-xs ${
               isBoostingProduct
                 ? "border-sky-200 bg-sky-50 text-sky-700"
                 : isItemProduct
@@ -285,11 +285,6 @@ export function PdpReactiveHeader() {
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             <span>{gameServiceMeta.label}</span>
-          </span>
-        )}
-        {v.badgeText && v.gallery.length > 0 && (
-          <span className="hidden rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--accent-primary)] sm:inline-flex">
-            {v.badgeText}
           </span>
         )}
         {v.isDemo && (
@@ -600,47 +595,46 @@ export function PdpReactiveRequiredFields({
   const v = ctx.activeVariant;
   if (v.serviceFields.length === 0) return null;
 
+  const hasSensitive = v.serviceFields.some((f) =>
+    isSensitiveServiceField(f.id, f.label)
+  );
+
   return (
     <div
       data-testid={testId}
-      className="hidden space-y-1.5 rounded-xl border border-blue-200/80 bg-blue-50/50 p-2.5 text-xs dark:border-blue-500/30 dark:bg-blue-500/10 sm:block"
+      className="hidden flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 sm:flex"
     >
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <p className="font-semibold text-slate-800 dark:text-slate-100">
-          Cần điền khi đặt ({v.serviceFields.length}):
-        </p>
-        {v.serviceFields.some((f) => isSensitiveServiceField(f.id, f.label)) && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/35 dark:bg-[#111A2E] dark:text-sky-300">
-            <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-            <span>Che bảo mật</span>
+      <span className="font-semibold text-slate-700 dark:text-slate-200">
+        Cần điền:
+      </span>
+      {v.serviceFields.map((field) => {
+        const sensitive = isSensitiveServiceField(field.id, field.label);
+        return (
+          <span
+            key={field.id}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+              sensitive
+                ? "border-sky-200/80 bg-sky-50/80 text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200"
+                : "border-slate-200/90 bg-white text-slate-700 dark:border-slate-700 dark:bg-[#161F33] dark:text-slate-200"
+            }`}
+          >
+            {sensitive && (
+              <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{field.label}</span>
+            {field.required !== false && (
+              <span className="text-rose-600" aria-hidden="true">
+                *
+              </span>
+            )}
           </span>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {v.serviceFields.map((field) => {
-          const sensitive = isSensitiveServiceField(field.id, field.label);
-          return (
-            <span
-              key={field.id}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                sensitive
-                  ? "border-sky-200 bg-sky-50/90 text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200"
-                  : "border-blue-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-[#161F33] dark:text-slate-200"
-              }`}
-            >
-              {sensitive && (
-                <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{field.label}</span>
-              {field.required !== false && (
-                <span className="text-rose-600" aria-hidden="true">
-                  *
-                </span>
-              )}
-            </span>
-          );
-        })}
-      </div>
+        );
+      })}
+      {hasSensitive && (
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-sky-700 dark:text-sky-300">
+          · Che bảo mật
+        </span>
+      )}
     </div>
   );
 }

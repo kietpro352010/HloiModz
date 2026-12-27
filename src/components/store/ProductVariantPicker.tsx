@@ -47,6 +47,7 @@ export interface ProductVariantPickerProps {
 interface NormalizedSibling {
   raw: ProductVariantSibling;
   label: string;
+  displayLabel: string;
   isFree: boolean;
   isMaintenance: boolean;
   isOnSale: boolean;
@@ -58,6 +59,23 @@ interface NormalizedSibling {
   savePercent: number;
   slaHint: string;
   volumeHint: string;
+}
+
+export function formatCleanVariantLabel(rawLabel: string): string {
+  // Strip redundant trailing VND price hints like "(50K)", "(65K · -7%)", "(1.050K)"
+  // while preserving Robux costs "(5.000R$)" and bonus/rate info like "(170K · +80M Beli)" -> "(+80M Beli)".
+  const cleaned = rawLabel
+    .replace(/\s*\(\s*\d+(?:[.,]\d+)?K\s*(?:·\s*-\d+%\s*)?\)\s*$/i, "")
+    .replace(
+      /\s*\(\s*\d+(?:[.,]\d+)?K\s*·\s*([^)]+)\)\s*$/i,
+      (_match, rest: string) => {
+        const trimmedRest = rest.trim();
+        if (!trimmedRest || /^-\d+%$/.test(trimmedRest)) return "";
+        return ` (${trimmedRest})`;
+      }
+    )
+    .trim();
+  return cleaned || rawLabel;
 }
 
 function normalizeSibling(sibling: ProductVariantSibling): NormalizedSibling {
@@ -128,9 +146,11 @@ function normalizeSibling(sibling: ProductVariantSibling): NormalizedSibling {
     ? `x${firstVolumeTier.min_qty}: ${Math.round(firstVolumeTier.unit_price / 1_000).toLocaleString("vi-VN")}K`
     : "";
 
+  const rawLabel = sibling.variant_label.trim() || sibling.name;
   return {
     raw: sibling,
-    label: sibling.variant_label.trim() || sibling.name,
+    label: rawLabel,
+    displayLabel: formatCleanVariantLabel(rawLabel),
     isFree,
     isMaintenance,
     isOnSale,
@@ -620,10 +640,8 @@ export function ProductVariantPicker({
     return null;
   }
 
-  const activeSiblingItem =
-    normalizedSiblings.find((item) => item.raw.id === activeProductId) ?? null;
   const useScrollViewport = visibleSiblings.length > 8;
-  const MOBILE_COLLAPSE_LIMIT = 8;
+  const MOBILE_COLLAPSE_LIMIT = visibleSiblings.length > 10 ? 6 : 8;
   const canCollapseOnMobile =
     visibleSiblings.length > MOBILE_COLLAPSE_LIMIT &&
     !filterText.trim() &&
@@ -646,7 +664,7 @@ export function ProductVariantPicker({
   return (
     <div
       data-testid="pdp-variant-selector"
-      className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/75 p-3 dark:border-[#272D3D] dark:bg-[#111622]/90 sm:space-y-3 sm:p-4"
+      className="space-y-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3 dark:border-[#272D3D] dark:bg-[#111622]/90 sm:space-y-3 sm:p-4"
     >
       {/* Header + Single/Combo mode switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -660,9 +678,6 @@ export function ProductVariantPicker({
             {siblings.length} gói
             {minEffectivePrice > 0
               ? ` · Từ ${minEffectivePrice.toLocaleString("vi-VN")} ₫`
-              : ""}
-            {mode === "single" && activeSiblingItem
-              ? ` · Đang chọn: ${activeSiblingItem.label}`
               : ""}
           </p>
         </div>
@@ -714,13 +729,13 @@ export function ProductVariantPicker({
         </p>
       )}
 
-      {/* 1-Tap Sub-Filter Chips for Large Groups */}
+      {/* 1-Tap Sub-Filter Chips for Large Groups (single horizontal scroll row on mobile) */}
       {subFilterMeta.chips.length > 0 && (
         <div
           data-testid="variant-subfilter-chips"
           role="group"
           aria-label="Lọc nhanh nhóm gói con"
-          className="flex flex-wrap items-center gap-1.5"
+          className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
         >
           {subFilterMeta.chips.map((chip) => {
             const active = effectiveSubBucket === chip.id;
@@ -731,7 +746,7 @@ export function ProductVariantPicker({
                 data-testid={`variant-subfilter-${chip.id}`}
                 aria-pressed={active}
                 onClick={() => setActiveSubBucket(chip.id)}
-                className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${
+                className={`inline-flex min-h-8.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.98] ${
                   active
                     ? "border-[var(--accent-primary)] bg-[var(--accent-solid)] text-white shadow-2xs"
                     : "border-slate-200 bg-white text-slate-600 hover:border-[var(--accent-primary)]/45 hover:text-slate-900 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-300 dark:hover:text-white"
@@ -853,9 +868,9 @@ export function ProductVariantPicker({
                 onClick={() => handleSelectSingle(item)}
                 className={`relative ${
                   hideOnMobileCollapsed ? "hidden sm:flex" : "flex"
-                } min-h-11 flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
+                } min-h-12 flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
                   isActive
-                    ? "border-2 border-[var(--accent-primary)] bg-blue-50/75 text-slate-900 shadow-xs dark:bg-blue-500/15 dark:text-white"
+                    ? "border-[var(--accent-primary)] bg-blue-50/80 text-slate-900 ring-1 ring-[var(--accent-primary)] shadow-xs dark:bg-blue-500/15 dark:text-white"
                     : "border-slate-200 bg-white text-slate-700 hover:border-[#1447E6]/45 hover:text-slate-900 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-200 dark:hover:border-[#3B82F6]/60"
                 }`}
               >
@@ -870,7 +885,7 @@ export function ProductVariantPicker({
                 <span className="min-w-0 pr-4">
                   <span className="flex flex-wrap items-center gap-1">
                     <span className="line-clamp-2 font-semibold leading-snug">
-                      {item.label}
+                      {item.displayLabel}
                     </span>
                     {item.savePercent > 0 && (
                       <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums dark:bg-emerald-500/20 dark:text-emerald-300">
@@ -957,7 +972,7 @@ export function ProductVariantPicker({
                   isDisabled
                     ? "cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-55 dark:border-[#272D3D] dark:bg-[#0D1321]/50"
                     : isSelected
-                      ? "border-2 border-[var(--accent-primary)] bg-blue-50/75 text-slate-900 shadow-xs dark:bg-blue-500/15 dark:text-white"
+                      ? "border-[var(--accent-primary)] bg-blue-50/80 text-slate-900 ring-1 ring-[var(--accent-primary)] shadow-xs dark:bg-blue-500/15 dark:text-white"
                       : "border-slate-200 bg-white text-slate-700 hover:border-[#1447E6]/45 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-200"
                 }`}
               >
@@ -981,7 +996,7 @@ export function ProductVariantPicker({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 block font-semibold leading-snug">
-                      {item.label}
+                      {item.displayLabel}
                     </span>
                     <span className="mt-0.5 block font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums">
                       {item.isMaintenance

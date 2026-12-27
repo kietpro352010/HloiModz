@@ -443,9 +443,11 @@ export function FloatingSocialDock({
       ref={containerRef}
       aria-label="Trung tâm hỗ trợ nhanh & Cộng đồng"
       data-testid="floating-social-dock"
-      className={`fixed right-3 ${
-        isProductDetailRoute ? "bottom-[5.25rem]" : "bottom-[4.35rem]"
-      } z-50 flex max-h-[calc(100dvh-5.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] lg:right-5 lg:bottom-5 lg:max-h-[calc(100dvh-1.5rem)] print:hidden`}
+      className={`fixed ${
+        isProductDetailRoute
+          ? "right-2.5 bottom-[5.5rem]"
+          : "right-3 bottom-[4.35rem]"
+      } z-40 flex max-h-[calc(100dvh-5.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] lg:right-5 lg:bottom-5 lg:z-50 lg:max-h-[calc(100dvh-1.5rem)] print:hidden`}
     >
       {launcherOpen && (
         <div

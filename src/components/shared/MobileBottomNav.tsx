@@ -36,7 +36,7 @@ export function MobileBottomNav() {
     <nav
       aria-label="Điều hướng nhanh di động"
       data-testid="mobile-bottom-nav"
-      className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-slate-900/75 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.18)] backdrop-blur-md dark:border-t dark:border-[#272D3D] dark:bg-[#111622]/95 dark:shadow-[0_-10px_28px_-12px_rgba(0,0,0,0.65)] lg:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-10px_rgba(15,23,42,0.14)] backdrop-blur-md dark:border-[#272D3D] dark:bg-[#111622]/95 dark:shadow-[0_-10px_28px_-12px_rgba(0,0,0,0.65)] lg:hidden print:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-4">
         {MOBILE_TABS.map((tab) => {

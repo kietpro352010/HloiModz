@@ -188,7 +188,7 @@ export function HomeLoopMarquee({
       ref={containerRef}
       aria-label="Bảng tin thịnh hành & tiện ích nổi bật"
       data-testid="home-loop-marquee"
-      className="relative overflow-hidden border-b border-slate-900/20 bg-white/80 py-2 backdrop-blur-xs dark:border-[#243047] dark:bg-[#0D1424]/85 sm:py-2.5"
+      className="relative overflow-hidden border-b border-slate-200/80 bg-white/80 py-1.5 backdrop-blur-xs dark:border-[#243047] dark:bg-[#0D1424]/85 sm:py-2"
     >
       <div className="mx-auto max-w-7xl space-y-1.5 px-3 sm:px-6">
         {/* Track 1: Infinite Left Loop (Trending Products + Real Highlights) */}

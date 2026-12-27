@@ -431,12 +431,12 @@ export function ProductCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-2 p-2 sm:gap-3.5 sm:p-4">
-        <div className="space-y-1 sm:space-y-2">
+      <div className="flex flex-1 flex-col justify-between gap-2 p-2.5 sm:gap-2.5 sm:p-3.5">
+        <div className="space-y-1.5 sm:space-y-1.5">
           <div
             className={`flex-wrap items-center justify-between gap-1 ${
               isAvailable && (isServiceMode || isManualMode)
-                ? "hidden sm:flex"
+                ? "hidden"
                 : "flex"
             }`}
           >
@@ -550,16 +550,16 @@ export function ProductCard({
             </Link>
           </h3>
 
-          {/* Highlight game specs (hidden on cramped mobile 2-col cards; clean on desktop sm+) */}
+          {/* Highlight game spec — show 2 specs on unique Acc cards, 1 concise spec on service/item cards */}
           {highlightSpecs.length > 0 && (
             <ul
               data-testid="product-card-game-specs"
-              className="hidden min-h-[1.35rem] flex-wrap items-center gap-1 sm:flex"
+              className="hidden min-h-[1.25rem] flex-wrap items-center gap-1 sm:flex"
             >
-              {highlightSpecs.slice(0, 2).map((spec, idx) => (
+              {highlightSpecs.slice(0, isSelectedAcc ? 2 : 1).map((spec, idx) => (
                 <li
                   key={`${spec.label}-${spec.value}-${idx}`}
-                  className="inline-flex max-w-full truncate rounded-md bg-slate-100/85 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-600 dark:bg-[#1A2234] dark:text-slate-300"
+                  className="inline-flex max-w-full truncate rounded-md bg-slate-100/80 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-600 dark:bg-[#1A2234] dark:text-slate-300"
                 >
                   <span className="truncate">
                     {spec.label ? `${spec.label}: ${spec.value}` : spec.value}
@@ -744,7 +744,7 @@ export function ProductCard({
             <Link
               href={`/store/${product.slug}`}
               prefetch={false}
-              className={`inline-flex h-9 w-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-[11.5px] font-semibold transition hover:brightness-105 active:scale-[0.98] sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs ${
+              className={`inline-flex h-9.5 w-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-[11.5px] font-semibold transition hover:brightness-105 active:scale-[0.98] sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs ${
                 isMaintenance
                   ? "border border-slate-200 bg-slate-100 text-slate-500"
                   : isOutOfStock

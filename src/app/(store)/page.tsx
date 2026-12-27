@@ -217,151 +217,103 @@ async function HomeCatalogSections({
             <section
               aria-labelledby="trending-products-heading"
               data-testid="home-trending-section"
-              className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-9"
+              className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8"
             >
-              <div className="vault-card relative overflow-hidden rounded-2xl bg-white p-3 sm:rounded-3xl sm:p-6">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#1447E6] via-blue-500 to-sky-400 sm:hidden"
-                />
-                <span
-                  aria-hidden="true"
-                  className="home-shimmer-line pointer-events-none absolute inset-x-0 top-0 hidden h-[3px] sm:block"
-                />
-                <div className="relative z-10 space-y-4 sm:space-y-5">
-                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 pb-3 sm:pb-4">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:text-[11px]">
-                          <Flame
-                            className="h-3 w-3 text-[var(--accent-primary)]"
-                            aria-hidden="true"
-                          />
-                          <span>CHỌN NHIỀU</span>
-                        </span>
-                        {totalTrendingSold > 0 && (
-                          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-medium text-slate-500 tabular-nums sm:text-[11px]">
-                            <span>
-                              {totalTrendingSold.toLocaleString("vi-VN")}+ lượt đã giao
-                            </span>
-                          </span>
-                        )}
-                      </div>
-
+              <div className="space-y-3.5 sm:space-y-5">
+                <div className="relative flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/85 pb-3 dark:border-[#243047] sm:pb-3.5">
+                  <span
+                    aria-hidden="true"
+                    className="home-shimmer-line pointer-events-none absolute right-0 bottom-0 left-0 hidden h-[2px] opacity-70 sm:block"
+                  />
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2
                         id="trending-products-heading"
                         className="text-base font-bold tracking-tight text-slate-900 sm:text-2xl"
                       >
                         Sản phẩm thịnh hành
                       </h2>
-                      <p className="text-[11px] text-slate-500 sm:text-xs">
-                        Các gói cày thuê và sản phẩm được đặt nhiều gần đây.
-                      </p>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+                        <Flame
+                          className="h-3 w-3 text-[var(--accent-primary)]"
+                          aria-hidden="true"
+                        />
+                        <span>CHỌN NHIỀU</span>
+                      </span>
+                      {totalTrendingSold > 0 && (
+                        <span className="hidden font-mono text-[11px] font-medium text-slate-500 tabular-nums sm:inline">
+                          · {totalTrendingSold.toLocaleString("vi-VN")}+ lượt giao
+                        </span>
+                      )}
                     </div>
+                    <p className="hidden text-xs text-slate-500 sm:block">
+                      Các gói Blox Fruits được đặt nhiều gần đây.
+                    </p>
+                  </div>
 
+                  <Link
+                    href="/store?sort=best_selling"
+                    className="group/link inline-flex h-8.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 text-[11.5px] font-semibold text-white transition hover:brightness-110 sm:h-9 sm:px-4 sm:text-xs"
+                  >
+                    <span>Xem tất cả</span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5">
+                  {trendingProducts.map((product, idx) => {
+                    const rankPillCls =
+                      idx === 0
+                        ? "home-rank-sheen bg-[#1447E6] text-white"
+                        : idx < 3
+                          ? "bg-slate-800 text-white dark:bg-[#242C40]"
+                          : "bg-slate-200 text-slate-700 dark:bg-[#242C40] dark:text-slate-200";
+
+                    return (
+                      <div key={`trending-${product.id}`} className="home-card-lift relative flex flex-col">
+                        {idx < 3 && (
+                          <span
+                            data-testid={`hot-rank-badge-${idx + 1}`}
+                            className={`pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold shadow-xs sm:top-3 sm:right-3 ${rankPillCls}`}
+                          >
+                            #{idx + 1}
+                          </span>
+                        )}
+                        <div className="flex-1">
+                          <ProductCard
+                            product={product}
+                            categoryName={
+                              product.category_id
+                                ? (categoryNameMap.get(product.category_id) ?? null)
+                                : null
+                            }
+                            referenceNowMs={data.snapshotAtMs}
+                            priority={idx < 2}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {data.totalProductsCount > trendingProducts.length && (
+                  <div className="flex justify-center pt-1">
                     <Link
-                      href="/store?sort=best_selling"
-                      className="group/link inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 text-[11px] font-semibold text-white transition hover:brightness-110 sm:h-9 sm:px-4 sm:text-xs"
+                      href="/store"
+                      className="group/all inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-[var(--bg-secondary)] px-5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D]"
                     >
-                      <span>Xem tất cả</span>
+                      <span>
+                        Xem toàn bộ {data.totalProductsCount} sản phẩm tại Cửa hàng
+                      </span>
                       <ArrowRight
-                        className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5"
+                        className="h-3.5 w-3.5 transition-transform duration-200 group-hover/all:translate-x-0.5"
                         aria-hidden="true"
                       />
                     </Link>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5">
-                    {trendingProducts.map((product, idx) => {
-                      const rankMeta =
-                        idx === 0
-                          ? {
-                              label: "#1",
-                              sub: "Phổ biến nhất",
-                              barCls:
-                                "border-slate-200 bg-slate-50/90 text-slate-800 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200",
-                              pillCls: "bg-[#1447E6] text-white",
-                            }
-                          : idx === 1
-                            ? {
-                                label: "#2",
-                                sub: "Đặt nhiều",
-                                barCls:
-                                  "border-slate-200 bg-slate-50/90 text-slate-800 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200",
-                                pillCls: "bg-slate-800 text-white dark:bg-[#242C40]",
-                              }
-                            : idx === 2
-                              ? {
-                                  label: "#3",
-                                  sub: "Đặt nhiều",
-                                  barCls:
-                                    "border-slate-200 bg-slate-50/90 text-slate-800 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200",
-                                  pillCls: "bg-slate-700 text-white dark:bg-[#242C40]",
-                                }
-                              : {
-                                  label: `#${idx + 1}`,
-                                  sub: "Phổ biến",
-                                  barCls:
-                                    "border-slate-200 bg-slate-50/70 text-slate-700 dark:border-[#272D3D] dark:bg-[#111622] dark:text-[#9F9FA9]",
-                                  pillCls:
-                                    "bg-slate-200 text-slate-700 dark:bg-[#242C40] dark:text-slate-200",
-                                };
-
-                      return (
-                        <div key={`trending-${product.id}`} className="home-card-lift flex flex-col gap-1.5">
-                          <div
-                            data-testid={idx < 3 ? `hot-rank-badge-${idx + 1}` : undefined}
-                            className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-[11px] ${rankMeta.barCls}`}
-                          >
-                            <span className="inline-flex min-w-0 items-center gap-1.5">
-                              <span
-                                className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold sm:text-[10px] ${
-                                  idx === 0 ? "home-rank-sheen " : ""
-                                }${rankMeta.pillCls}`}
-                              >
-                                {rankMeta.label}
-                              </span>
-                              <span className="truncate font-medium">{rankMeta.sub}</span>
-                            </span>
-                            {(product.sold_count ?? 0) > 0 && (
-                              <span className="hidden shrink-0 font-mono text-[10px] text-slate-500 tabular-nums sm:inline">
-                                {(product.sold_count ?? 0).toLocaleString("vi-VN")} đã giao
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex-1">
-                            <ProductCard
-                              product={product}
-                              categoryName={
-                                product.category_id
-                                  ? (categoryNameMap.get(product.category_id) ?? null)
-                                  : null
-                              }
-                              referenceNowMs={data.snapshotAtMs}
-                              priority={idx < 2}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {data.totalProductsCount > trendingProducts.length && (
-                    <div className="flex justify-center pt-1">
-                      <Link
-                        href="/store"
-                        className="group/all inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-900/25 bg-[var(--bg-secondary)] px-5 text-xs font-semibold text-slate-800 shadow-xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                      >
-                        <span>
-                          Xem toàn bộ {data.totalProductsCount} sản phẩm tại Cửa hàng
-                        </span>
-                        <ArrowRight
-                          className="h-3.5 w-3.5 transition-transform duration-200 group-hover/all:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
             </section>
           </HomeScrollReveal>
@@ -678,29 +630,29 @@ export default async function HomePage() {
       {sections.show_hero && (
         <section
           data-testid="home-hero-stage"
-          className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/55 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55"
+          className="commercial-grid-bg relative overflow-hidden border-b border-slate-200/90 bg-white/70 dark:border-[#272D3D] dark:bg-[#111622]/65"
         >
-          {/* Ambient static + GPU-drifting atmosphere (transform-only, 0 JS RAF) */}
+          {/* Subtle ambient atmosphere on desktop only (clean on mobile) */}
           <div
             aria-hidden="true"
-            className="hero-neon-wash pointer-events-none absolute inset-0"
+            className="hero-neon-wash pointer-events-none absolute inset-0 opacity-75"
           />
           <div
             aria-hidden="true"
-            className="home-hero-orb-a pointer-events-none absolute -top-24 -right-20 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(20,71,230,0.18)_0%,rgba(56,189,248,0.06)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(59,130,246,0.28)_0%,rgba(56,189,248,0.08)_48%,transparent_72%)] sm:h-96 sm:w-96"
+            className="home-hero-orb-a pointer-events-none absolute -top-24 -right-20 hidden h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(20,71,230,0.12)_0%,rgba(56,189,248,0.04)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(59,130,246,0.2)_0%,rgba(56,189,248,0.06)_48%,transparent_72%)] md:block sm:h-96 sm:w-96"
           />
           <div
             aria-hidden="true"
-            className="home-hero-orb-b pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.16)_0%,rgba(56,189,248,0.05)_50%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(16,185,129,0.18)_0%,rgba(59,130,246,0.08)_50%,transparent_72%)] sm:h-80 sm:w-80"
+            className="home-hero-orb-b pointer-events-none absolute -bottom-24 -left-16 hidden h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.1)_0%,rgba(56,189,248,0.03)_50%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(16,185,129,0.14)_0%,rgba(59,130,246,0.06)_50%,transparent_72%)] md:block sm:h-80 sm:w-80"
           />
           <span
             aria-hidden="true"
-            className="home-hero-beam-loop pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/3 bg-gradient-to-r from-transparent via-[#1447E6] to-transparent dark:via-sky-400"
+            className="home-hero-beam-loop pointer-events-none absolute bottom-0 left-0 hidden h-[2px] w-1/3 bg-gradient-to-r from-transparent via-[#1447E6]/75 to-transparent dark:via-sky-400/75 sm:block"
           />
 
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-3.5 px-3 py-3.5 sm:gap-10 sm:px-6 sm:py-13 lg:grid-cols-12 lg:py-16">
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-3.5 px-3 py-3.5 sm:gap-8 sm:px-6 sm:py-8 lg:grid-cols-12 lg:py-10">
             <div
-              className={`min-w-0 space-y-2.5 sm:space-y-6 ${
+              className={`min-w-0 space-y-2.5 sm:space-y-4 ${
                 showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
               }`}
             >
@@ -759,7 +711,7 @@ export default async function HomePage() {
               </div>
 
               {/* Compact 3-metric factual strip */}
-              <div className="home-stagger-5 grid max-w-xl grid-cols-3 divide-x divide-slate-900/20 rounded-xl border-[1.5px] border-slate-900/75 bg-white shadow-xs dark:divide-[#272D3D] dark:border dark:border-[#272D3D] dark:bg-[#161B26] sm:rounded-2xl">
+              <div className="home-stagger-5 grid max-w-xl grid-cols-3 divide-x divide-slate-200/80 rounded-xl border border-slate-200/90 bg-white shadow-2xs dark:divide-[#272D3D] dark:border-[#272D3D] dark:bg-[#161B26] sm:rounded-2xl">
                 <div className="group/m min-w-0 px-2 py-2 transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] sm:px-3.5 sm:py-3">
                   <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
                     <Swords className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] transition-transform duration-200 group-hover/m:scale-110 group-hover/m:-rotate-6" aria-hidden="true" />

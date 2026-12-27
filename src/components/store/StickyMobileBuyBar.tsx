@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
 import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
+import { formatCleanVariantLabel } from "@/components/store/ProductVariantPicker";
 import {
   PDP_QUANTITY_CHANGE_EVENT,
   PURCHASE_MODAL_OPEN_EVENT,
@@ -52,7 +53,11 @@ export function StickyMobileBuyBar({
   const activeV = pdpCtx?.activeVariant ?? null;
 
   const productId = activeV ? activeV.id : propProductId;
-  const productName = activeV ? activeV.name : propProductName;
+  const productName = activeV
+    ? activeV.variantLabel?.trim()
+      ? formatCleanVariantLabel(activeV.variantLabel.trim())
+      : activeV.name
+    : propProductName;
   const displayPrice = activeV ? activeV.effectiveBasePrice : propDisplayPrice;
   const basePrice = activeV ? activeV.price : propBasePrice;
   const flashSalePrice = activeV ? activeV.flashSalePrice : propFlashSalePrice;
