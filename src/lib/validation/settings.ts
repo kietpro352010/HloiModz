@@ -1137,7 +1137,12 @@ export function upgradeLegacyDefaultSettings(
   if (LEGACY_SEED_VALUES.heroTitle.has(next.hero.title.trim())) {
     next.hero.title = DEFAULT_SITE_SETTINGS.hero.title;
   }
-  if (LEGACY_SEED_VALUES.heroSubtitle.has(next.hero.subtitle.trim())) {
+  if (
+    LEGACY_SEED_VALUES.heroSubtitle.has(next.hero.subtitle.trim()) ||
+    /Robux 120h \((?:23K\s*→\s*19\.5K|25K\s*→\s*22\.5K\s*→\s*20K)\)/i.test(
+      next.hero.subtitle
+    )
+  ) {
     next.hero.subtitle = DEFAULT_SITE_SETTINGS.hero.subtitle;
   }
   if (

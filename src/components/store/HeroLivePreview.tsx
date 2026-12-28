@@ -166,10 +166,10 @@ function CleanOceanSlideGraphic({
               22K → 21K → 20K
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
-              25.000 ₫
+              22.000 ₫
             </p>
             <p className="mt-1 truncate text-[10px] font-medium text-slate-600 dark:text-[#9F9FA9]">
-              Acc Random 9K–49K
+              Chưa thuế · Nhận 70%
             </p>
           </div>
         </div>
