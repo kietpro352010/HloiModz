@@ -17,6 +17,7 @@ import {
   Trash2,
   User,
   Wallet,
+  Wrench,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -432,6 +433,16 @@ export default function CommandPaletteDialog({
         href: "/store",
         icon: Store,
         keywords: "cua hang store san pham tu dong thu cong key",
+      },
+      {
+        id: "utilities",
+        label: "Tiện ích Roblox & Blox Fruits",
+        description:
+          "Quét tài khoản Roblox (Avatar, ID, GamePass), tính thuế Robux 30%, quy đổi Gift 22K & Trade 40%",
+        href: "/tien-ich",
+        icon: Wrench,
+        keywords:
+          "tien ich roblox quet tai khoan check username id gamepass thue 30% trade 40% level sea",
       },
       {
         id: "deposit",

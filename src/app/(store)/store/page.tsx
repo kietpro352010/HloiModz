@@ -5,9 +5,9 @@ import {
   Radar,
   SearchX,
   ShieldCheck,
-  Sparkles,
   Store,
   Swords,
+  Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -565,11 +565,11 @@ async function StoreCatalogContent({
         className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
       >
         <Link
-          href="/up-toc-v4"
+          href="/tien-ich"
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/80 px-3 text-[11px] font-semibold text-[#1447E6] transition hover:border-[var(--accent-primary)] hover:bg-blue-100/70 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-sky-200"
         >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Bộ chọn Tộc V4 &amp; Draco</span>
+          <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Tiện ích Roblox (Check Nick · GP · Trade)</span>
         </Link>
         <Link
           href="/tui-mu"

@@ -9,12 +9,12 @@ import {
   QrCode,
   Radar,
   ShieldCheck,
-  Sparkles,
   Star,
   Store,
   Swords,
   Trophy,
   Wallet,
+  Wrench,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -1002,18 +1002,18 @@ export default async function HomePage() {
             className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"
           >
             <Link
-              href="/up-toc-v4"
+              href="/tien-ich"
               className="group flex items-center gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/55 p-2.5 transition hover:border-[var(--accent-primary)] hover:bg-blue-50 dark:border-blue-500/30 dark:bg-blue-500/10 dark:hover:border-blue-400 sm:rounded-2xl sm:p-3.5"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-solid)] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <Wrench className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-slate-900 group-hover:text-[var(--accent-primary)] dark:text-white">
-                  Bộ chọn Tộc V4
+                  Tiện ích Roblox
                 </p>
                 <p className="truncate text-[10.5px] text-slate-600 dark:text-slate-300">
-                  7 tộc · 5 Gear · Tự ghép Combo
+                  Quét nick · GP · Thuế &amp; Trade 40%
                 </p>
               </div>
             </Link>

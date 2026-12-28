@@ -13,10 +13,10 @@ import {
   Search,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
   Store,
   User,
   Wallet,
+  Wrench,
   X,
 } from "lucide-react";
 import Image from "next/image";
@@ -48,7 +48,7 @@ export interface StoreHeaderProps {
 const PRIMARY_NAV_LINKS = [
   { href: "/", label: "Trang chủ", icon: Home, desktopTier: "lg" },
   { href: "/store", label: "Cửa hàng", icon: Store, desktopTier: "lg" },
-  { href: "/up-toc-v4", label: "Chọn V4", icon: Sparkles, desktopTier: "lg" },
+  { href: "/tien-ich", label: "Tiện ích", icon: Wrench, desktopTier: "lg" },
   { href: "/tui-mu", label: "Túi mù", icon: Gift, desktopTier: "mobile_only" },
   { href: "/proofs", label: "Bằng chứng", icon: ShieldCheck, desktopTier: "mobile_only" },
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "lg" },
