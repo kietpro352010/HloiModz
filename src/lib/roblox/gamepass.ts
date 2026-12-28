@@ -1,40 +1,82 @@
 export interface Robux120hPackageSpec {
   slug: string;
+  /** Gross Robux listed on the GamePass before Roblox's 30% tax (chưa qua thuế). */
+  robuxGross: number;
+  /** Net Robux the customer receives after 120h (floor(gamepassPrice * 0.7)). */
   robuxNet: number;
+  /** Exact GamePass listing price the customer must create (= robuxGross for chưa qua thuế). */
   gamepassPrice: number;
   priceVnd: number;
   ratePer100: number;
   badge?: string;
 }
 
+/**
+ * Robux 120h (Chưa qua thuế — khách tạo GamePass đúng bằng số Robux mua,
+ * Roblox trừ thuế 30%, thực nhận 70% sau 120h):
+ * - 100–500 R$: rate 22K / 100R$ (22K · 44K · 110K)
+ * - 1.000–2.000 R$: rate 21K / 100R$ (210K · 420K)
+ * - 5.000–10.000 R$: rate 20K / 100R$ (1.000K · 2.000K)
+ */
 export const ROBUX_120H_PACKAGE_SPECS: readonly Robux120hPackageSpec[] = [
-  { slug: "bf-robux-120h-100", robuxNet: 100, gamepassPrice: 143, priceVnd: 25_000, ratePer100: 25_000 },
-  { slug: "bf-robux-120h-200", robuxNet: 200, gamepassPrice: 286, priceVnd: 50_000, ratePer100: 25_000 },
-  { slug: "bf-robux-120h-500", robuxNet: 500, gamepassPrice: 715, priceVnd: 115_000, ratePer100: 23_000 },
+  {
+    slug: "bf-robux-120h-100",
+    robuxGross: 100,
+    robuxNet: 70,
+    gamepassPrice: 100,
+    priceVnd: 22_000,
+    ratePer100: 22_000,
+  },
+  {
+    slug: "bf-robux-120h-200",
+    robuxGross: 200,
+    robuxNet: 140,
+    gamepassPrice: 200,
+    priceVnd: 44_000,
+    ratePer100: 22_000,
+  },
+  {
+    slug: "bf-robux-120h-500",
+    robuxGross: 500,
+    robuxNet: 350,
+    gamepassPrice: 500,
+    priceVnd: 110_000,
+    ratePer100: 22_000,
+  },
   {
     slug: "bf-robux-120h-1000",
-    robuxNet: 1_000,
-    gamepassPrice: 1_429,
+    robuxGross: 1_000,
+    robuxNet: 700,
+    gamepassPrice: 1_000,
     priceVnd: 210_000,
     ratePer100: 21_000,
     badge: "Phổ biến",
   },
-  { slug: "bf-robux-120h-2000", robuxNet: 2_000, gamepassPrice: 2_858, priceVnd: 420_000, ratePer100: 21_000 },
+  {
+    slug: "bf-robux-120h-2000",
+    robuxGross: 2_000,
+    robuxNet: 1_400,
+    gamepassPrice: 2_000,
+    priceVnd: 420_000,
+    ratePer100: 21_000,
+  },
   {
     slug: "bf-robux-120h-5000",
-    robuxNet: 5_000,
-    gamepassPrice: 7_143,
-    priceVnd: 975_000,
-    ratePer100: 19_500,
+    robuxGross: 5_000,
+    robuxNet: 3_500,
+    gamepassPrice: 5_000,
+    priceVnd: 1_000_000,
+    ratePer100: 20_000,
     badge: "Lợi nhất",
   },
   {
     slug: "bf-robux-120h-10000",
-    robuxNet: 10_000,
-    gamepassPrice: 14_286,
-    priceVnd: 1_950_000,
-    ratePer100: 19_500,
-    badge: "-15%",
+    robuxGross: 10_000,
+    robuxNet: 7_000,
+    gamepassPrice: 10_000,
+    priceVnd: 2_000_000,
+    ratePer100: 20_000,
+    badge: "-9%",
   },
 ] as const;
 
@@ -52,7 +94,7 @@ export interface RobloxScannedGamePass {
 
 /**
  * Roblox charges a 30% marketplace fee on GamePass sales (seller receives floor(price * 0.7)).
- * Returns the exact GamePass listing price needed to receive `netRobux` after 30% tax.
+ * Returns the exact GamePass listing price needed if someone wants a target net Robux after 30% tax.
  */
 export function calcRobux120hGamepassPrice(netRobux: number): number {
   if (!Number.isFinite(netRobux) || netRobux <= 0) return 0;
@@ -101,23 +143,26 @@ export function extractRobux120hTargetFromProduct(input: {
   slug?: string | null;
   name?: string | null;
   variantLabel?: string | null;
-}): { robuxNet: number; gamepassPrice: number } | null {
+}): { robuxGross: number; robuxNet: number; gamepassPrice: number } | null {
   const slug = (input.slug ?? "").trim().toLowerCase();
   const exact = ROBUX_120H_PACKAGE_SPECS.find((spec) => spec.slug === slug);
   if (exact) {
     return {
+      robuxGross: exact.robuxGross,
       robuxNet: exact.robuxNet,
       gamepassPrice: exact.gamepassPrice,
     };
   }
 
+  // Fallback for custom admin-created Robux 120h packages (chưa qua thuế: GP = amount, net = 70%)
   const slugMatch = /robux-120h-(\d{2,6})\b/i.exec(slug);
   if (slugMatch?.[1]) {
-    const net = Number.parseInt(slugMatch[1], 10);
-    if (Number.isFinite(net) && net >= 10 && net <= 500_000) {
+    const gross = Number.parseInt(slugMatch[1], 10);
+    if (Number.isFinite(gross) && gross >= 10 && gross <= 500_000) {
       return {
-        robuxNet: net,
-        gamepassPrice: calcRobux120hGamepassPrice(net),
+        robuxGross: gross,
+        robuxNet: calcNetRobuxFromGamepassPrice(gross),
+        gamepassPrice: gross,
       };
     }
   }
@@ -131,11 +176,12 @@ export function extractRobux120hTargetFromProduct(input: {
     text
   );
   if (amountMatch?.[1]) {
-    const net = Number.parseInt(amountMatch[1].replace(/[.,]/g, ""), 10);
-    if (Number.isFinite(net) && net >= 10 && net <= 500_000) {
+    const gross = Number.parseInt(amountMatch[1].replace(/[.,]/g, ""), 10);
+    if (Number.isFinite(gross) && gross >= 10 && gross <= 500_000) {
       return {
-        robuxNet: net,
-        gamepassPrice: calcRobux120hGamepassPrice(net),
+        robuxGross: gross,
+        robuxNet: calcNetRobuxFromGamepassPrice(gross),
+        gamepassPrice: gross,
       };
     }
   }

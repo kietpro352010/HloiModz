@@ -246,13 +246,13 @@ export function RobloxGamepassScanner({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200/80 bg-white px-2.5 py-2 dark:border-blue-500/30 dark:bg-[#0D1321]">
           <div className="min-w-0">
             <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
-              Giá GamePass cần tạo (đã gồm thuế 30%):
+              Giá GamePass cần tạo (chưa qua thuế 30%):
             </p>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono text-xs font-bold text-[#1447E6] tabular-nums dark:text-sky-300">
               <span>{expectedGamepassPrice.toLocaleString("vi-VN")} Robux</span>
               {expectedRobuxNet ? (
                 <span className="font-sans text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300">
-                  → Thực nhận {expectedRobuxNet.toLocaleString("vi-VN")} R$
+                  → Thực nhận {expectedRobuxNet.toLocaleString("vi-VN")} R$ (70%)
                 </span>
               ) : null}
             </p>

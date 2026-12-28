@@ -18,7 +18,6 @@ import {
 } from "@/components/store/RobloxUsernameVerifyCard";
 import {
   calcNetRobuxFromGamepassPrice,
-  calcRobux120hGamepassPrice,
   extractRobux120hTargetFromProduct,
   ROBUX_120H_PACKAGE_SPECS,
 } from "@/lib/roblox/gamepass";
@@ -61,8 +60,9 @@ export function Robux120hVisualCalculator({
 
   if (!detected) return null;
 
-  const gpPrice = detected.gamepassPrice || calcRobux120hGamepassPrice(detected.robuxNet);
+  const gpPrice = detected.gamepassPrice;
   const netAfterTax = calcNetRobuxFromGamepassPrice(gpPrice);
+  const taxFee = Math.max(0, gpPrice - netAfterTax);
 
   const handleCopy = async (key: string, value: string) => {
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
@@ -103,10 +103,10 @@ export function Robux120hVisualCalculator({
           </span>
           <div>
             <h3 className="text-xs font-bold text-slate-900 dark:text-white sm:text-sm">
-              Bộ Tính Thuế 30% &amp; Quét GamePass Tự Động
+              Bộ Tính Robux 120h Chưa Qua Thuế &amp; Auto-Scan GamePass
             </h3>
             <p className="text-[11px] text-slate-600 dark:text-slate-300">
-              Không hỏi mật khẩu · Tự động tính đúng giá GamePass cần tạo
+              Rate 22K → 20K / 100R$ chưa thuế · Tạo GP đúng số Robux mua (Roblox trừ 30%)
             </p>
           </div>
         </div>
@@ -143,7 +143,7 @@ export function Robux120hVisualCalculator({
                   </span>
                 )}
                 <span className="font-mono text-[11px] font-bold text-slate-900 tabular-nums dark:text-white">
-                  {spec.robuxNet.toLocaleString("vi-VN")} R$
+                  {spec.robuxGross.toLocaleString("vi-VN")} R$
                 </span>
                 <span className="font-mono text-[10px] font-semibold text-[var(--accent-primary)] tabular-nums dark:text-sky-300">
                   {(spec.priceVnd / 1_000).toLocaleString("vi-VN")}K
@@ -154,32 +154,32 @@ export function Robux120hVisualCalculator({
         </div>
       )}
 
-      {/* Visual 3-column Tax Breakdown */}
+      {/* Visual 3-column Tax Breakdown (Chưa qua thuế: GP = gói mua, Roblox trừ 30%, khách nhận 70%) */}
       <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-200/80 bg-white p-2.5 text-center dark:border-blue-500/25 dark:bg-[#0D1321] sm:p-3">
-        <div className="min-w-0">
-          <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-            Thực nhận (sau 120h)
-          </p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-300 sm:text-base">
-            {netAfterTax.toLocaleString("vi-VN")} R$
-          </p>
-        </div>
-
-        <div className="min-w-0 border-x border-slate-200/80 px-1 dark:border-[#272D3D]">
-          <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-            Thuế Roblox (30%)
-          </p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-slate-600 tabular-nums dark:text-slate-300 sm:text-base">
-            +{(gpPrice - netAfterTax).toLocaleString("vi-VN")} R$
-          </p>
-        </div>
-
         <div className="min-w-0">
           <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
             Giá GamePass cần tạo
           </p>
           <p className="mt-0.5 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-sky-300 sm:text-base">
             {gpPrice.toLocaleString("vi-VN")} R$
+          </p>
+        </div>
+
+        <div className="min-w-0 border-x border-slate-200/80 px-1 dark:border-[#272D3D]">
+          <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+            Thuế Roblox (-30%)
+          </p>
+          <p className="mt-0.5 font-mono text-sm font-bold text-rose-600 tabular-nums dark:text-rose-300 sm:text-base">
+            -{taxFee.toLocaleString("vi-VN")} R$
+          </p>
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+            Thực nhận (sau 120h)
+          </p>
+          <p className="mt-0.5 font-mono text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-300 sm:text-base">
+            {netAfterTax.toLocaleString("vi-VN")} R$
           </p>
         </div>
       </div>

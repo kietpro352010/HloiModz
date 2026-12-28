@@ -127,7 +127,7 @@ export function BloxFruitsTemplateModal({
               </span>
             </p>
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Chia sẵn thành <strong>3 mục dọc trên Cửa hàng (16 thẻ · {totalTemplates} gói)</strong>: <strong>Mục 1 Robux, Gamepass &amp; Trái</strong> (Robux 120h 100/200R$ giá cũ · từ 500R$ rate 23K→19.5K, 18 Gamepass &amp; Gói Update 100% Gift được, 35 Trái Perm tròn 5/0 &amp; 21 Trái Rương từ 20K), <strong>Mục 2 Cày Thuê</strong> (9 chủ đề gồm Level tặng Beli, Beli/Frag, Mastery/Raid, Vũ Khí/Leviathan, Race V4, Draco, Bounty, Quest Update 26/27 &amp; Haki) và <strong>Mục 3 Random Acc</strong> (Mini 9K / Pro 29K / Ultra 49K giao tự động 24/7).
+              Chia sẵn thành <strong>3 mục dọc trên Cửa hàng (18 thẻ · {totalTemplates} gói)</strong>: <strong>Mục 1 Robux, Gamepass &amp; Trái</strong> (Robux 120h chưa thuế rate 22K→20K, 18 Gamepass &amp; Gói Update + 35 Trái Perm đồng giá 22K/100R$ Gift nhận ngay không thuế &amp; 21 Trái Rương từ 20K), <strong>Mục 2 Cày Thuê</strong> (10 chủ đề tách riêng Nâng Tộc V4 mọi tộc tích hợp bộ chọn trực quan) và <strong>Mục 3 Random Acc</strong> (Mini 9K / Pro 29K / Ultra 49K giao tự động 24/7).
             </p>
           </div>
 

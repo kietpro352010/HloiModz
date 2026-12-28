@@ -1979,14 +1979,14 @@ export function ProductsAdminClient({
                   />
                   <span>
                     {totalInstalled === 0
-                      ? `Bộ mẫu Blox Fruits đã setup sẵn (3 mục · 13 thẻ · ${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
+                      ? `Bộ mẫu Blox Fruits đã setup sẵn (3 mục · 18 thẻ · ${BLOX_FRUITS_ALL_PACKAGES.length} gói)`
                       : `Có ${totalOutdated + Math.max(0, missingCount)} gói Blox Fruits cần đồng bộ bố cục 3 mục & bảng giá mới`}
                   </span>
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   {totalInstalled === 0
-                    ? "Đủ 13 ảnh bìa WebP riêng theo 3 mục dọc: Robux, Gamepass & Trái Rương (4 thẻ), Cày Thuê chất lượng (6 chủ đề từ 15K) & Random Acc (3 thẻ Mini 9K · Pro 29K · Ultra 49K) — bấm 1 lần là bán ngay."
-                    : `Bấm 1 lần để cập nhật 13 ảnh bìa riêng theo 3 mục dọc (Robux/Gamepass/Trái Rương · Cày Thuê · 3 thẻ Random Acc), đủ ${BLOX_FRUITS_ALL_PACKAGES.length} gói (tự dọn gói cũ) & rate Robux 25K → 22.5K → 20K.`}
+                    ? "Đủ 18 thẻ sản phẩm theo 3 mục dọc: Robux 120h chưa thuế (22K→20K), Gamepass & Perm 22K/100R$, 10 chủ đề Cày Thuê (có Nâng Tộc V4 riêng) & Random Acc (9K · 29K · 49K) — bấm 1 lần là bán ngay."
+                    : `Bấm 1 lần để cập nhật đủ ${BLOX_FRUITS_ALL_PACKAGES.length} gói Blox Fruits (tự dọn gói cũ): Robux 120h chưa thuế 22K → 21K → 20K & Gamepass/Perm đồng giá 22K/100R$.`}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">

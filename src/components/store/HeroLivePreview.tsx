@@ -40,7 +40,7 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
     stepBadge: "01 · Chọn dịch vụ",
     title: "Chọn gói Cày Thuê, Robux & Random Acc",
     description:
-      "185 gói Blox Fruits: Robux 120h (23K→19.5K), 35 Trái Perm, 21 Trái Rương, 9 chủ đề Cày Thuê & Random Acc 24/7.",
+      "185 gói Blox Fruits: Robux 120h chưa thuế (22K→20K), 35 Trái Perm, 21 Trái Rương, 10 chủ đề Cày Thuê & Random Acc 24/7.",
   },
   {
     src: "",
@@ -163,7 +163,7 @@ function CleanOceanSlideGraphic({
               ROBUX 120H
             </span>
             <p className="mt-1 truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
-              23K → 21K → 19.5K
+              22K → 21K → 20K
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
               25.000 ₫

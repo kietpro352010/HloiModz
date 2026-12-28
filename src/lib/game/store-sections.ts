@@ -23,7 +23,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     quickLabel: "Robux & Gamepass",
     shortLabel: "Robux",
     description:
-      "Robux 120h (23K → 19.5K) · 18 Gamepass · 35 Trái Perm · 21 Trái Rương.",
+      "Robux 120h chưa thuế (22K → 20K) · 18 Gamepass · 35 Trái Perm (22K · không thuế) · 21 Trái Rương.",
     tone: "emerald",
   },
   {

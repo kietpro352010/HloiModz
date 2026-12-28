@@ -6,24 +6,23 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-28-r19";
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-28-r20";
 export const ROBUX_RATE_VND_PER_100 = 22_000;
-export const ROBUX_HIGH_TIER_RATE_VND_PER_100 = 21_000;
+export const ROBUX_HIGH_TIER_RATE_VND_PER_100 = 22_000;
 export const ROBUX_RATE_VND_PER_UNIT = 220;
 
 /**
- * Quy đổi vật phẩm Robux (Gamepass / Scrolls / 2x EXP / Perm Fruit) theo bậc nhẹ:
- * - Dưới 2.000 R$: 22K / 100R$ (lãi ~47% trên vốn 15K)
- * - Từ 2.000 R$ trở lên: 21K / 100R$ (lãi 40% trên vốn 15K)
- * Toàn bộ làm tròn sạch về đuôi 5K hoặc 0K (bội số 5.000đ).
+ * Quy đổi vật phẩm Robux (Gamepass / Scrolls / 2x EXP / Bundle / Perm Fruit)
+ * theo đồng giá phẳng 22K / 100R$ (220đ/R$), làm tròn sạch về đuôi 5K hoặc 0K.
+ * Gift trực tiếp qua Username trong game không bị Roblox trừ thuế 30%.
  */
 export function calcRobuxItemVnd(robuxCost: number): number {
-  const perUnit = robuxCost >= 2_000 ? 210 : 220;
-  return Math.round((robuxCost * perUnit) / 5_000) * 5_000;
+  return Math.round((robuxCost * ROBUX_RATE_VND_PER_UNIT) / 5_000) * 5_000;
 }
 
-function getGiftRateText(robuxCost: number): string {
-  return robuxCost >= 2_000 ? "Rate 21K/100R$" : "Rate 22K/100R$";
+function getGiftRateText(_robuxCost: number): string {
+  void _robuxCost;
+  return "Rate 22K/100R$";
 }
 
 function buildRobuxGiftVolumeTiers(price: number): readonly VolumeTierConfig[] {
@@ -173,7 +172,7 @@ export const BLOX_FRUITS_ROBUX_120H_FIELDS: readonly ServiceFieldConfig[] = [
     id: "gamepass_link",
     label: "Link Gamepass Roblox đã tạo (hoặc Tên Experience)",
     placeholder:
-      "https://www.roblox.com/game-pass/... (đã đặt đúng giá sau thuế 30%)",
+      "https://www.roblox.com/game-pass/... (đặt đúng giá gói Robux mua — chưa qua thuế)",
     required: true,
   },
 ] as const;
@@ -215,7 +214,7 @@ const DEFAULT_ACC_RANDOM_NOTE =
   "Trả TK|MK tự động 24/7 ngay tại mục Đơn hàng. Nên quay video mở acc và đổi mật khẩu bảo mật ngay sau khi đăng nhập.";
 
 const DEFAULT_ROBUX_120H_NOTE =
-  "Tạo sẵn Gamepass đúng giá yêu cầu (đã tính thuế 30% của Roblox) và bật Item for Sale. Không hỏi mật khẩu; Robux về sau 120 giờ (5 ngày).";
+  "Robux 120h CHƯA QUA THUẾ: tạo Gamepass đúng bằng số Robux mua và bật Item for Sale (Roblox trừ thuế 30%, bạn thực nhận 70% sau 120 giờ). Không hỏi mật khẩu.";
 
 const DEFAULT_GIFT_ITEM_NOTE =
   "Chỉ cần nhập đúng Username Roblox nhận quà — không hỏi mật khẩu. Hỗ trợ Gift dùng ngay hoặc cất Rương Trade (08:00 – 23:00 GMT+7).";
@@ -238,16 +237,16 @@ function buildBoostingDescription(opts: {
 }
 
 function buildRobux120hDescription(opts: {
-  robuxReceive: number;
-  gamepassPrice: number;
+  robuxGross: number;
+  robuxNet: number;
   rateLabel: string;
   extraNote?: string;
 }): string {
-  const receiveFmt = opts.robuxReceive.toLocaleString("vi-VN");
-  const gpFmt = opts.gamepassPrice.toLocaleString("vi-VN");
+  const grossFmt = opts.robuxGross.toLocaleString("vi-VN");
+  const netFmt = opts.robuxNet.toLocaleString("vi-VN");
   return [
-    `**Nhận thực ${receiveFmt} Robux · ${opts.rateLabel}**`,
-    `- Tạo Gamepass giá **${gpFmt} Robux** (đã tính thuế 30%) và bật *Item for Sale*.`,
+    `**${grossFmt} Robux chưa qua thuế (Thực nhận ${netFmt} R$) · ${opts.rateLabel}**`,
+    `- Tạo Gamepass giá đúng **${grossFmt} Robux** và bật *Item for Sale* (Roblox trừ 30% thuế → bạn thực nhận **${netFmt} Robux**).`,
     `- **Không hỏi mật khẩu** — duyệt mua sau 15 phút – 2 giờ, Robux về sau **120 giờ (5 ngày)**.`,
     ...(opts.extraNote ? [`- ${opts.extraNote}`] : []),
   ].join("\n");
@@ -3541,11 +3540,11 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       ],
     },
 
-    // 11. NẠP ROBUX 120H CHÍNH HÃNG (100/200R$ GIỮ GIÁ CŨ 25K/50K · TỪ 500R$ RATE 23K → 21K → 19.5K) — 7 gói
+    // 11. NẠP ROBUX 120H CHƯA QUA THUẾ (100–500R$ RATE 22K · 1K–2K RATE 21K · 5K–10K RATE 20K) — 7 gói
     {
       id: "bf_robux_120h",
       variantGroup: "bf-robux-120h",
-      title: "Nạp Robux 120h Chính Hãng (23K → 19.5K)",
+      title: "Nạp Robux 120h Chưa Qua Thuế (22K → 20K)",
       shortTitle: "Robux 120h",
       icon: "robux",
       thumbnailUrl: "/images/catalog/bf-robux-120h.webp",
@@ -3555,234 +3554,234 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-robux-120h-4.webp",
       ],
       summary:
-        "Không hỏi mật khẩu, chịu thuế 30%, chờ 120h: gói lẻ 100R$ (25K) · 200R$ (50K) · 500R$ rate 23K (115K) · 1K–2K rate 21K · 5K–10K rate 19.5K.",
+        "Robux 120h CHƯA QUA THUẾ (tạo GP đúng số Robux mua, nhận thực 70% sau thuế Roblox, không hỏi MK): 100R$ (22K) · 200R$ (44K) · 500R$ (110K) · 1K–2K rate 21K · 5K–10K rate 20K.",
       accentTone: "emerald",
       sortOrderBase: 100,
       packages: [
         {
           slug: "bf-robux-120h-100",
-          name: "Robux 120h Chính Hãng · 100 Robux",
-          variantLabel: "100 Robux (25K)",
+          name: "Robux 120h (Chưa thuế) · 100 Robux",
+          variantLabel: "100 Robux (22K · Nhận 70R$)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 25_000,
-          badgeText: "RATE 23K → 19.5K",
+          price: 22_000,
+          badgeText: "22K→20K CHƯA THUẾ",
           isFeatured: true,
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
             { min_qty: 10, unit_price: 21_000 },
-            { min_qty: 50, unit_price: 19_500 },
+            { min_qty: 50, unit_price: 20_000 },
           ],
           shortDescription:
-            "Nhận thực 100 Robux sau 120h (tạo Gamepass 143 R$) — 25K. Mua x10 còn 21K · x50 còn 19.5K/100R$.",
+            "100 Robux chưa qua thuế (tạo GP 100 R$ → nhận thực 70 R$ sau 120h) — 22K. Mua x10 còn 21K · x50 còn 20K/100R$.",
           description: buildRobux120hDescription({
-            robuxReceive: 100,
-            gamepassPrice: 143,
-            rateLabel: "Gói lẻ 100R$ = 25K",
+            robuxGross: 100,
+            robuxNet: 70,
+            rateLabel: "Rate 22K / 100R$ chưa thuế",
             extraNote:
-              "Mua nhiều giảm tự động: **x10 (1.000R$) còn 21K/100R$** · **x50 (5.000R$) còn 19.5K/100R$**.",
+              "Mua nhiều giảm tự động: **x10 (1.000R$) còn 21K/100R$** · **x50 (5.000R$) còn 20K/100R$**.",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
           servicePrerequisite:
-            "Tạo sẵn Gamepass giá 143 Robux (đã tính thuế 30%) · Không cần MK",
+            "Tạo sẵn Gamepass giá 100 Robux (chưa qua thuế · nhận thực 70 R$) · Không cần MK",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Bảng rate", value: "100/200R$: 25K/50K · 500R$+: 23K→19.5K" },
-            { label: "Thời gian", value: "Về sau 120h · Không cần MK" },
+            { label: "Bảng rate", value: "22K (100–500R$) · 21K (1K–2K) · 20K (5K+)" },
+            { label: "Hình thức", value: "Chưa qua thuế (nhận 70%) · Không cần MK" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-200",
-          name: "Robux 120h Chính Hãng · 200 Robux",
-          variantLabel: "200 Robux (50K)",
+          name: "Robux 120h (Chưa thuế) · 200 Robux",
+          variantLabel: "200 Robux (44K · Nhận 140R$)",
           variantSortOrder: 1,
           isPrimaryCard: false,
-          price: 50_000,
+          price: 44_000,
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
             { min_qty: 5, unit_price: 42_000 },
-            { min_qty: 25, unit_price: 39_000 },
+            { min_qty: 25, unit_price: 40_000 },
           ],
           shortDescription:
-            "Nhận thực 200 Robux sau 120h (Gamepass 286 R$) — 50K. Mua x5 còn 42K (rate 21K), x25 còn 39K (rate 19.5K).",
+            "200 Robux chưa qua thuế (tạo GP 200 R$ → nhận thực 140 R$ sau 120h) — 44K. Mua x5 còn 42K · x25 còn 40K/gói.",
           description: buildRobux120hDescription({
-            robuxReceive: 200,
-            gamepassPrice: 286,
-            rateLabel: "Gói lẻ 200R$ = 50K",
+            robuxGross: 200,
+            robuxNet: 140,
+            rateLabel: "Rate 22K / 100R$ chưa thuế",
             extraNote:
-              "Mua **x5 (1.000R$)** giảm còn **42K/gói (21K/100R$)** · **x25 (5.000R$)** còn **39K/gói (19.5K/100R$)**.",
+              "Mua **x5 (1.000R$)** giảm còn **42K/gói (21K/100R$)** · **x25 (5.000R$)** còn **40K/gói (20K/100R$)**.",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
-          servicePrerequisite: "Tạo sẵn Gamepass 286 Robux · Không cần MK",
+          servicePrerequisite: "Tạo sẵn Gamepass 200 Robux (nhận thực 140 R$) · Không cần MK",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "200 Robux (50K)" },
-            { label: "Giá Gamepass", value: "286 Robux (đã trừ thuế 30%)" },
+            { label: "Giá Gamepass", value: "200 Robux (Chưa thuế)" },
+            { label: "Thực nhận", value: "140 Robux sau 120h (-30% thuế Roblox)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-500",
-          name: "Robux 120h Chính Hãng · 500 Robux (Rate 23K)",
-          variantLabel: "500 Robux (115K)",
+          name: "Robux 120h (Chưa thuế) · 500 Robux (Rate 22K)",
+          variantLabel: "500 Robux (110K · Nhận 350R$)",
           variantSortOrder: 2,
           isPrimaryCard: false,
-          price: 115_000,
+          price: 110_000,
           gameServiceType: "item",
           allowMultiQuantity: true,
           volumeTiers: [
             { min_qty: 2, unit_price: 105_000 },
-            { min_qty: 10, unit_price: 97_500 },
+            { min_qty: 10, unit_price: 100_000 },
           ],
           shortDescription:
-            "Nhận thực 500 Robux sau 120h (Gamepass 715 R$) — 115K (Rate 23K/100R$). Mua x2 còn 210K (21K/100R$), x10 còn 975K (19.5K/100R$).",
+            "500 Robux chưa qua thuế (tạo GP 500 R$ → nhận thực 350 R$ sau 120h) — 110K (Rate 22K/100R$). Mua x2 còn 210K · x10 còn 1.000K.",
           description: buildRobux120hDescription({
-            robuxReceive: 500,
-            gamepassPrice: 715,
-            rateLabel: "Rate 23K / 100R$",
+            robuxGross: 500,
+            robuxNet: 350,
+            rateLabel: "Rate 22K / 100R$ chưa thuế",
             extraNote:
-              "Mua **x2 (1.000R$)** giảm còn **105K/gói (21K/100R$)** · **x10 (5.000R$)** còn **97.5K/gói (19.5K/100R$)**.",
+              "Mua **x2 (1.000R$)** giảm còn **105K/gói (21K/100R$)** · **x10 (5.000R$)** còn **100K/gói (20K/100R$)**.",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
-          servicePrerequisite: "Tạo sẵn Gamepass 715 Robux · Không cần MK",
+          servicePrerequisite: "Tạo sẵn Gamepass 500 Robux (nhận thực 350 R$) · Không cần MK",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "500 Robux (Rate 23K/100R$)" },
-            { label: "Giá Gamepass", value: "715 Robux (đã trừ thuế 30%)" },
+            { label: "Giá Gamepass", value: "500 Robux (Rate 22K/100R$)" },
+            { label: "Thực nhận", value: "350 Robux sau 120h (-30% thuế Roblox)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-1000",
-          name: "Robux 120h Chính Hãng · 1.000 Robux (Rate 21K · -9%)",
-          variantLabel: "1.000 Robux (210K · -9%)",
+          name: "Robux 120h (Chưa thuế) · 1.000 Robux (Rate 21K · -5%)",
+          variantLabel: "1.000 Robux (210K · Nhận 700R$)",
           variantSortOrder: 3,
           isPrimaryCard: false,
           price: 210_000,
-          originalPrice: 230_000,
-          badgeText: "21K · -9%",
+          originalPrice: 220_000,
+          badgeText: "21K · -5%",
           isFeatured: true,
           gameServiceType: "item",
           allowMultiQuantity: true,
-          volumeTiers: [{ min_qty: 5, unit_price: 195_000 }],
+          volumeTiers: [{ min_qty: 5, unit_price: 200_000 }],
           shortDescription:
-            "Nhận thực 1.000 Robux sau 120h (Gamepass 1.429 R$) — 210K (rate 21K/100R$, tiết kiệm 20K). Mua x5 còn 195K/gói.",
+            "1.000 Robux chưa qua thuế (tạo GP 1.000 R$ → nhận thực 700 R$ sau 120h) — 210K (rate 21K/100R$, tiết kiệm 10K). Mua x5 còn 200K/gói.",
           description: buildRobux120hDescription({
-            robuxReceive: 1_000,
-            gamepassPrice: 1_429,
-            rateLabel: "Rate ưu đãi 21K / 100R$ (-9%)",
+            robuxGross: 1_000,
+            robuxNet: 700,
+            rateLabel: "Rate ưu đãi 21K / 100R$ chưa thuế (-5%)",
             extraNote:
-              "Tiết kiệm **20.000 ₫** so với rate 23K; mua **x5 (5.000R$)** giảm tiếp còn **195K/gói (rate 19.5K/100R$)**.",
+              "Tiết kiệm **10.000 ₫** so với rate 22K; mua **x5 (5.000R$)** giảm tiếp còn **200K/gói (rate 20K/100R$)**.",
           }),
           slaHours: 2,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
-          servicePrerequisite: "Tạo sẵn Gamepass 1.429 Robux · Không cần MK",
+          servicePrerequisite: "Tạo sẵn Gamepass 1.000 Robux (nhận thực 700 R$) · Không cần MK",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "1.000 Robux (Rate 21K/100R$)" },
-            { label: "Giá Gamepass", value: "1.429 Robux (đã trừ thuế 30%)" },
+            { label: "Giá Gamepass", value: "1.000 Robux (Rate 21K/100R$)" },
+            { label: "Thực nhận", value: "700 Robux sau 120h (-30% thuế Roblox)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-2000",
-          name: "Robux 120h Chính Hãng · 2.000 Robux (Rate 21K · -9%)",
-          variantLabel: "2.000 Robux (420K · -9%)",
+          name: "Robux 120h (Chưa thuế) · 2.000 Robux (Rate 21K · -5%)",
+          variantLabel: "2.000 Robux (420K · Nhận 1.400R$)",
           variantSortOrder: 4,
           isPrimaryCard: false,
           price: 420_000,
-          originalPrice: 460_000,
-          badgeText: "21K · -9%",
+          originalPrice: 440_000,
+          badgeText: "21K · -5%",
           gameServiceType: "item",
           allowMultiQuantity: true,
-          volumeTiers: [{ min_qty: 3, unit_price: 390_000 }],
+          volumeTiers: [{ min_qty: 3, unit_price: 400_000 }],
           shortDescription:
-            "Nhận thực 2.000 Robux sau 120h (Gamepass 2.858 R$) — 420K (rate 21K/100R$, tiết kiệm 40K). Mua x3 còn 390K/gói.",
+            "2.000 Robux chưa qua thuế (tạo GP 2.000 R$ → nhận thực 1.400 R$ sau 120h) — 420K (rate 21K/100R$, tiết kiệm 20K). Mua x3 còn 400K/gói.",
           description: buildRobux120hDescription({
-            robuxReceive: 2_000,
-            gamepassPrice: 2_858,
-            rateLabel: "Rate ưu đãi 21K / 100R$ (-9%)",
+            robuxGross: 2_000,
+            robuxNet: 1_400,
+            rateLabel: "Rate ưu đãi 21K / 100R$ chưa thuế (-5%)",
             extraNote:
-              "Tiết kiệm **40.000 ₫** so với rate 23K; mua **x3 (6.000R$)** giảm tiếp còn **390K/gói (rate 19.5K/100R$)**.",
+              "Tiết kiệm **20.000 ₫** so với rate 22K; mua **x3 (6.000R$)** giảm tiếp còn **400K/gói (rate 20K/100R$)**.",
           }),
           slaHours: 3,
           slaLabel: "15 phút – 2 giờ (về sau 120h)",
-          servicePrerequisite: "Tạo sẵn Gamepass 2.858 Robux · Không cần MK",
+          servicePrerequisite: "Tạo sẵn Gamepass 2.000 Robux (nhận thực 1.400 R$) · Không cần MK",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "2.000 Robux (Rate 21K/100R$)" },
-            { label: "Giá Gamepass", value: "2.858 Robux (đã trừ thuế 30%)" },
+            { label: "Giá Gamepass", value: "2.000 Robux (Rate 21K/100R$)" },
+            { label: "Thực nhận", value: "1.400 Robux sau 120h (-30% thuế Roblox)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-5000",
-          name: "Robux 120h Chính Hãng · 5.000 Robux (Rate 19.5K · -15%)",
-          variantLabel: "5.000 Robux (975K · -15%)",
+          name: "Robux 120h (Chưa thuế) · 5.000 Robux (Rate 20K · -9%)",
+          variantLabel: "5.000 Robux (1.000K · Nhận 3.500R$)",
           variantSortOrder: 5,
           isPrimaryCard: false,
-          price: 975_000,
-          originalPrice: 1_150_000,
-          badgeText: "19.5K · -15%",
+          price: 1_000_000,
+          originalPrice: 1_100_000,
+          badgeText: "20K · -9%",
           gameServiceType: "item",
           allowMultiQuantity: true,
           shortDescription:
-            "Nhận thực 5.000 Robux sau 120h (Gamepass 7.143 R$) — 975K (rate tốt nhất 19.5K/100R$, tiết kiệm 175K).",
+            "5.000 Robux chưa qua thuế (tạo GP 5.000 R$ → nhận thực 3.500 R$ sau 120h) — 1.000K (rate tốt nhất 20K/100R$, tiết kiệm 100K).",
           description: buildRobux120hDescription({
-            robuxReceive: 5_000,
-            gamepassPrice: 7_143,
-            rateLabel: "Rate gói lớn 19.5K / 100R$ (-15%)",
-            extraNote: "Tiết kiệm **175.000 ₫** so với rate 23K/100R$.",
+            robuxGross: 5_000,
+            robuxNet: 3_500,
+            rateLabel: "Rate gói lớn 20K / 100R$ chưa thuế (-9%)",
+            extraNote: "Tiết kiệm **100.000 ₫** so với rate 22K/100R$.",
           }),
           slaHours: 4,
           slaLabel: "30 phút – 3 giờ (về sau 120h)",
-          servicePrerequisite: "Tạo sẵn Gamepass 7.143 Robux · Không cần MK",
+          servicePrerequisite: "Tạo sẵn Gamepass 5.000 Robux (nhận thực 3.500 R$) · Không cần MK",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "5.000 Robux (Rate 19.5K/100R$)" },
-            { label: "Giá Gamepass", value: "7.143 Robux (đã trừ thuế 30%)" },
+            { label: "Giá Gamepass", value: "5.000 Robux (Rate 20K/100R$)" },
+            { label: "Thực nhận", value: "3.500 Robux sau 120h (-30% thuế Roblox)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
         {
           slug: "bf-robux-120h-10000",
-          name: "Robux 120h Chính Hãng · 10.000 Robux (Rate 19.5K · -15%)",
-          variantLabel: "10.000 Robux (1.950K · -15%)",
+          name: "Robux 120h (Chưa thuế) · 10.000 Robux (Rate 20K · -9%)",
+          variantLabel: "10.000 Robux (2.000K · Nhận 7.000R$)",
           variantSortOrder: 6,
           isPrimaryCard: false,
-          price: 1_950_000,
-          originalPrice: 2_300_000,
-          badgeText: "19.5K · -15%",
+          price: 2_000_000,
+          originalPrice: 2_200_000,
+          badgeText: "20K · -9%",
           gameServiceType: "item",
           allowMultiQuantity: true,
           shortDescription:
-            "Nhận thực 10.000 Robux sau 120h (Gamepass 14.286 R$) — 1.950K (rate 19.5K/100R$, tiết kiệm 350K).",
+            "10.000 Robux chưa qua thuế (tạo GP 10.000 R$ → nhận thực 7.000 R$ sau 120h) — 2.000K (rate 20K/100R$, tiết kiệm 200K).",
           description: buildRobux120hDescription({
-            robuxReceive: 10_000,
-            gamepassPrice: 14_286,
-            rateLabel: "Rate gói lớn 19.5K / 100R$ (-15%)",
-            extraNote: "Tiết kiệm **350.000 ₫** so với rate 23K/100R$.",
+            robuxGross: 10_000,
+            robuxNet: 7_000,
+            rateLabel: "Rate gói lớn 20K / 100R$ chưa thuế (-9%)",
+            extraNote: "Tiết kiệm **200.000 ₫** so với rate 22K/100R$.",
           }),
           slaHours: 4,
           slaLabel: "30 phút – 4 giờ (về sau 120h)",
-          servicePrerequisite: "Tạo sẵn Gamepass 14.286 Robux · Không cần MK",
+          servicePrerequisite: "Tạo sẵn Gamepass 10.000 Robux (nhận thực 7.000 R$) · Không cần MK",
           prePurchaseNote: DEFAULT_ROBUX_120H_NOTE,
           customSpecs: [
-            { label: "Nhận thực", value: "10.000 Robux (Rate 19.5K/100R$)" },
-            { label: "Giá Gamepass", value: "14.286 Robux (đã trừ thuế 30%)" },
+            { label: "Giá Gamepass", value: "10.000 Robux (Rate 20K/100R$)" },
+            { label: "Thực nhận", value: "7.000 Robux sau 120h (-30% thuế Roblox)" },
           ],
           serviceFields: BLOX_FRUITS_ROBUX_120H_FIELDS,
         },
       ],
     },
 
-    // 12. GAMEPASS, VẬT PHẨM ROBUX GIFTABLE & GÓI UPDATE 2026 (RATE 23K · TRÒN ĐUÔI 5 HOẶC 0) — 18 gói
+    // 12. GAMEPASS, VẬT PHẨM ROBUX GIFTABLE & GÓI UPDATE 2026 (ĐỒNG GIÁ 22K/100R$ · TRÒN 5/0 · KHÔNG THUẾ) — 18 gói
     {
       id: "bf_gamepass",
       variantGroup: "bf-gamepass",
@@ -3796,7 +3795,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-gamepass-4.webp",
       ],
       summary:
-        "18 món 100% Gift được qua Username (tròn đuôi 5/0 theo rate 22K→21K/100R$): 7 Gamepass, 5 gói Scrolls & 2x EXP, 3 Gói Bundle Update 2026 & 3 Hộp Quay Sắc Màu.",
+        "18 món 100% Gift trực tiếp qua Username (đồng giá 22K/100R$ tròn 5/0 · không bị thuế 30% · nhận ngay): 7 Gamepass, 5 gói Scrolls & 2x EXP, 3 Gói Bundle Update 2026 & 3 Hộp Quay Sắc Màu.",
       accentTone: "emerald",
       sortOrderBase: 200,
       packages: [
@@ -3967,7 +3966,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-gp-fruit-notifier",
           name: "Gamepass Blox Fruits · Fruit Notifier (2.700 R$)",
-          variantLabel: "GP Fruit Notifier (565K)",
+          variantLabel: "GP Fruit Notifier (595K)",
           variantSortOrder: 6,
           isPrimaryCard: false,
           price: calcRobuxItemVnd(2_700),
@@ -3986,7 +3985,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "2.700 Robux (Rate 21K/100R$)" }],
+          customSpecs: [{ label: "Giá game", value: "2.700 Robux (Rate 22K/100R$)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
@@ -4128,15 +4127,15 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         {
           slug: "bf-bundle-ultimate-2026",
           name: "Gói Update 2026 · Gói Tối Thượng 2026 (Ultimate Bundle · 9.999 R$)",
-          variantLabel: "Gói Tối Thượng 2026 (2.050K)",
+          variantLabel: "Gói Tối Thượng 2026 (2.200K)",
           variantSortOrder: 12,
           isPrimaryCard: false,
-          price: 2_050_000,
+          price: calcRobuxItemVnd(9_999),
           badgeText: "HOT 2026",
           isFeatured: true,
           gameServiceType: "item",
           shortDescription:
-            "Gift trọn bộ Ultimate Bundle 2026 (9.999 R$) qua Username — giá cực mềm 2.050K (không hỏi mật khẩu).",
+            "Gift trọn bộ Ultimate Bundle 2026 (9.999 R$) qua Username — đồng giá 22K/100R$ (2.200K, không hỏi mật khẩu).",
           description: buildGiftItemDescription({
             title: "Gói Tối Thượng 2026 (Ultimate Bundle)",
             robuxCost: 9_999,
@@ -4148,20 +4147,20 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "15 – 60 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "9.999 Robux (Gift Bundle)" }],
+          customSpecs: [{ label: "Giá game", value: "9.999 Robux (Rate 22K/100R$)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
           slug: "bf-bundle-venom-2026",
           name: "Gói Update 2026 · Gói Độc (Venom Bundle · 4.999 R$)",
-          variantLabel: "Gói Độc / Venom Bundle (1.020K)",
+          variantLabel: "Gói Độc / Venom Bundle (1.100K)",
           variantSortOrder: 13,
           isPrimaryCard: false,
-          price: 1_020_000,
+          price: calcRobuxItemVnd(4_999),
           badgeText: "UPDATE",
           gameServiceType: "item",
           shortDescription:
-            "Gift trọn bộ Gói Độc — Venom Bundle (4.999 R$) qua Username, giá tròn 1.020K.",
+            "Gift trọn bộ Gói Độc — Venom Bundle (4.999 R$) qua Username, giá tròn 1.100K (Rate 22K/100R$).",
           description: buildGiftItemDescription({
             title: "Gói Độc (Venom Bundle Update)",
             robuxCost: 4_999,
@@ -4173,16 +4172,16 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "15 – 60 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "4.999 Robux (Gift Bundle)" }],
+          customSpecs: [{ label: "Giá game", value: "4.999 Robux (Rate 22K/100R$)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
           slug: "bf-bundle-elemental-2026",
           name: "Gói Update 2026 · Gói Nguyên Tố (Elemental Bundle · 2.999 R$)",
-          variantLabel: "Gói Nguyên Tố (590K)",
+          variantLabel: "Gói Nguyên Tố (660K)",
           variantSortOrder: 14,
           isPrimaryCard: false,
-          price: 590_000,
+          price: calcRobuxItemVnd(2_999),
           gameServiceType: "item",
           shortDescription:
             "Gift trọn bộ Gói Nguyên Tố — Elemental Bundle (2.999 R$: Perm Flame, Ice, Dark, Light + Fragment).",
@@ -4197,7 +4196,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           slaLabel: "10 – 45 phút",
           servicePrerequisite: "Chỉ cần Username Roblox · Không hỏi mật khẩu",
           prePurchaseNote: DEFAULT_GIFT_ITEM_NOTE,
-          customSpecs: [{ label: "Giá game", value: "2.999 Robux (Gift Bundle)" }],
+          customSpecs: [{ label: "Giá game", value: "2.999 Robux (Rate 22K/100R$)" }],
           serviceFields: BLOX_FRUITS_GIFT_UID_FIELDS,
         },
         {
@@ -4278,7 +4277,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       ],
     },
 
-    // 13. TRÁI ÁC QUỶ VĨNH VIỄN (35 TRÁI TỪ FLAME 550R$ → DRAGON 5.000R$ · BỎ SPIKE · RATE 22K→21K TRÒN 5/0) — 35 gói
+    // 13. TRÁI ÁC QUỶ VĨNH VIỄN (35 TRÁI TỪ FLAME 550R$ → DRAGON 5.000R$ · BỎ SPIKE · ĐỒNG GIÁ 22K/100R$ TRÒN 5/0 · KHÔNG THUẾ) — 35 gói
     {
       id: "bf_perm_fruits",
       variantGroup: "bf-perm-fruits",
@@ -4292,7 +4291,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-perm-fruits-4.webp",
       ],
       summary:
-        "Đủ 35 Trái Vĩnh Viễn mới nhất (từ Flame 120K → Dragon 1.050K, Perm Venom Rework 3.500R$ = 735K, toàn bộ tròn đuôi 5/0 theo rate 22K→21K/100R$).",
+        "Đủ 35 Trái Vĩnh Viễn mới nhất (từ Flame 120K → Dragon 1.100K, Perm Venom Rework 3.500R$ = 770K, đồng giá phẳng 22K/100R$ tròn 5/0 · Gift nhận ngay không thuế).",
       accentTone: "indigo",
       sortOrderBase: 300,
       packages: [
@@ -4309,8 +4308,8 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           badgeText: "35 TRÁI PERM",
           isFeatured: true,
           customSpecs: [
-            { label: "35 Trái Perm", value: "Flame 120K → Dragon 1.050K" },
-            { label: "Hình thức", value: "Gift Username · Rate 22K→21K tròn 5/0" },
+            { label: "35 Trái Perm", value: "Flame 120K → Dragon 1.100K" },
+            { label: "Hình thức", value: "Gift nhận ngay · Đồng giá 22K/100R$" },
           ],
         }),
         createPermFruitPackage({

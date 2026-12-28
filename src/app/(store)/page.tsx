@@ -981,10 +981,10 @@ export default async function HomePage() {
                       <span className="hidden sm:inline">Robux &amp; Vật phẩm</span>
                     </h3>
                     <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      23K→19.5K · Gift
+                      22K→20K · Gift
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Robux 120h (23K→19.5K) · 18 Gamepass · 35 Trái Perm · 21 Trái Rương.
+                      Robux 120h chưa thuế (22K→20K) · 18 Gamepass · 35 Trái Perm · 21 Trái Rương.
                     </p>
                   </div>
                 </div>

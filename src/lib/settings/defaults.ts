@@ -32,13 +32,13 @@ export function countActiveCharacterSlots(slots: {
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
   "Cày Level tặng +10M→80M Beli",
   "35 Trái Perm · 21 Trái Rương",
-  "Robux 120h · 23K → 19.5K/100R$",
+  "Robux 120h · 22K → 20K/100R$ chưa thuế",
 ];
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "SHOP ZEROXHL",
-  text: "Cày Thuê Blox Fruits · Robux 23K→19.5K · 185 gói · Kiểm tra nick Roblox",
+  text: "Cày Thuê Blox Fruits · Robux 22K→20K chưa thuế · 185 gói · Kiểm tra nick Roblox",
   href: "/store",
 };
 
@@ -176,7 +176,7 @@ export const DEFAULT_STOREFRONT_CONTENT = {
   showcase_eyebrow: "Dịch vụ trọng tâm",
   showcase_title: "Bán Acc, Vật Phẩm Ingame & Cày Thuê",
   showcase_description:
-    "Cày thuê 9 chủ đề · Robux 120h (23K→19.5K) · 35 Trái Perm · 21 Trái Rương · Random Acc 24/7.",
+    "Cày thuê 10 chủ đề · Robux 120h chưa thuế (22K→20K) · 35 Trái Perm · 21 Trái Rương · Random Acc 24/7.",
   featured_eyebrow: "Sản phẩm nổi bật",
   featured_title: "Acc & Dịch Vụ Game Được Quan Tâm Nhất",
   free_eyebrow: "Miễn phí · Không cần đăng nhập",
