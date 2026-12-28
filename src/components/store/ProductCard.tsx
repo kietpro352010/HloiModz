@@ -13,6 +13,7 @@ import {
   Package,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Star,
   Swords,
   Tag,
@@ -27,6 +28,10 @@ import {
   extractExplicitGameServiceType,
   GAME_SERVICE_TYPE_META,
 } from "@/lib/game/presets";
+import {
+  getVisualConfiguratorBadgeLabel,
+  resolveVisualConfiguratorKind,
+} from "@/lib/game/visual-configurators";
 import type { ProductPublic } from "@/lib/supabase/types";
 import {
   parseServiceFields,
@@ -202,6 +207,13 @@ export function ProductCard({
     parsedSpecs.group_package_count > 1
       ? `${parsedSpecs.group_package_count} gói`
       : "Nhiều gói";
+  const visualConfigBadge = getVisualConfiguratorBadgeLabel(
+    resolveVisualConfiguratorKind({
+      variantGroup: product.variant_group,
+      slug: product.slug,
+      gameServiceType,
+    })
+  );
 
   const isOutOfStock = !isMaintenance && !isFreeMode && !isAvailable;
 
@@ -579,8 +591,17 @@ export function ProductCard({
           {/* Quiet inline clarity metadata — hidden on cramped mobile 2-col cards, clean on sm+ */}
           <div
             data-testid="product-card-clarity-strip"
-            className="hidden flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500 sm:flex sm:text-[11px]"
+            className="hidden flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-slate-500 sm:flex sm:text-[11px]"
           >
+            {visualConfigBadge && (
+              <span
+                data-testid="product-card-visual-badge"
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-blue-200/90 bg-blue-50/85 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-sky-300"
+              >
+                <Sparkles className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <span>{visualConfigBadge}</span>
+              </span>
+            )}
             <span
               className={`inline-flex items-center gap-1 font-medium ${
                 isFreeMode

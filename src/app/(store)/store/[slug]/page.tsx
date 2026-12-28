@@ -25,7 +25,16 @@ import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { BlindBagVisualPicker } from "@/components/store/BlindBagVisualPicker";
 import { ProductDetailPriceHeader } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
+import { RaceV4VisualBuilder } from "@/components/store/RaceV4VisualBuilder";
 import { Robux120hVisualCalculator } from "@/components/store/Robux120hVisualCalculator";
+import { ShopVisualConfigurator } from "@/components/store/ShopVisualConfigurator";
+import { RANDOM_ACC_SLUGS } from "@/lib/game/blind-bag";
+import {
+  RACE_V4_BUILDER_SLUGS,
+  type GearTargetChoice,
+  type RaceId,
+} from "@/lib/game/race-v4-builder";
+import { resolveVisualConfiguratorKind } from "@/lib/game/visual-configurators";
 import { extractRobux120hTargetFromProduct } from "@/lib/roblox/gamepass";
 import {
   PdpReactiveBreadcrumbName,
@@ -74,6 +83,7 @@ import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { formatAccountHandle } from "@/lib/auth/username";
 import {
   getProductDetailBySlug,
+  getPublicProductsBySlugs,
   type ProductVariantSibling,
 } from "@/lib/catalog/store-catalog";
 import { extractExplicitGameServiceType } from "@/lib/game/presets";
@@ -338,6 +348,55 @@ async function ProductDetailContent({
   const isSelectedAcc = gameServiceType === "account";
   const isRandomAcc = gameServiceType === "account_random";
   const isAccProduct = isSelectedAcc || isRandomAcc;
+  const visualConfiguratorKind = resolveVisualConfiguratorKind({
+    variantGroup: product.variant_group,
+    slug: product.slug,
+    gameServiceType,
+  });
+  const [raceV4BuilderProducts, randomAccBuilderProducts] = await Promise.all([
+    visualConfiguratorKind === "race_v4"
+      ? getPublicProductsBySlugs(RACE_V4_BUILDER_SLUGS)
+      : Promise.resolve([] as ProductPublic[]),
+    visualConfiguratorKind === "blind_bag"
+      ? getPublicProductsBySlugs(RANDOM_ACC_SLUGS)
+      : Promise.resolve([] as ProductPublic[]),
+  ]);
+  const initialV4Race: RaceId =
+    product.variant_group === "bf-draco-dojo" || product.slug.includes("draco")
+      ? "draco"
+      : product.slug.includes("dac-biet")
+        ? "cyborg"
+        : "shark";
+  const initialV4Gear: GearTargetChoice = product.slug.includes("1-gear")
+    ? "1_gear"
+    : product.slug.includes("2-gear")
+      ? "2_gear"
+      : product.slug.includes("v1-v3") ||
+          product.slug.includes("dojo") ||
+          product.slug.includes("trung-rong") ||
+          product.slug.includes("kiem-rong") ||
+          product.slug.includes("sung-rong") ||
+          product.slug === "bf-gat-can-a-z"
+        ? "none"
+        : "full_5";
+  const initialV4NeedGatCan =
+    product.slug === "bf-gat-can-a-z" ||
+    product.slug === "bf-combo-gat-can-full-v4";
+  const initialV4NeedV1ToV3 =
+    product.slug.includes("v1-v3") || product.slug.includes("draco-v1");
+  const hasInlineShopVisual =
+    snapshot.variantSiblings.length > 1 &&
+    visualConfiguratorKind !== null &&
+    visualConfiguratorKind !== "race_v4" &&
+    visualConfiguratorKind !== "robux_120h" &&
+    visualConfiguratorKind !== "blind_bag";
+  const hasRobux120hCalculator = Boolean(
+    extractRobux120hTargetFromProduct({
+      slug: product.slug,
+      name: product.name,
+      variantLabel: product.variant_label,
+    })
+  );
   const explicitWarranty =
     product.warranty_label?.trim() || parsedSpecs.warranty_terms?.trim() || "";
   const previewVideoUrl = parsedSpecs.preview_video_url ?? null;
@@ -1140,23 +1199,7 @@ async function ProductDetailContent({
         <div className="min-w-0 space-y-3 sm:space-y-5 lg:col-span-7">
           <PdpReactiveHeader />
 
-          {variantSiblings.length > 1 && (
-            <ProductVariantPicker
-              currentProductId={product.id}
-              siblings={variantSiblings}
-              gameServiceType={gameServiceType}
-              currentBalance={ctx?.profile.balance ?? null}
-              isAuthenticated={Boolean(ctx)}
-            />
-          )}
-
-          {Boolean(
-            extractRobux120hTargetFromProduct({
-              slug: product.slug,
-              name: product.name,
-              variantLabel: product.variant_label,
-            })
-          ) && (
+          {hasRobux120hCalculator && (
             <Robux120hVisualCalculator
               currentSlug={product.slug}
               currentName={product.name}
@@ -1164,10 +1207,15 @@ async function ProductDetailContent({
             />
           )}
 
-          {(product.variant_group === "bf-toc-race" ||
-            product.variant_group === "bf-draco-dojo" ||
-            product.slug.includes("v4") ||
-            product.slug.includes("draco")) && (
+          {hasInlineShopVisual && (
+            <ShopVisualConfigurator
+              kind={visualConfiguratorKind}
+              siblings={variantSiblings}
+              currentProductId={product.id}
+            />
+          )}
+
+          {visualConfiguratorKind === "race_v4" && (
             <div
               data-testid="pdp-race-v4-builder-callout"
               className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-blue-200/90 bg-gradient-to-r from-blue-50/90 to-sky-50/70 px-3.5 py-3 text-xs dark:border-blue-500/35 dark:from-blue-500/15 dark:to-sky-500/10"
@@ -1178,21 +1226,34 @@ async function ProductDetailContent({
                 </span>
                 <div className="min-w-0">
                   <p className="font-bold text-slate-900 dark:text-white">
-                    Chưa chắc cần mua những gói nào?
+                    Tích hợp Bộ Chọn Trực Quan 7 Tộc &amp; 5 Gear ngay bên dưới
                   </p>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                    Dùng Bộ Chọn Trực Quan 7 Tộc &amp; 5 Gear — tự động ghép Combo tiết kiệm nhất.
+                    Đủ mọi tộc (Người, Thỏ, Cá, Thiên Thần, Cyborg, Quỷ &amp; Draco) · Tự động tối ưu giá Combo.
                   </p>
                 </div>
               </div>
-              <Link
-                href="/up-toc-v4"
+              <a
+                href="#pdp-v4-builder"
                 className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--accent-solid)] px-3 text-[11px] font-bold text-white shadow-2xs transition hover:brightness-110"
               >
-                <span>Mở bộ chọn V4</span>
+                <span>Chọn tộc trực quan</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
+              </a>
             </div>
+          )}
+
+          {variantSiblings.length > 1 && (
+            <ProductVariantPicker
+              currentProductId={product.id}
+              siblings={variantSiblings}
+              gameServiceType={gameServiceType}
+              currentBalance={ctx?.profile.balance ?? null}
+              isAuthenticated={Boolean(ctx)}
+              collapsibleWhenVisualActive={
+                hasInlineShopVisual || hasRobux120hCalculator
+              }
+            />
           )}
 
           {isFreeMode ? (
@@ -1430,10 +1491,58 @@ async function ProductDetailContent({
       </div>
       </div>
 
+      {/* Embedded Interactive 7-Race & 5-Gear Visual Builder directly inside V4 / Race / Draco PDPs */}
+      {visualConfiguratorKind === "race_v4" && (
+        <section
+          id="pdp-v4-builder"
+          aria-labelledby="pdp-v4-builder-heading"
+          data-testid="pdp-embedded-v4-builder"
+          className="scroll-mt-24 space-y-3"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Bộ chọn trực quan tích hợp</span>
+              </p>
+              <h2
+                id="pdp-v4-builder-heading"
+                className="mt-0.5 text-base font-bold text-slate-900 dark:text-white sm:text-xl"
+              >
+                Chọn Tộc (Đủ 7 Tộc) &amp; Kéo Số Gear V4 Muốn Nâng
+              </h2>
+            </div>
+            <Link
+              href="/up-toc-v4"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+            >
+              <span>Mở toàn màn hình</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <RaceV4VisualBuilder
+            products={
+              raceV4BuilderProducts.length > 0
+                ? raceV4BuilderProducts
+                : [product]
+            }
+            initialRace={initialV4Race}
+            initialGearTarget={initialV4Gear}
+            initialNeedGatCan={initialV4NeedGatCan}
+            initialNeedV1ToV3={initialV4NeedV1ToV3}
+            embeddedInPdp
+          />
+        </section>
+      )}
+
       {/* Interactive 8-Bag Blind Bag Demo & Picker directly on Random Acc PDPs */}
       {isRandomAcc && (
         <BlindBagVisualPicker
-          products={[product]}
+          products={
+            randomAccBuilderProducts.length > 0
+              ? randomAccBuilderProducts
+              : [product]
+          }
           initialSlug={product.slug}
           compact
         />

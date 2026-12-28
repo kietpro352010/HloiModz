@@ -6,7 +6,7 @@ import type {
 } from "@/lib/supabase/types";
 
 export const BLOX_FRUITS_CATEGORY_SLUG = "roblox-blox-fruits";
-export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-27-r18";
+export const BLOX_FRUITS_CATALOG_VERSION = "2026-12-28-r19";
 export const ROBUX_RATE_VND_PER_100 = 22_000;
 export const ROBUX_HIGH_TIER_RATE_VND_PER_100 = 21_000;
 export const ROBUX_RATE_VND_PER_UNIT = 220;
@@ -2244,33 +2244,62 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
       ],
     },
 
-    // 5. TỘC RACE V1–V3 (GỘP GỌN) & UP V4 GEAR (KHÔNG GIẢM FULL GEAR · BỎ UP 3 GEAR) — 7 gói
+    // 5. NÂNG TỘC V4 — MỌI TỘC (7 TỘC: NGƯỜI · THỎ · CÁ · THIÊN THẦN · QUỶ · CYBORG · DRACO) — 9 gói
     {
-      id: "bf_toc_race",
-      variantGroup: "bf-toc-race",
-      title: "Tộc Race (V1–V3) & Up V4 Gear",
-      shortTitle: "Tộc Race & V4 Gear",
+      id: "bf_nang_toc_v4",
+      variantGroup: "bf-nang-toc-v4",
+      title: "Nâng Tộc V4 (Mọi Tộc · 7 Tộc + Draco)",
+      shortTitle: "Nâng Tộc V4 (7 Tộc)",
       icon: "race_v4",
       thumbnailUrl: "/images/catalog/bf-toc-race.webp",
       galleryUrls: [
         "/images/catalog/bf-toc-race-2.webp",
+        "/images/catalog/bf-toc-draco-boss.webp",
         "/images/catalog/bf-toc-race-3.webp",
-        "/images/catalog/bf-toc-race-4.webp",
       ],
       summary:
-        "7 gói siêu gọn: Gộp V1→V3 Tộc Thường (50K) & Cyborg/Quỷ (105K), Gạt Cần A–Z (50K), Up 1/2 Gear (35K/65K), Full 5 Gear V4 (140K · mọi tộc) & Combo Gạt Cần + Full 5 Gear (170K).",
+        "Sản phẩm chuyên biệt Nâng Tộc V4 cho đủ 7 tộc (Human, Rabbit, Shark, Angel, Cyborg, Ghoul & Draco) tích hợp Bộ Chọn Trực Quan 7 Tộc & 5 Gear — tự động ghép Combo tiết kiệm đến 85K.",
       accentTone: "sky",
       sortOrderBase: 900,
       packages: [
         {
-          slug: "bf-gat-can-a-z",
-          name: "Tộc Race & V4 · Gạt Cần A–Z (Mở Khóa Trial V4)",
-          variantLabel: "Gạt Cần A–Z (50K)",
+          slug: "bf-combo-gat-can-full-v4",
+          name: "Nâng Tộc V4 · Combo Gạt Cần A–Z + Full 5 Gear V4 (Mọi Tộc)",
+          variantLabel: "Combo Gạt Cần + Full V4 (170K)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 50_000,
-          badgeText: "7 GÓI",
+          price: 170_000,
+          originalPrice: 190_000,
+          badgeText: "7 TỘC · BỘ CHỌN V4",
           isFeatured: true,
+          shortDescription:
+            "Trọn gói Gạt Cần A–Z (bao Mảnh Gương & Blue Gear) + Up Full 5 Gear V4 mọi tộc — tiết kiệm 20K so với đặt lẻ. Tích hợp bộ chọn trực quan 7 tộc.",
+          description: buildBoostingDescription({
+            summary: "Combo Gạt Cần A–Z + Up Full 5 Gear V4 (Tiết kiệm 20.000 ₫)",
+            highlights: [
+              "Áp dụng đồng giá cho **6 tộc (Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg)** — chọn nhánh **Draco V4** ngay trong Bộ Chọn Trực Quan phía trên.",
+              "Bao gồm trọn chuỗi Rip Indra, Dough King (Mirror Fractal), Mirage Blue Gear + **5 Trials & 10 bậc train V4**.",
+            ],
+            requirement: "Sea 3 (Lv 1500+) · Đã có **Tộc V3** & sẵn **26.750 Fragments**.",
+            slaLabel: "16 – 36 giờ",
+          }),
+          slaHours: 36,
+          slaLabel: "16 – 36 giờ",
+          servicePrerequisite: "Sea 3 · Đã có Tộc V3 & sẵn 26.750 Fragments",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Đủ 7 tộc", value: "6 Tộc thường/đặc biệt + Draco V4" },
+            { label: "Bộ chọn V4", value: "Tự ghép Combo tiết kiệm 20K–85K" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+        {
+          slug: "bf-gat-can-a-z",
+          name: "Nâng Tộc V4 · Gạt Cần A–Z (Mở Khóa Trial V4)",
+          variantLabel: "Gạt Cần A–Z (50K)",
+          variantSortOrder: 1,
+          isPrimaryCard: false,
+          price: 50_000,
           shortDescription:
             "Hạ Rip Indra & Dough King lấy Mirror Fractal, tìm Mirage nhặt Blue Gear và gạt cần mở cửa Trial V4.",
           description: buildBoostingDescription({
@@ -2287,18 +2316,245 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           servicePrerequisite: "Sea 3 (Lv 1500+) · Đã nâng Tộc lên V3",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "V1 → V3", value: "Thường 50K · Cyborg/Quỷ 105K" },
-            { label: "Up V4 (Mọi tộc)", value: "1–2 Gear · Full 140K · Combo 170K" },
+            { label: "Phạm vi", value: "Rip Indra + Dough King + Mirage Blue Gear" },
+            { label: "Thời gian", value: "4 – 16 giờ" },
           ],
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
         {
-          slug: "bf-toc-thuong-v1-v3",
-          name: "Tộc Race & V4 · Up Trọn V1 → V3 Tộc Thường (Người / Thỏ / Cá / Thiên Thần)",
-          variantLabel: "Tộc Thường V1→V3 (50K)",
-          variantSortOrder: 1,
+          slug: "bf-v4-1-gear",
+          name: "Nâng Tộc V4 · Up 1 Gear V4 (6 Tộc)",
+          variantLabel: "Up 1 Gear V4 (35K)",
+          variantSortOrder: 2,
+          isPrimaryCard: false,
+          price: 35_000,
+          shortDescription:
+            "Đi Trial Trăng Tròn & train Ancient One lắp thêm 1 Gear V4 (áp dụng đồng giá 6 tộc: Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg).",
+          description: buildBoostingDescription({
+            summary: "Đi Trial Trăng Tròn & lắp thêm +1 Gear V4 (Đồng giá 6 tộc)",
+            highlights: [
+              "Áp dụng đồng giá cho **Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg** — không phụ thu phân biệt tộc.",
+              "Hoàn thành 1 lượt Trial + train Ancient One và lắp đúng Gear Đỏ / Xanh theo ghi chú.",
+            ],
+            requirement:
+              "Đã gạt cần V4 và có sẵn Fragment theo bậc train (Stage 2: 1K · Stage 3: 1.5K · Stage 4: 6.75K · Stage 5: 17.5K).",
+            slaLabel: "2 – 6 giờ",
+          }),
+          slaHours: 6,
+          slaLabel: "2 – 6 giờ",
+          servicePrerequisite: "Đã gạt cần V4 · Sẵn Fragment theo bậc train",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Mốc nâng", value: "+1 Gear V4 (Đồng giá 6 tộc)" },
+            { label: "Thời gian", value: "2 – 6 giờ" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+        {
+          slug: "bf-v4-2-gear",
+          name: "Nâng Tộc V4 · Up 2 Gear V4 (6 Tộc · -7%)",
+          variantLabel: "Up 2 Gear V4 (65K · -7%)",
+          variantSortOrder: 3,
+          isPrimaryCard: false,
+          price: 65_000,
+          originalPrice: 70_000,
+          badgeText: "-7%",
+          shortDescription:
+            "Đi 2 lượt Trial Trăng Tròn & train Ancient One lắp thêm 2 Gear V4 chỉ 65K (gốc 70K · đồng giá 6 tộc).",
+          description: buildBoostingDescription({
+            summary: "Đi 2 lượt Trial Trăng Tròn & lắp thêm +2 Gear V4 (6 tộc · -7%)",
+            highlights: [
+              "Áp dụng đồng giá cho cả Cyborg & Ghoul; lắp đúng nhánh Gear yêu cầu của bạn.",
+            ],
+            requirement: "Đã gạt cần V4 và sẵn đủ Fragment theo bậc train.",
+            slaLabel: "4 – 10 giờ",
+          }),
+          slaHours: 10,
+          slaLabel: "4 – 10 giờ",
+          servicePrerequisite: "Đã gạt cần V4 · Sẵn Fragment theo bậc train",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Mốc nâng", value: "+2 Gear V4 (6 tộc · -7%)" },
+            { label: "Thời gian", value: "4 – 10 giờ" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+        {
+          slug: "bf-v4-full-gear-toc-thuong",
+          name: "Nâng Tộc V4 · Full 5 Gear V4 (6 Tộc · 5 Trials)",
+          variantLabel: "Full 5 Gear V4 (140K)",
+          variantSortOrder: 4,
+          isPrimaryCard: false,
+          price: 140_000,
+          originalPrice: 175_000,
+          badgeText: "5 TRIALS",
+          shortDescription:
+            "Trọn bộ Full Gear V4 (5 Trial · 10 bậc train) đồng giá 140K cho cả 6 tộc (Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg).",
+          description: buildBoostingDescription({
+            summary: "Full Gear V4 đồng giá cho 6 tộc (Human / Mink / Shark / Angel / Ghoul / Cyborg)",
+            highlights: [
+              "Không phân biệt tộc — hoàn thành đủ **5 Trial Trăng Tròn** và **10 bậc train** (Stage 1→5), lắp Gear đúng ghi chú.",
+            ],
+            requirement:
+              "Đã gạt cần V4 và sẵn **26.750 Fragments** cho đủ 10 bậc train.",
+            slaLabel: "12 – 24 giờ",
+          }),
+          slaHours: 24,
+          slaLabel: "12 – 24 giờ",
+          servicePrerequisite: "Đã gạt cần V4 · Sẵn 26.750 Fragments",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Áp dụng", value: "6 tộc (kể cả Cyborg & Ghoul)" },
+            { label: "Chi phí game", value: "26.750 Fragments (10 bậc)" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+        {
+          slug: "bf-draco-v4-1-gear",
+          name: "Nâng Tộc V4 · Draco V4 · 1 Gear (Tộc Rồng)",
+          variantLabel: "Draco V4 · 1 Gear (50K)",
+          variantSortOrder: 5,
           isPrimaryCard: false,
           price: 50_000,
+          shortDescription:
+            "Đi 1 lượt Prehistoric Island vượt Trial of Flames và lắp thêm +1 Gear cho Tộc Draco V4.",
+          description: buildBoostingDescription({
+            summary: "Vượt 1 lượt Trial of Flames lắp +1 Gear Draco V4",
+            highlights: [
+              "Săn **Prehistoric Island**, hoàn thành 1 lượt **Trial of Flames** và lắp Gear theo yêu cầu.",
+            ],
+            requirement:
+              "Draco V3 · Đủ 500 Mastery Dragonheart & Dragonstorm · Đã kéo Tim về Hydra · Sẵn Fragment.",
+            slaLabel: "3 – 12 giờ",
+          }),
+          slaHours: 12,
+          slaLabel: "3 – 12 giờ",
+          servicePrerequisite: "Đủ điều kiện Trial of Flames · Sẵn Fragment",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Nâng cấp", value: "+1 Gear Draco V4 (Trial of Flames)" },
+            { label: "Thời gian", value: "3 – 12 giờ" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+        {
+          slug: "bf-draco-v4-2-gear",
+          name: "Nâng Tộc V4 · Draco V4 · 2 Gear (Tộc Rồng)",
+          variantLabel: "Draco V4 · 2 Gear (75K)",
+          variantSortOrder: 6,
+          isPrimaryCard: false,
+          price: 75_000,
+          originalPrice: 100_000,
+          shortDescription:
+            "Đi 2 lượt Prehistoric Island vượt Trial of Flames và lắp thêm +2 Gear cho Tộc Draco V4.",
+          description: buildBoostingDescription({
+            summary: "Vượt 2 lượt Trial of Flames lắp +2 Gear Draco V4",
+            highlights: [
+              "Tiết kiệm 25K so với đặt lẻ 2 lượt 1 Gear; lắp đúng nhánh Gear yêu cầu.",
+            ],
+            requirement:
+              "Draco V3 · Đủ 500 Mastery Dragonheart & Dragonstorm · Đã kéo Tim về Hydra · Sẵn Fragment.",
+            slaLabel: "6 – 18 giờ",
+          }),
+          slaHours: 18,
+          slaLabel: "6 – 18 giờ",
+          servicePrerequisite: "Đủ điều kiện Trial of Flames · Sẵn Fragment",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Nâng cấp", value: "+2 Gear Draco V4 (Trial of Flames)" },
+            { label: "Thời gian", value: "6 – 18 giờ" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+        {
+          slug: "bf-draco-v4-full-gear",
+          name: "Nâng Tộc V4 · Draco V4 Full 5 Gear (Tộc Rồng)",
+          variantLabel: "Draco V4 Full (160K)",
+          variantSortOrder: 7,
+          isPrimaryCard: false,
+          price: 160_000,
+          originalPrice: 175_000,
+          badgeText: "DRACO V4",
+          shortDescription:
+            "Săn Prehistoric Island vượt chuỗi Trial of Flames và nâng trọn bộ Draco V4 Full 5 Gear — 160K.",
+          description: buildBoostingDescription({
+            summary: "Up Tộc Draco V4 Full Gear (Trial of Flames)",
+            highlights: [
+              "Săn **Prehistoric Island** vượt chuỗi **Trial of Flames** và hoàn thiện **Draco V4 Full Gear** đúng ghi chú.",
+            ],
+            requirement:
+              "Đã có **Draco V3**, **500 Mastery Dragonheart & Dragonstorm**, đã kéo **Tim Leviathan về Hydra** và sẵn Fragment.",
+            slaLabel: "18 – 48 giờ",
+          }),
+          slaHours: 48,
+          slaLabel: "18 – 48 giờ",
+          servicePrerequisite:
+            "Draco V3 + 500 Mastery 2 vũ khí Rồng + Tim về Hydra + Frag",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Tộc áp dụng", value: "Tộc Rồng Draco V4 (Full 5 Gear)" },
+            { label: "Thời gian", value: "18 – 48 giờ" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+        {
+          slug: "bf-combo-draco-full-az",
+          name: "Nâng Tộc V4 · Combo Draco V1→V4 Full + Kiếm Súng 500M + Tim Hydra",
+          variantLabel: "Combo Draco Full A–Z (385K)",
+          variantSortOrder: 8,
+          isPrimaryCard: false,
+          price: 385_000,
+          badgeText: "VIP A–Z",
+          shortDescription:
+            "Trọn gói VIP từ đầu tới cuối: Draco V1→V3, lấy & cày 500 Mastery Kiếm + Súng Rồng, kéo Tim Leviathan về Hydra & Up Full 5 Gear Draco V4.",
+          description: buildBoostingDescription({
+            summary: "Combo VIP Draco V1 → V4 Full Gear + Vũ khí Rồng 500M + Kéo Tim Hydra",
+            highlights: [
+              "Bao gồm **Draco V1→V3**, **Kiếm & Súng Rồng đạt 500 Mastery**, **Kéo Tim Leviathan về Hydra** và **Draco V4 Full 5 Gear**.",
+            ],
+            requirement:
+              "Sea 3 · Đã có **Full 8 Đai Dojo** + **Rainbow Haki** + sẵn Fragment & Beli.",
+            slaLabel: "24 – 72 giờ",
+          }),
+          slaHours: 72,
+          slaLabel: "24 – 72 giờ",
+          servicePrerequisite: "Sea 3 · Đã có Full 8 Đai + Rainbow Haki",
+          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
+          customSpecs: [
+            { label: "Trọn gói", value: "Draco V1→V4 + 2 Vũ khí 500M + Tim Hydra" },
+            { label: "Thời gian", value: "24 – 72 giờ" },
+          ],
+          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+        },
+      ],
+    },
+
+    // 6. LẤY & UP TỘC RACE V1 → V3 — 2 gói gọn
+    {
+      id: "bf_toc_race",
+      variantGroup: "bf-toc-race",
+      title: "Lấy & Up Tộc Race (V1 → V3)",
+      shortTitle: "Tộc Race V1–V3",
+      icon: "race_v4",
+      thumbnailUrl: "/images/catalog/bf-toc-race-4.webp",
+      galleryUrls: [
+        "/images/catalog/bf-toc-race.webp",
+        "/images/catalog/bf-toc-race-2.webp",
+        "/images/catalog/bf-toc-race-3.webp",
+      ],
+      summary:
+        "2 gói gộp trọn V1→V3 trước khi lên V4: Tộc Thường (Người / Thỏ / Cá / Thiên Thần · 50K) & Tộc Đặc Biệt (Cyborg / Quỷ · 105K).",
+      accentTone: "sky",
+      sortOrderBase: 950,
+      packages: [
+        {
+          slug: "bf-toc-thuong-v1-v3",
+          name: "Tộc Race V1–V3 · Up Trọn V1 → V3 Tộc Thường (Người / Thỏ / Cá / Thiên Thần)",
+          variantLabel: "Tộc Thường V1→V3 (50K)",
+          variantSortOrder: 0,
+          isPrimaryCard: true,
+          price: 50_000,
+          badgeText: "V1 → V3",
           shortDescription:
             "Gộp trọn gói nâng cấp từ V1 lên V2 → V3 cho 1 trong 4 tộc thường: Người (Human), Thỏ (Mink), Cá (Shark) hoặc Thiên Thần (Angel).",
           description: buildBoostingDescription({
@@ -2316,19 +2572,19 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           servicePrerequisite: "Sea 2 (Lv 1000+) · Xong Bartilo & Don Swan · Sẵn 2.5M Beli",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Áp dụng", value: "Người · Thỏ · Cá · Thiên Thần" },
-            { label: "Phí game", value: "2.500.000 Beli (V2 + V3)" },
+            { label: "Tộc thường", value: "Người · Thỏ · Cá · Thiên Thần (50K)" },
+            { label: "Tộc đặc biệt", value: "Cyborg · Quỷ V1→V3 (105K)" },
           ],
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
         {
           slug: "bf-toc-dac-biet-v1-v3",
-          name: "Tộc Race & V4 · Lấy & Up Trọn V1 → V3 Tộc Đặc Biệt (Cyborg / Quỷ)",
+          name: "Tộc Race V1–V3 · Lấy & Up Trọn V1 → V3 Tộc Đặc Biệt (Cyborg / Quỷ)",
           variantLabel: "Cyborg / Quỷ V1→V3 (105K)",
-          variantSortOrder: 2,
+          variantSortOrder: 1,
           isPrimaryCard: false,
           price: 105_000,
-          badgeText: "V1 → V3",
+          badgeText: "CYBORG / QUỶ",
           shortDescription:
             "Gộp trọn gói mở khóa V1 + up thẳng V2 → V3 cho Tộc Cyborg (Core Brain + Energy Core) hoặc Tộc Quỷ / Ghoul (Hellfire Torch + Heightened Senses).",
           description: buildBoostingDescription({
@@ -2351,132 +2607,15 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           ],
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
-        {
-          slug: "bf-v4-1-gear",
-          name: "Tộc Race & V4 · Up 1 Gear V4 (Mọi Tộc)",
-          variantLabel: "Up 1 Gear (35K)",
-          variantSortOrder: 3,
-          isPrimaryCard: false,
-          price: 35_000,
-          shortDescription:
-            "Đi Trial Trăng Tròn & train Ancient One lắp thêm 1 Gear V4 (áp dụng đồng giá mọi tộc, không phân biệt tộc).",
-          description: buildBoostingDescription({
-            summary: "Đi Trial Trăng Tròn & lắp thêm +1 Gear V4 (Đồng giá mọi tộc)",
-            highlights: [
-              "Áp dụng cho **tất cả các tộc** (Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg) — không phụ thu phân biệt tộc.",
-              "Hoàn thành 1 lượt Trial + train Ancient One và lắp đúng Gear Đỏ / Xanh theo ghi chú.",
-            ],
-            requirement:
-              "Đã gạt cần V4 và có sẵn Fragment theo bậc train (Stage 2: 1K · Stage 3: 1.5K · Stage 4: 6.75K · Stage 5: 17.5K).",
-            slaLabel: "2 – 6 giờ",
-          }),
-          slaHours: 6,
-          slaLabel: "2 – 6 giờ",
-          servicePrerequisite: "Đã gạt cần V4 · Sẵn Fragment theo bậc train",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Mốc nâng", value: "+1 Gear V4 (Đồng giá mọi tộc)" },
-            { label: "Thời gian", value: "2 – 6 giờ" },
-          ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
-        },
-        {
-          slug: "bf-v4-2-gear",
-          name: "Tộc Race & V4 · Up 2 Gear V4 (Mọi Tộc · -7%)",
-          variantLabel: "Up 2 Gear (65K · -7%)",
-          variantSortOrder: 4,
-          isPrimaryCard: false,
-          price: 65_000,
-          originalPrice: 70_000,
-          badgeText: "-7%",
-          shortDescription:
-            "Đi 2 lượt Trial Trăng Tròn & train Ancient One lắp thêm 2 Gear V4 chỉ 65K (gốc 70K · đồng giá mọi tộc).",
-          description: buildBoostingDescription({
-            summary: "Đi 2 lượt Trial Trăng Tròn & lắp thêm +2 Gear V4 (Mọi tộc · -7%)",
-            highlights: [
-              "Áp dụng đồng giá cho mọi tộc (kể cả Cyborg); lắp đúng nhánh Gear yêu cầu của bạn.",
-            ],
-            requirement: "Đã gạt cần V4 và sẵn đủ Fragment theo bậc train.",
-            slaLabel: "4 – 10 giờ",
-          }),
-          slaHours: 10,
-          slaLabel: "4 – 10 giờ",
-          servicePrerequisite: "Đã gạt cần V4 · Sẵn Fragment theo bậc train",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Mốc nâng", value: "+2 Gear V4 (Mọi tộc · -7%)" },
-            { label: "Thời gian", value: "4 – 10 giờ" },
-          ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
-        },
-        {
-          slug: "bf-v4-full-gear-toc-thuong",
-          name: "Tộc Race & V4 · Full Gear V4 (Mọi Tộc · 5 Trials)",
-          variantLabel: "Full Gear V4 (140K)",
-          variantSortOrder: 5,
-          isPrimaryCard: false,
-          price: 140_000,
-          originalPrice: 175_000,
-          badgeText: "5 TRIALS",
-          shortDescription:
-            "Trọn bộ Full Gear V4 (5 Trial · 10 bậc train) đồng giá 140K cho mọi tộc (Người, Thỏ, Cá, Thiên Thần, Quỷ, Cyborg).",
-          description: buildBoostingDescription({
-            summary: "Full Gear V4 đồng giá cho mọi tộc (Human / Mink / Shark / Angel / Ghoul / Cyborg)",
-            highlights: [
-              "Không phân biệt tộc — hoàn thành đủ **5 Trial Trăng Tròn** và **10 bậc train** (Stage 1→5), lắp Gear đúng ghi chú.",
-            ],
-            requirement:
-              "Đã gạt cần V4 và sẵn **26.750 Fragments** cho đủ 10 bậc train.",
-            slaLabel: "12 – 24 giờ",
-          }),
-          slaHours: 24,
-          slaLabel: "12 – 24 giờ",
-          servicePrerequisite: "Đã gạt cần V4 · Sẵn 26.750 Fragments",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Áp dụng", value: "Mọi tộc (kể cả Cyborg)" },
-            { label: "Chi phí game", value: "26.750 Fragments (10 bậc)" },
-          ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
-        },
-        {
-          slug: "bf-combo-gat-can-full-v4",
-          name: "Tộc Race & V4 · Combo Gạt Cần A–Z + Full 5 Gear V4",
-          variantLabel: "Combo Gạt Cần + Full V4 (170K)",
-          variantSortOrder: 6,
-          isPrimaryCard: false,
-          price: 170_000,
-          originalPrice: 190_000,
-          badgeText: "TIẾT KIỆM 20K",
-          shortDescription:
-            "Trọn gói Gạt Cần A–Z (bao Mảnh Gương & Blue Gear) + Up Full 5 Gear V4 mọi tộc — tiết kiệm 20K so với đặt lẻ.",
-          description: buildBoostingDescription({
-            summary: "Combo Gạt Cần A–Z + Up Full 5 Gear V4 (Tiết kiệm 20.000 ₫)",
-            highlights: [
-              "Bao gồm trọn chuỗi Rip Indra, Dough King (Mirror Fractal), Mirage Blue Gear + **5 Trials & 10 bậc train V4**.",
-            ],
-            requirement: "Sea 3 (Lv 1500+) · Đã có **Tộc V3** & sẵn **26.750 Fragments**.",
-            slaLabel: "16 – 36 giờ",
-          }),
-          slaHours: 36,
-          slaLabel: "16 – 36 giờ",
-          servicePrerequisite: "Sea 3 · Đã có Tộc V3 & sẵn 26.750 Fragments",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Trọn bộ", value: "Gạt Cần A–Z + Full 5 Gear V4" },
-            { label: "Tiết kiệm", value: "20.000 ₫ so với đặt lẻ" },
-          ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
-        },
       ],
     },
 
-    // 6. TỘC DRACO & ĐAI DOJO (UPDATE RỒNG) — 14 gói đầy đủ
+    // 7. ĐAI DOJO, VŨ KHÍ RỒNG & DRACO V1–V3 (UPDATE RỒNG) — 10 gói
     {
       id: "bf_draco_dojo",
       variantGroup: "bf-draco-dojo",
-      title: "Tộc Draco & Đai Dojo (Update Rồng)",
-      shortTitle: "Tộc Draco & Dojo",
+      title: "Đai Dojo, Vũ Khí Rồng & Draco V1–V3",
+      shortTitle: "Dojo & Draco V1–V3",
       icon: "draco",
       thumbnailUrl: "/images/catalog/bf-toc-draco-boss.webp",
       galleryUrls: [
@@ -2485,45 +2624,44 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         "/images/catalog/bf-toc-draco-boss-4.webp",
       ],
       summary:
-        "Đủ 14 gói nhánh Update Rồng: Draco V1/V2/V3 lẻ hoặc gộp V1→V3 (75K), Draco V4 1/2/Full Gear (50K/75K/160K), Kiếm/Súng Rồng (55K/65K/Combo 115K), 8 Đai Dojo (120K), Trứng Rồng (35K) & Combo Full A–Z (385K).",
+        "10 gói chuẩn bị nhánh Update Rồng: Full 8 Đai Dojo (120K), Đai Đen (35K), Draco V1/V2/V3 lẻ hoặc gộp V1→V3 (75K), Kiếm/Súng Rồng (55K/65K/Combo 115K) & Trứng Rồng (35K).",
       accentTone: "rose",
       sortOrderBase: 1000,
       packages: [
         {
-          slug: "bf-draco-v4-full-gear",
-          name: "Tộc Draco & Dojo · Draco V4 Full Gear",
-          variantLabel: "Draco V4 Full (160K)",
+          slug: "bf-lay-full-8-dai-dojo",
+          name: "Đai Dojo & Rồng · Full 8 Đai Dojo (Trắng → Đen)",
+          variantLabel: "Full 8 Đai Dojo (120K)",
           variantSortOrder: 0,
           isPrimaryCard: true,
-          price: 160_000,
-          originalPrice: 175_000,
-          badgeText: "14 GÓI",
+          price: 120_000,
+          badgeText: "10 GÓI DOJO",
           isFeatured: true,
           shortDescription:
-            "Săn Prehistoric Island vượt chuỗi Trial of Flames và nâng trọn bộ Draco V4 Full Gear — giữ nguyên 160K.",
+            "Hoàn thành tuần tự đủ 8 nhiệm vụ Dojo Trainer từ Đai Trắng đến Đai Đen (mở Draco V1 & vũ khí Rồng).",
           description: buildBoostingDescription({
-            summary: "Up Tộc Draco V4 Full Gear (Trial of Flames)",
+            summary: "Hoàn thành trọn bộ 8 Đai Dojo (White → Black Belt)",
             highlights: [
-              "Săn **Prehistoric Island** vượt chuỗi **Trial of Flames** và hoàn thiện **Draco V4 Full Gear** đúng ghi chú.",
+              "Mở khóa quyền lấy **Draco V1, Súng Rồng và Kiếm Rồng** tại Đảo Hydra.",
+              "Game giới hạn tối đa **3 đai / 12 giờ**, vì vậy hoàn tất đủ 8 đai cần khoảng 24–48 giờ.",
             ],
-            requirement:
-              "Đã có **Draco V3**, **500 Mastery Dragonheart & Dragonstorm**, đã kéo **Tim Leviathan về Hydra** và sẵn Fragment.",
-            slaLabel: "18 – 48 giờ",
+            requirement: "Đã mở **Sea 3** và **Dragon Talon 500+ Mastery**.",
+            slaLabel: "24 – 48 giờ",
           }),
           slaHours: 48,
-          slaLabel: "18 – 48 giờ",
+          slaLabel: "24 – 48 giờ",
           servicePrerequisite:
-            "Draco V3 + 500 Mastery 2 vũ khí Rồng + Tim về Hydra + Frag",
+            "Sea 3 · Dragon Talon 500+ Mastery (giới hạn 3 đai / 12 giờ)",
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [
-            { label: "Tộc Draco", value: "V1→V3 (75K) · V4 1/2/Full (50K–160K)" },
-            { label: "Dojo & Combo", value: "8 Đai · Kiếm/Súng · Full A–Z 385K" },
+            { label: "Dojo & Vũ khí", value: "8 Đai (120K) · Kiếm/Súng Rồng (115K)" },
+            { label: "Draco V1–V3", value: "Gộp V1→V3 (75K) · Trứng Rồng (35K)" },
           ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
+          serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
         {
           slug: "bf-draco-v1-v3-gop",
-          name: "Tộc Draco & Dojo · Gộp Tộc Draco V1 → V3 (Đủ 8 Đai + Rainbow Haki)",
+          name: "Đai Dojo & Rồng · Gộp Tộc Draco V1 → V3 (Đủ 8 Đai + Rainbow Haki)",
           variantLabel: "Gộp Draco V1→V3 (75K)",
           variantSortOrder: 1,
           isPrimaryCard: false,
@@ -2553,7 +2691,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         },
         {
           slug: "bf-draco-v1",
-          name: "Tộc Draco & Dojo · Lấy Tộc Draco V1",
+          name: "Đai Dojo & Rồng · Lấy Tộc Draco V1",
           variantLabel: "Draco V1 (40K)",
           variantSortOrder: 2,
           isPrimaryCard: false,
@@ -2581,7 +2719,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         },
         {
           slug: "bf-draco-v2",
-          name: "Tộc Draco & Dojo · Up Tộc Draco V2",
+          name: "Đai Dojo & Rồng · Up Tộc Draco V2",
           variantLabel: "Draco V2 (40K)",
           variantSortOrder: 3,
           isPrimaryCard: false,
@@ -2608,7 +2746,7 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         },
         {
           slug: "bf-draco-v3",
-          name: "Tộc Draco & Dojo · Up Tộc Draco V3",
+          name: "Đai Dojo & Rồng · Up Tộc Draco V3",
           variantLabel: "Draco V3 (30K)",
           variantSortOrder: 4,
           isPrimaryCard: false,
@@ -2636,67 +2774,10 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
         {
-          slug: "bf-draco-v4-1-gear",
-          name: "Tộc Draco & Dojo · Draco V4 · 1 Gear",
-          variantLabel: "Draco V4 · 1 Gear (50K)",
-          variantSortOrder: 5,
-          isPrimaryCard: false,
-          price: 50_000,
-          shortDescription:
-            "Đi 1 lượt Prehistoric Island vượt Trial of Flames và lắp thêm +1 Gear cho Tộc Draco V4.",
-          description: buildBoostingDescription({
-            summary: "Vượt 1 lượt Trial of Flames lắp +1 Gear Draco V4",
-            highlights: [
-              "Săn **Prehistoric Island**, hoàn thành 1 lượt **Trial of Flames** và lắp Gear theo yêu cầu.",
-            ],
-            requirement:
-              "Draco V3 · Đủ 500 Mastery Dragonheart & Dragonstorm · Đã kéo Tim về Hydra · Sẵn Fragment.",
-            slaLabel: "3 – 12 giờ",
-          }),
-          slaHours: 12,
-          slaLabel: "3 – 12 giờ",
-          servicePrerequisite: "Đủ điều kiện Trial of Flames · Sẵn Fragment",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Nâng cấp", value: "+1 Gear Draco V4 (Trial of Flames)" },
-            { label: "Thời gian", value: "3 – 12 giờ" },
-          ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
-        },
-        {
-          slug: "bf-draco-v4-2-gear",
-          name: "Tộc Draco & Dojo · Draco V4 · 2 Gear",
-          variantLabel: "Draco V4 · 2 Gear (75K)",
-          variantSortOrder: 6,
-          isPrimaryCard: false,
-          price: 75_000,
-          originalPrice: 100_000,
-          shortDescription:
-            "Đi 2 lượt Prehistoric Island vượt Trial of Flames và lắp thêm +2 Gear cho Tộc Draco V4.",
-          description: buildBoostingDescription({
-            summary: "Vượt 2 lượt Trial of Flames lắp +2 Gear Draco V4",
-            highlights: [
-              "Tiết kiệm 25K so với đặt lẻ 2 lượt 1 Gear; lắp đúng nhánh Gear yêu cầu.",
-            ],
-            requirement:
-              "Draco V3 · Đủ 500 Mastery Dragonheart & Dragonstorm · Đã kéo Tim về Hydra · Sẵn Fragment.",
-            slaLabel: "6 – 18 giờ",
-          }),
-          slaHours: 18,
-          slaLabel: "6 – 18 giờ",
-          servicePrerequisite: "Đủ điều kiện Trial of Flames · Sẵn Fragment",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Nâng cấp", value: "+2 Gear Draco V4 (Trial of Flames)" },
-            { label: "Thời gian", value: "6 – 18 giờ" },
-          ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
-        },
-        {
           slug: "bf-lay-kiem-rong-dragonheart",
-          name: "Tộc Draco & Dojo · Lấy Kiếm Rồng (Dragonheart)",
+          name: "Đai Dojo & Rồng · Lấy Kiếm Rồng (Dragonheart)",
           variantLabel: "Kiếm Rồng (55K)",
-          variantSortOrder: 7,
+          variantSortOrder: 5,
           isPrimaryCard: false,
           price: 55_000,
           shortDescription:
@@ -2721,9 +2802,9 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         },
         {
           slug: "bf-lay-sung-rong-dragonstorm",
-          name: "Tộc Draco & Dojo · Lấy Súng Rồng (Dragonstorm)",
+          name: "Đai Dojo & Rồng · Lấy Súng Rồng (Dragonstorm)",
           variantLabel: "Súng Rồng (65K)",
-          variantSortOrder: 8,
+          variantSortOrder: 6,
           isPrimaryCard: false,
           price: 65_000,
           shortDescription:
@@ -2748,9 +2829,9 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         },
         {
           slug: "bf-combo-kiem-sung-rong",
-          name: "Tộc Draco & Dojo · Combo Kiếm Rồng + Súng Rồng (Đủ 8 Đai)",
+          name: "Đai Dojo & Rồng · Combo Kiếm Rồng + Súng Rồng (Đủ 8 Đai)",
           variantLabel: "Combo Kiếm + Súng Rồng (115K)",
-          variantSortOrder: 9,
+          variantSortOrder: 7,
           isPrimaryCard: false,
           price: 115_000,
           originalPrice: 120_000,
@@ -2775,40 +2856,10 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
         },
         {
-          slug: "bf-lay-full-8-dai-dojo",
-          name: "Tộc Draco & Dojo · Full 8 Đai Dojo (Trắng → Đen)",
-          variantLabel: "Full 8 Đai Dojo (120K)",
-          variantSortOrder: 10,
-          isPrimaryCard: false,
-          price: 120_000,
-          badgeText: "8 ĐAI",
-          shortDescription:
-            "Hoàn thành tuần tự đủ 8 nhiệm vụ Dojo Trainer từ Đai Trắng đến Đai Đen (mở Draco V1 & vũ khí Rồng).",
-          description: buildBoostingDescription({
-            summary: "Hoàn thành trọn bộ 8 Đai Dojo (White → Black Belt)",
-            highlights: [
-              "Mở khóa quyền lấy **Draco V1, Súng Rồng và Kiếm Rồng** tại Đảo Hydra.",
-              "Game giới hạn tối đa **3 đai / 12 giờ**, vì vậy hoàn tất đủ 8 đai cần khoảng 24–48 giờ.",
-            ],
-            requirement: "Đã mở **Sea 3** và **Dragon Talon 500+ Mastery**.",
-            slaLabel: "24 – 48 giờ",
-          }),
-          slaHours: 48,
-          slaLabel: "24 – 48 giờ",
-          servicePrerequisite:
-            "Sea 3 · Dragon Talon 500+ Mastery (giới hạn 3 đai / 12 giờ)",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Hoàn thiện", value: "Full 8 Đai (White → Black)" },
-            { label: "Giới hạn game", value: "3 đai / 12 giờ · 24–48h" },
-          ],
-          serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
-        },
-        {
           slug: "bf-dai-den-dojo",
-          name: "Tộc Draco & Dojo · Lấy Đai Đen Dojo (Đã có 7 Đai)",
+          name: "Đai Dojo & Rồng · Lấy Đai Đen Dojo (Đã có 7 Đai)",
           variantLabel: "Đai Đen Dojo (35K)",
-          variantSortOrder: 11,
+          variantSortOrder: 8,
           isPrimaryCard: false,
           price: 35_000,
           shortDescription:
@@ -2830,9 +2881,9 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
         },
         {
           slug: "bf-lay-1-trung-rong",
-          name: "Tộc Draco & Dojo · x1 Trứng Rồng (Dragon Egg · Đủ 8 Đai)",
+          name: "Đai Dojo & Rồng · x1 Trứng Rồng (Dragon Egg · Đủ 8 Đai)",
           variantLabel: "x1 Trứng Rồng (35K)",
-          variantSortOrder: 12,
+          variantSortOrder: 9,
           isPrimaryCard: false,
           price: 35_000,
           allowMultiQuantity: true,
@@ -2853,35 +2904,6 @@ export const BLOX_FRUITS_TEMPLATE_GROUPS: readonly BloxFruitsServiceGroupSeed[] 
           prePurchaseNote: DEFAULT_BOOSTING_NOTE,
           customSpecs: [{ label: "Mua nhiều", value: "x2+: 33K/quả" }],
           serviceFields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
-        },
-        {
-          slug: "bf-combo-draco-full-az",
-          name: "Tộc Draco & Dojo · Combo Draco V1→V4 Full + Kiếm Súng 500M + Tim Hydra",
-          variantLabel: "Combo Draco Full A–Z (385K)",
-          variantSortOrder: 13,
-          isPrimaryCard: false,
-          price: 385_000,
-          badgeText: "VIP A–Z",
-          shortDescription:
-            "Trọn gói VIP từ đầu tới cuối: Draco V1→V3, lấy & cày 500 Mastery Kiếm + Súng Rồng, kéo Tim Leviathan về Hydra & Up Full 5 Gear Draco V4.",
-          description: buildBoostingDescription({
-            summary: "Combo VIP Draco V1 → V4 Full Gear + Vũ khí Rồng 500M + Kéo Tim Hydra",
-            highlights: [
-              "Bao gồm **Draco V1→V3**, **Kiếm & Súng Rồng đạt 500 Mastery**, **Kéo Tim Leviathan về Hydra** và **Draco V4 Full 5 Gear**.",
-            ],
-            requirement:
-              "Sea 3 · Đã có **Full 8 Đai Dojo** + **Rainbow Haki** + sẵn Fragment & Beli.",
-            slaLabel: "24 – 72 giờ",
-          }),
-          slaHours: 72,
-          slaLabel: "24 – 72 giờ",
-          servicePrerequisite: "Sea 3 · Đã có Full 8 Đai + Rainbow Haki",
-          prePurchaseNote: DEFAULT_BOOSTING_NOTE,
-          customSpecs: [
-            { label: "Trọn gói", value: "Draco V1→V4 + 2 Vũ khí 500M + Tim Hydra" },
-            { label: "Thời gian", value: "24 – 72 giờ" },
-          ],
-          serviceFields: BLOX_FRUITS_RACE_FIELDS,
         },
       ],
     },

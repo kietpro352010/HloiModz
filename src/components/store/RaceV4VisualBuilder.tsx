@@ -15,12 +15,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { dispatchToast } from "@/components/shared/ToastProvider";
+import { useOptionalPdpVariant } from "@/components/store/PdpVariantContext";
 import {
   BLOX_FRUITS_RACES,
   getRaceOptionMeta,
   resolveRaceV4Build,
   type GearTargetChoice,
   type RaceId,
+  type RaceV4BuilderSelection,
 } from "@/lib/game/race-v4-builder";
 import { addToCart } from "@/lib/store/cart";
 import type { ProductPublic } from "@/lib/supabase/types";
@@ -34,6 +36,10 @@ import {
 export interface RaceV4VisualBuilderProps {
   products: ProductPublic[];
   initialRace?: RaceId;
+  initialGearTarget?: GearTargetChoice;
+  initialNeedGatCan?: boolean;
+  initialNeedV1ToV3?: boolean;
+  embeddedInPdp?: boolean;
 }
 
 const GEAR_CHOICES: readonly {
@@ -51,21 +57,47 @@ const GEAR_CHOICES: readonly {
 export function RaceV4VisualBuilder({
   products,
   initialRace = "shark",
+  initialGearTarget = "full_5",
+  initialNeedGatCan = true,
+  initialNeedV1ToV3 = false,
+  embeddedInPdp = false,
 }: RaceV4VisualBuilderProps) {
   const router = useRouter();
+  const pdpCtx = useOptionalPdpVariant();
   const [raceId, setRaceId] = useState<RaceId>(initialRace);
-  const [needV1ToV3, setNeedV1ToV3] = useState(false);
-  const [needGatCan, setNeedGatCan] = useState(true);
+  const [needV1ToV3, setNeedV1ToV3] = useState(initialNeedV1ToV3);
+  const [needGatCan, setNeedGatCan] = useState(initialNeedGatCan);
   const [needDojo8Belts, setNeedDojo8Belts] = useState(false);
   const [needDragonWeapons, setNeedDragonWeapons] = useState(false);
   const [dracoAllInOne, setDracoAllInOne] = useState(false);
-  const [gearTarget, setGearTarget] = useState<GearTargetChoice>("full_5");
+  const [gearTarget, setGearTarget] = useState<GearTargetChoice>(initialGearTarget);
   const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
 
   const productsBySlug = useMemo(
     () => new Map(products.map((p) => [p.slug, p])),
     [products]
   );
+
+  const syncSelectionToPdp = (next: Partial<RaceV4BuilderSelection>) => {
+    if (!embeddedInPdp || !pdpCtx) return;
+    const merged: RaceV4BuilderSelection = {
+      raceId: next.raceId ?? raceId,
+      needV1ToV3: next.needV1ToV3 ?? needV1ToV3,
+      needGatCan: next.needGatCan ?? needGatCan,
+      needDojo8Belts: next.needDojo8Belts ?? needDojo8Belts,
+      needDragonWeapons: next.needDragonWeapons ?? needDragonWeapons,
+      dracoAllInOne: next.dracoAllInOne ?? dracoAllInOne,
+      gearTarget: next.gearTarget ?? gearTarget,
+    };
+    const resolved = resolveRaceV4Build(merged, productsBySlug);
+    if (resolved.items.length === 1) {
+      const targetSlug = resolved.items[0]?.slug;
+      const matched = pdpCtx.variants.find((v) => v.slug === targetSlug);
+      if (matched) {
+        pdpCtx.selectVariant(matched.id);
+      }
+    }
+  };
 
   const selectedRace = useMemo(() => getRaceOptionMeta(raceId), [raceId]);
 
@@ -209,11 +241,17 @@ export function RaceV4VisualBuilder({
                   aria-checked={active}
                   data-testid={`race-card-${race.id}`}
                   onClick={() => {
+                    const nextDracoAllInOne =
+                      race.tier !== "draco" ? false : dracoAllInOne;
                     setRaceId(race.id);
                     setAddedFeedback(null);
                     if (race.tier !== "draco") {
                       setDracoAllInOne(false);
                     }
+                    syncSelectionToPdp({
+                      raceId: race.id,
+                      dracoAllInOne: nextDracoAllInOne,
+                    });
                   }}
                   className={`group relative flex flex-col justify-between gap-2 rounded-xl border p-3 text-left transition active:scale-[0.98] ${
                     active
@@ -289,10 +327,16 @@ export function RaceV4VisualBuilder({
               {[1, 2, 3, 4, 5].map((gearNum) => {
                 const isLit = gearNum <= filledGears;
                 const handleClickSlot = () => {
+                  const nextDraco =
+                    selectedRace.tier === "draco" ? false : dracoAllInOne;
+                  const nextGear: GearTargetChoice =
+                    gearNum === 1 ? "1_gear" : gearNum === 2 ? "2_gear" : "full_5";
                   if (selectedRace.tier === "draco") setDracoAllInOne(false);
-                  if (gearNum === 1) setGearTarget("1_gear");
-                  else if (gearNum === 2) setGearTarget("2_gear");
-                  else setGearTarget("full_5");
+                  setGearTarget(nextGear);
+                  syncSelectionToPdp({
+                    dracoAllInOne: nextDraco,
+                    gearTarget: nextGear,
+                  });
                 };
                 return (
                   <button
@@ -329,9 +373,15 @@ export function RaceV4VisualBuilder({
                     data-testid={`gear-choice-${choice.id}`}
                     aria-pressed={active}
                     onClick={() => {
+                      const nextDraco =
+                        selectedRace.tier === "draco" ? false : dracoAllInOne;
                       if (selectedRace.tier === "draco") setDracoAllInOne(false);
                       setGearTarget(choice.id);
                       setAddedFeedback(null);
+                      syncSelectionToPdp({
+                        dracoAllInOne: nextDraco,
+                        gearTarget: choice.id,
+                      });
                     }}
                     className={`rounded-xl border px-2.5 py-2 text-left transition active:scale-[0.98] ${
                       active
@@ -370,6 +420,17 @@ export function RaceV4VisualBuilder({
                         setNeedDragonWeapons(true);
                         setGearTarget("full_5");
                       }
+                      syncSelectionToPdp({
+                        dracoAllInOne: next,
+                        ...(next
+                          ? {
+                              needDojo8Belts: true,
+                              needV1ToV3: true,
+                              needDragonWeapons: true,
+                              gearTarget: "full_5" as const,
+                            }
+                          : {}),
+                      });
                     }}
                     className="mt-0.5 h-4 w-4 shrink-0 rounded accent-orange-600"
                   />
@@ -454,7 +515,11 @@ export function RaceV4VisualBuilder({
                     type="checkbox"
                     data-testid="toggle-need-v1-v3"
                     checked={needV1ToV3}
-                    onChange={(e) => setNeedV1ToV3(e.target.checked)}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setNeedV1ToV3(next);
+                      syncSelectionToPdp({ needV1ToV3: next });
+                    }}
                     className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--accent-primary)]"
                   />
                   <span>
@@ -476,7 +541,11 @@ export function RaceV4VisualBuilder({
                     type="checkbox"
                     data-testid="toggle-need-gat-can"
                     checked={needGatCan}
-                    onChange={(e) => setNeedGatCan(e.target.checked)}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setNeedGatCan(next);
+                      syncSelectionToPdp({ needGatCan: next });
+                    }}
                     className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--accent-primary)]"
                   />
                   <span>

@@ -42,6 +42,7 @@ export interface ProductVariantPickerProps {
   currentBalance?: number | null;
   isAuthenticated?: boolean;
   onSelectVariant?: (productId: string) => void;
+  collapsibleWhenVisualActive?: boolean;
 }
 
 interface NormalizedSibling {
@@ -361,11 +362,15 @@ export function ProductVariantPicker({
   currentBalance = null,
   isAuthenticated = false,
   onSelectVariant,
+  collapsibleWhenVisualActive = false,
 }: ProductVariantPickerProps) {
   const router = useRouter();
   const pdpCtx = useOptionalPdpVariant();
   const activeProductId = pdpCtx ? pdpCtx.activeVariant.id : currentProductId;
   const searchInputId = useId();
+  const [expandedFromVisual, setExpandedFromVisual] = useState(
+    !collapsibleWhenVisualActive
+  );
   const [localMode, setLocalMode] = useState<"single" | "multi">("single");
   const mode: "single" | "multi" = pdpCtx
     ? pdpCtx.isMultiComboMode
@@ -638,6 +643,39 @@ export function ProductVariantPicker({
 
   if (siblings.length <= 1) {
     return null;
+  }
+
+  if (collapsibleWhenVisualActive && !expandedFromVisual && mode === "single") {
+    return (
+      <div
+        data-testid="pdp-variant-selector-collapsed"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/75 px-3 py-2 text-xs dark:border-[#272D3D] dark:bg-[#111622]/90"
+      >
+        <button
+          type="button"
+          onClick={() => setExpandedFromVisual(true)}
+          className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[var(--accent-primary)] dark:text-slate-200"
+        >
+          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Xem danh sách đầy đủ ({siblings.length} gói)</span>
+        </button>
+
+        {canUseMultiSelect && (
+          <button
+            type="button"
+            data-testid="variant-expand-multi-btn"
+            onClick={() => {
+              setExpandedFromVisual(true);
+              handleSwitchToMulti();
+            }}
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition hover:bg-blue-100 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-sky-200"
+          >
+            <Layers className="h-3 w-3" aria-hidden="true" />
+            <span>Gộp nhiều gói</span>
+          </button>
+        )}
+      </div>
+    );
   }
 
   const useScrollViewport = visibleSiblings.length > 8;

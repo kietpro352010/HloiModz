@@ -63,11 +63,11 @@ export default async function UpTocV4BuilderPage() {
           </div>
 
           <Link
-            href="/store?service=boosting"
+            href="/store/bf-combo-gat-can-full-v4"
             className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-slate-200"
           >
             <Swords className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>Xem đủ 101 gói Cày thuê</span>
+            <span>Trang sản phẩm Nâng Tộc V4</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>

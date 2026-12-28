@@ -195,7 +195,7 @@ export const DEFAULT_STOREFRONT_CONTENT = {
     "Giải đáp nhanh về mua hàng, nạp ví và hỗ trợ.",
   store_title: "Cửa hàng Blox Fruits",
   store_subtitle:
-    "16 nhóm · 185 gói Blox Fruits · Tìm không dấu cực nhanh.",
+    "17 nhóm · 185 gói Blox Fruits · Tích hợp Bộ Chọn Trực Quan & tìm không dấu.",
   custom_nav_links: [] as NavLinkItem[],
   bottom_cta: DEFAULT_BOTTOM_CTA,
 };

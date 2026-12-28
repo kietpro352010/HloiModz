@@ -32,7 +32,7 @@ export const STORE_MAIN_SECTIONS: readonly StoreSectionMeta[] = [
     quickLabel: "Cày Thuê",
     shortLabel: "Cày Thuê",
     description:
-      "9 chủ đề cày tay · Level tặng Beli, Vũ khí, Tộc V4, Draco & Bounty.",
+      "10 chủ đề cày tay có bộ chọn trực quan · Nâng Tộc V4 (7 tộc), Level tặng Beli, Vũ khí, Dojo & Bounty.",
     tone: "blue",
   },
   {
