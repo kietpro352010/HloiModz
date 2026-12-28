@@ -12,6 +12,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
+import {
+  QuickShopReviewBox,
+  type QuickReviewProductOption,
+} from "@/components/store/QuickShopReviewBox";
 import { RecentDeliveredFeed } from "@/components/store/RecentDeliveredFeed";
 import {
   getCachedRecentAnonymizedSales,
@@ -50,6 +54,18 @@ export default async function ProofsAndTrustPage() {
   const recentReviews =
     homeSnapshot.configured && !homeSnapshot.error
       ? homeSnapshot.recentReviews
+      : [];
+  const reviewableProducts: QuickReviewProductOption[] =
+    homeSnapshot.configured && !homeSnapshot.error
+      ? Array.from(
+          new Map(
+            [
+              ...homeSnapshot.featuredProducts,
+              ...homeSnapshot.trendingProducts,
+              ...homeSnapshot.newestProducts,
+            ].map((p) => [p.id, { id: p.id, slug: p.slug, name: p.name }])
+          ).values()
+        )
       : [];
 
   return (
@@ -253,8 +269,8 @@ export default async function ProofsAndTrustPage() {
         </section>
       )}
 
-      {/* Verified Buyer Reviews */}
-      {recentReviews.length > 0 && (
+      {/* Verified & Public Reviews + Quick 5-Star Review Box */}
+      {(recentReviews.length > 0 || reviewableProducts.length > 0) && (
         <section
           aria-labelledby="proofs-reviews-heading"
           className="space-y-4"
@@ -269,11 +285,13 @@ export default async function ProofsAndTrustPage() {
                 id="proofs-reviews-heading"
                 className="mt-0.5 text-base font-bold text-slate-900 dark:text-white sm:text-xl"
               >
-                Phản hồi từ khách đã giao dịch
+                Phản hồi &amp; Nhận xét từ khách hàng
               </h2>
             </div>
             <VerifiedBuyerBadge />
           </div>
+
+          <QuickShopReviewBox products={reviewableProducts} />
 
           <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {recentReviews.map((review) => (

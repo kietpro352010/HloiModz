@@ -23,7 +23,14 @@ const SubmitReviewSchema = z.object({
     .trim()
     .max(40, "Tên hiển thị tối đa 40 ký tự.")
     .optional(),
-  rating: z.number().int().min(1, "Vui lòng chọn từ 1 đến 5 sao.").max(5),
+  rating: z
+    .number()
+    .int()
+    .min(
+      5,
+      "Nhận xét công khai chỉ áp dụng mức 5 sao. Nếu cần góp ý hoặc xử lý sự cố, vui lòng liên hệ Zalo hỗ trợ."
+    )
+    .max(5, "Số sao đánh giá tối đa là 5 sao."),
   comment: z
     .string()
     .trim()

@@ -185,7 +185,6 @@ export function OrderInvoiceClient({
   const [revealedServiceFields, setRevealedServiceFields] = useState<
     Set<string>
   >(() => new Set());
-  const starRadioRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [lightboxState, setLightboxState] = useState<{
     images: string[];
     index: number;
@@ -193,7 +192,6 @@ export function OrderInvoiceClient({
   const [submittedReview, setSubmittedReview] = useState<OwnReviewSummary | null>(
     existingReview
   );
-  const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
@@ -692,7 +690,7 @@ export function OrderInvoiceClient({
         productSlug: resolvedProductSlug,
         orderId: order.id,
         orderCode: order.order_code,
-        rating: reviewRating,
+        rating: 5,
         comment: reviewComment,
       });
 
@@ -703,7 +701,7 @@ export function OrderInvoiceClient({
 
       setSubmittedReview({
         id: res.review?.id ?? `local-${order.id}`,
-        rating: reviewRating,
+        rating: 5,
         comment: reviewComment.trim(),
         is_visible: true,
         created_at: res.review?.created_at ?? new Date().toISOString(),
@@ -2223,54 +2221,20 @@ export function OrderInvoiceClient({
             ) : (
               <form onSubmit={handleSubmitOrderReview} className="space-y-3">
                 <div
-                  className="flex flex-wrap items-center gap-1.5"
-                  role="radiogroup"
-                  aria-label="Đánh giá sao cho đơn hàng"
+                  className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 dark:border-amber-500/35 dark:bg-amber-500/10"
+                  aria-label="Mặc định 5 trên 5 sao"
                 >
-                  {[1, 2, 3, 4, 5].map((star, starIdx) => (
-                    <button
-                      key={star}
-                      ref={(el) => {
-                        starRadioRefs.current[starIdx] = el;
-                      }}
-                      type="button"
-                      role="radio"
-                      tabIndex={reviewRating === star ? 0 : -1}
-                      aria-checked={reviewRating === star}
-                      aria-label={`${star} sao`}
-                      onClick={() => setReviewRating(star)}
-                      onKeyDown={(e) => {
-                        let nextStar: number | null = null;
-                        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-                          nextStar = star >= 5 ? 1 : star + 1;
-                        } else if (
-                          e.key === "ArrowLeft" ||
-                          e.key === "ArrowDown"
-                        ) {
-                          nextStar = star <= 1 ? 5 : star - 1;
-                        } else if (e.key === "Home") {
-                          nextStar = 1;
-                        } else if (e.key === "End") {
-                          nextStar = 5;
-                        }
-                        if (nextStar !== null) {
-                          e.preventDefault();
-                          setReviewRating(nextStar);
-                          starRadioRefs.current[nextStar - 1]?.focus();
-                        }
-                      }}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)]/50 sm:h-10 sm:w-10"
-                    >
+                  <div className="flex items-center gap-0.5" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((star) => (
                       <Star
-                        className={`h-4 w-4 ${
-                          star <= reviewRating
-                            ? "fill-amber-400 text-amber-400"
-                            : "text-slate-300 dark:text-slate-600"
-                        }`}
-                        aria-hidden="true"
+                        key={star}
+                        className="h-4 w-4 fill-amber-400 text-amber-400"
                       />
-                    </button>
-                  ))}
+                    ))}
+                  </div>
+                  <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300">
+                    5/5 sao
+                  </span>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">

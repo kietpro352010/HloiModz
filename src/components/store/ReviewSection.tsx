@@ -2,7 +2,7 @@
 
 import { CheckCircle2, MessageSquarePlus, Star, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { submitReviewAction } from "@/app/(store)/store/[slug]/actions";
 import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 import { formatReviewRelativeTime } from "@/lib/store/reviews-fallback";
@@ -55,14 +55,12 @@ export function ReviewSection({
   currentUserLabel = null,
 }: ReviewSectionProps) {
   const router = useRouter();
-  const [rating, setRating] = useState(5);
   const [reviewerName, setReviewerName] = useState("");
   const [comment, setComment] = useState("");
   const [postedReviews, setPostedReviews] = useState<PublicReviewItem[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const starRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Merge freshly posted reviews cleanly without duplicating after router.refresh()
   const displayedReviews = [
@@ -99,7 +97,7 @@ export function ReviewSection({
         productSlug,
         orderId: eligibleOrderId,
         reviewerName: !isAuthenticated ? reviewerName : undefined,
-        rating,
+        rating: 5,
         comment,
       });
 
@@ -198,56 +196,29 @@ export function ReviewSection({
             </div>
           )}
 
-          <div>
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">
-              Chọn số sao
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-slate-600">
+              Mức đánh giá
             </span>
             <div
-              className="flex items-center gap-1.5"
-              role="radiogroup"
-              aria-label="Đánh giá sao"
+              data-testid="locked-5-star-rating"
+              className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 dark:border-amber-500/35 dark:bg-amber-500/10"
+              aria-label="Mặc định 5 trên 5 sao"
             >
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  ref={(el) => {
-                    starRefs.current[star - 1] = el;
-                  }}
-                  type="button"
-                  role="radio"
-                  tabIndex={rating === star ? 0 : -1}
-                  aria-checked={rating === star}
-                  aria-label={`${star} sao`}
-                  onClick={() => setRating(star)}
-                  onKeyDown={(e) => {
-                    let target: number | null = null;
-                    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-                      target = star < 5 ? star + 1 : 1;
-                    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-                      target = star > 1 ? star - 1 : 5;
-                    } else if (e.key === "Home") {
-                      target = 1;
-                    } else if (e.key === "End") {
-                      target = 5;
-                    }
-                    if (target !== null) {
-                      e.preventDefault();
-                      setRating(target);
-                      starRefs.current[target - 1]?.focus();
-                    }
-                  }}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50 sm:h-9 sm:w-9"
-                >
+              <div className="flex items-center gap-0.5" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((star) => (
                   <Star
-                    className={`h-4 w-4 ${
-                      star <= rating
-                        ? "fill-amber-400 text-amber-400"
-                        : "text-slate-300 dark:text-slate-600"
-                    }`}
-                    aria-hidden="true"
+                    key={star}
+                    className="h-4 w-4 fill-amber-400 text-amber-400"
                   />
-                </button>
-              ))}
+                ))}
+              </div>
+              <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300">
+                5/5 sao
+              </span>
+              <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                · Bắt buộc 5 sao (cần hỗ trợ sự cố vui lòng nhắn Zalo)
+              </span>
             </div>
           </div>
 
