@@ -185,7 +185,7 @@ export const DEFAULT_STOREFRONT_CONTENT = {
   newest_eyebrow: "Mới cập nhật",
   newest_title: "Acc & Gói Dịch Vụ Mới Lên Kệ",
   reviews_eyebrow: "Phản hồi thực tế",
-  reviews_title: "Đánh Giá Từ Khách Hàng Đã Mua",
+  reviews_title: "Đánh Giá & Nhận Xét Khách Hàng",
   how_it_works_eyebrow: "Quy trình 3 bước",
   how_it_works_title: "Mua Acc, Vật Phẩm & Đặt Cày Thuê Trong 3 Bước",
   how_it_works_steps: DEFAULT_HOW_IT_WORKS_STEPS,

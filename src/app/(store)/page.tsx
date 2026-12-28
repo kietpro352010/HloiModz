@@ -33,6 +33,10 @@ import {
   HomeScrollReveal,
 } from "@/components/store/HomeMotionEffects";
 import { ProductCard } from "@/components/store/ProductCard";
+import {
+  QuickShopReviewBox,
+  type QuickReviewProductOption,
+} from "@/components/store/QuickShopReviewBox";
 import { RecentDeliveredFeed } from "@/components/store/RecentDeliveredFeed";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import {
@@ -112,6 +116,18 @@ async function HomeCatalogSections({
   const topUsers = data.configured && !data.error ? data.topUsers : [];
   const recentSales = data.configured && !data.error ? data.recentSales : [];
   const recentReviews = data.configured && !data.error ? data.recentReviews : [];
+  const reviewableProducts: QuickReviewProductOption[] =
+    data.configured && !data.error
+      ? Array.from(
+          new Map(
+            [
+              ...trendingProducts,
+              ...data.featuredProducts,
+              ...data.newestProducts,
+            ].map((p) => [p.id, { id: p.id, slug: p.slug, name: p.name }])
+          ).values()
+        )
+      : [];
 
   let catalogSection: ReactNode = null;
   if (showCatalog) {
@@ -410,13 +426,16 @@ async function HomeCatalogSections({
       </HomeScrollReveal>
       )}
 
-      {showRecentReviews && recentReviews.length > 0 && (
+      {showRecentReviews &&
+        (recentReviews.length > 0 || reviewableProducts.length > 0) && (
         <HomeScrollReveal>
           <section
+            id="home-reviews"
             aria-labelledby="recent-reviews-heading"
-            className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
+            data-testid="home-recent-reviews-section"
+            className="mx-auto max-w-7xl space-y-5 px-3 py-6 sm:px-6 sm:py-10"
           >
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               {content.reviews_eyebrow && (
                 <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
@@ -425,19 +444,30 @@ async function HomeCatalogSections({
               )}
               <h2
                 id="recent-reviews-heading"
-                className="mt-0.5 text-base font-bold tracking-tight text-slate-900 sm:mt-1 sm:text-2xl"
+                className="mt-0.5 text-base font-bold tracking-tight text-slate-900 dark:text-white sm:mt-1 sm:text-2xl"
               >
                 {content.reviews_title}
               </h2>
             </div>
-            <VerifiedBuyerBadge />
+            <div className="flex items-center gap-2">
+              <VerifiedBuyerBadge />
+              <Link
+                href="/proofs"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+              >
+                <span>Xem thêm</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <QuickShopReviewBox products={reviewableProducts} />
+
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
             {recentReviews.map((review) => (
               <article
                 key={review.id}
-                className="vault-card commercial-card-glow flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-5"
+                className="vault-card commercial-card-glow flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/90 bg-[var(--bg-secondary)] p-4 sm:p-5"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -465,20 +495,20 @@ async function HomeCatalogSections({
                     </time>
                   </div>
 
-                  <p className="line-clamp-3 text-sm leading-relaxed text-slate-700">
+                  <p className="line-clamp-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                     {review.comment}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 text-xs dark:border-[#272D3D] dark:bg-[#0D1321]">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-mono font-semibold text-slate-800">
+                    <span className="truncate font-mono font-semibold text-slate-800 dark:text-slate-200">
                       {review.reviewerLabel}
                     </span>
                     {review.isVerifiedBuyer ? (
                       <VerifiedBuyerBadge />
                     ) : (
-                      <span className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                      <span className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                         Nhận xét
                       </span>
                     )}
@@ -818,6 +848,14 @@ export default async function HomePage() {
           data-testid="home-game-hub"
           className="space-y-3 sm:space-y-4"
         >
+          {homeSnapshot.recentSales.length > 0 && (
+            <RecentDeliveredFeed
+              sales={homeSnapshot.recentSales}
+              referenceNowMs={homeSnapshot.snapshotAtMs}
+              variant="compact_strip"
+            />
+          )}
+
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <p className="hidden items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:inline-flex">

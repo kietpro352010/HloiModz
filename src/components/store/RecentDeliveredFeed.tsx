@@ -287,7 +287,7 @@ export function RecentDeliveredFeed({
               id="recent-delivered-heading"
               className="mt-0.5 text-sm font-bold tracking-tight text-slate-900 sm:text-xl"
             >
-              Đơn hàng vừa giao gần đây
+              Khách mua &amp; đơn vừa giao gần đây
             </h2>
           </div>
 
